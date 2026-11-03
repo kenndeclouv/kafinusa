@@ -75,9 +75,11 @@ class Show extends Component
         $catName = strtolower(ItemCategory::find($this->selected_category_id)?->name ?? '');
         $defaultRawItemId = null;
         if (str_contains($catName, 'tne')) {
-            $defaultRawItemId = Item::where('name', 'Candi')->first()?->id;
+            $defaultRawItemId = Item::where('name', 'like', '%candi%')->first()?->id
+                ?? Item::whereHas('category', fn($q) => $q->where('name', 'LOS'))->first()?->id;
         } elseif (str_contains($catName, 'aren')) {
-            $defaultRawItemId = Item::where('item_category_id', $this->selected_category_id)->where('name', 'LOS')->first()?->id;
+            $defaultRawItemId = Item::where('item_category_id', $this->selected_category_id)->where('name', 'LOS')->first()?->id
+                ?? Item::where('name', 'LOS')->first()?->id;
         }
 
         foreach ($teams as $team) {
@@ -130,13 +132,15 @@ class Show extends Component
             }
 
             $prod = null;
+            $rawItemId = !empty($row['raw_item_id']) ? $row['raw_item_id'] : null;
+
             if ($row['production_id']) {
                 $prod = Production::find($row['production_id']);
                 if ($prod) {
                     $this->reverseMutations($prod);
                     $prod->update([
                         'raw_quantity' => $rawQty,
-                        'raw_item_id' => $row['raw_item_id'],
+                        'raw_item_id' => $rawItemId,
                         'notes' => $this->global_notes,
                     ]);
                     $prod->results()->delete();
@@ -149,7 +153,7 @@ class Show extends Component
                     'item_category_id' => $this->selected_category_id,
                     'team_name' => $row['team_name'],
                     'date' => $this->date,
-                    'raw_item_id' => $row['raw_item_id'],
+                    'raw_item_id' => $rawItemId,
                     'raw_quantity' => $rawQty,
                     'user_id' => auth()->id(),
                     'notes' => $this->global_notes,

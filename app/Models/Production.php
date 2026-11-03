@@ -56,29 +56,31 @@ class Production extends Model
     public function processMutations()
     {
         \Illuminate\Support\Facades\DB::transaction(function () {
-            // 1. Kurangi stok bahan baku (OUT)
-            $rawStock = WarehouseStock::firstOrCreate(
-                ['warehouse_id' => $this->warehouse_id, 'item_id' => $this->raw_item_id],
-                ['current_stock' => 0, 'physical_stock' => 0]
-            );
-            $rawStock = WarehouseStock::where('id', $rawStock->id)->lockForUpdate()->first();
-            $rawStock->current_stock -= $this->raw_quantity;
-            $rawStock->physical_stock -= $this->raw_quantity;
-            $rawStock->save();
+            // 1. Kurangi stok bahan baku (OUT) jika ada bahan baku yang digunakan
+            if ($this->raw_item_id && $this->raw_quantity > 0) {
+                $rawStock = WarehouseStock::firstOrCreate(
+                    ['warehouse_id' => $this->warehouse_id, 'item_id' => $this->raw_item_id],
+                    ['current_stock' => 0, 'physical_stock' => 0]
+                );
+                $rawStock = WarehouseStock::where('id', $rawStock->id)->lockForUpdate()->first();
+                $rawStock->current_stock -= $this->raw_quantity;
+                $rawStock->physical_stock -= $this->raw_quantity;
+                $rawStock->save();
 
-            StockMutation::create([
-                'warehouse_id' => $this->warehouse_id,
-                'item_id' => $this->raw_item_id,
-                'type' => 'out',
-                'quantity' => $this->raw_quantity,
-                'reference_type' => self::class,
-                'reference_id' => $this->id,
-                'user_id' => $this->user_id,
-                'mutation_date' => $this->date,
-                'sender_name' => 'Produksi Harian',
-                'transaction_category' => 'Bahan Baku',
-                'notes' => 'Bahan baku produksi' . ($this->notes ? ': ' . $this->notes : ''),
-            ]);
+                StockMutation::create([
+                    'warehouse_id' => $this->warehouse_id,
+                    'item_id' => $this->raw_item_id,
+                    'type' => 'out',
+                    'quantity' => $this->raw_quantity,
+                    'reference_type' => self::class,
+                    'reference_id' => $this->id,
+                    'user_id' => $this->user_id,
+                    'mutation_date' => $this->date,
+                    'sender_name' => 'Produksi Harian',
+                    'transaction_category' => 'Bahan Baku',
+                    'notes' => 'Bahan baku produksi' . ($this->notes ? ': ' . $this->notes : ''),
+                ]);
+            }
 
             // 2. Tambah stok barang jadi (IN)
             foreach ($this->results as $result) {

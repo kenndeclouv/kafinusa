@@ -174,6 +174,7 @@ class CommandMenu extends Component
                 'icon' => 'archive-box',
                 'route' => 'backups.index',
                 'permission' => 'backups:read',
+                'keywords' => 'backup cadangan restore entire app database dump zip sql',
                 'group' => 'Sistem / Developer',
             ],
             [
@@ -212,7 +213,8 @@ class CommandMenu extends Component
             if (!empty($searchTerm)) {
                 $matchLabel = str_contains(strtolower($item['label']), $searchTerm);
                 $matchGroup = str_contains(strtolower($item['group']), $searchTerm);
-                return $matchLabel || $matchGroup;
+                $matchKeywords = !empty($item['keywords']) && str_contains(strtolower($item['keywords']), $searchTerm);
+                return $matchLabel || $matchGroup || $matchKeywords;
             }
 
             return true;

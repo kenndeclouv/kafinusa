@@ -111,6 +111,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Backups
     Route::prefix('backups')->name('backups.')->group(function () {
         Route::get('/', \App\Livewire\Backups\Index::class)->name('index');
+        Route::get('/download/{filename}', [\App\Http\Controllers\BackupController::class, 'download'])->name('download');
         Route::get('/{month}', \App\Livewire\Backups\Show::class)->name('show');
     });
 

@@ -32,9 +32,14 @@
                 </p>
             </div>
         </div>
-        <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" class="shrink-0 w-full md:w-auto shadow-sm">
-            Mulai Reset Aplikasi
-        </flux:button>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
+            <flux:button href="{{ route('backups.index') }}" wire:navigate variant="filled" icon="archive-box-arrow-down" class="shadow-sm">
+                Cadangkan Sistem (Backup)
+            </flux:button>
+            <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" class="shadow-sm">
+                Mulai Reset Aplikasi
+            </flux:button>
+        </div>
     </div>
 
     {{-- Comparison Grid --}}
@@ -271,6 +276,7 @@
                     <li>Semua order book, order, dan mutasi stok akan terhapus.</li>
                     <li>Tabel stok gudang dan riwayat mutasi akan dikosongkan total.</li>
                     <li>Sesi login Anda tidak akan terputus.</li>
+                    <li>Sangat disarankan membuat <strong>Cadangan (Backup)</strong> terlebih dahulu melalui menu Backup Sistem.</li>
                 </ul>
             </div>
 
