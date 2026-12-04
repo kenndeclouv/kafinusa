@@ -97,7 +97,7 @@ class DailyStockCirculationTest extends TestCase
         $this->assertNotNull($opname);
         $this->assertEquals(100, (float) $opname->system_stock);
         $this->assertEquals(95, (float) $opname->actual_stock);
-        $this->assertEquals(-5, (float) $opname->difference);
+        $this->assertEquals(5, (float) $opname->difference);
         $this->assertEquals('Selisih 5 ball rusak', $opname->notes);
 
         // Verify physical_stock in WarehouseStock updated
@@ -167,7 +167,7 @@ class DailyStockCirculationTest extends TestCase
 
         $this->assertNotNull($savedOp);
         $this->assertEquals(190, (float) $savedOp->actual_stock);
-        $this->assertEquals(-10, (float) $savedOp->difference);
+        $this->assertEquals(10, (float) $savedOp->difference);
     }
 
     public function test_daily_in_and_out_inputs_save_mutations_and_sync_current_stock()
@@ -315,7 +315,7 @@ class DailyStockCirculationTest extends TestCase
             'date' => $today,
             'system_stock' => 80,
             'actual_stock' => 100,
-            'difference' => 20,
+            'difference' => -20,
         ]);
 
         // 4. Simulate browser refresh (mount new component) -> values must remain loaded

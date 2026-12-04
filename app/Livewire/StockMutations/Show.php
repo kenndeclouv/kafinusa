@@ -333,7 +333,7 @@ class Show extends Component
 
             $actualVal = $this->dailyOpnames[$item->id] ?? '';
             $actual = ($actualVal !== '' && $actualVal !== null) ? (float) $actualVal : null;
-            $diff = ($actual !== null) ? ($actual - $book) : null;
+            $diff = ($actual !== null) ? ($book - $actual) : null;
 
             $rows[] = [
                 'item' => $item,
@@ -521,7 +521,7 @@ class Show extends Component
                 if ($actualVal !== '' && $actualVal !== null) {
                     $actual = (float) $actualVal;
                     $book = (float) ($prev + $desiredIn - $desiredOut);
-                    $diff = $actual - $book;
+                    $diff = $book - $actual;
                     $note = trim($this->dailyNotes[$item->id] ?? '');
 
                     StockOpname::updateOrCreate(
@@ -614,7 +614,7 @@ class Show extends Component
                     $circData = $this->monthlyCirculationData;
                     $book = (float) ($circData['daily_book'][(int) $day][$itemId] ?? 0);
                     $actual = (float) $value;
-                    $diff = $actual - $book;
+                    $diff = $book - $actual;
 
                     StockOpname::updateOrCreate(
                         [
@@ -1013,7 +1013,7 @@ class Show extends Component
                 $actual = $op ? (float) $op->actual_stock : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
+                $dailyDiff[$day][$item->id] = $book - ($actual ?? 0);
             }
         }
 
@@ -1061,7 +1061,7 @@ class Show extends Component
                     $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
                     $actual = (float) $val;
                     $book = (float) ($dailyBook[(int) $day][$itemId] ?? 0);
-                    $diff = $actual - $book;
+                    $diff = $book - $actual;
 
                     StockOpname::updateOrCreate(
                         [

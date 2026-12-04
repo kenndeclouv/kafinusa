@@ -75,7 +75,7 @@
             </div>
             <div class="text-[11px] text-zinc-400">
                 @if ($viewMode === 'diff')
-                    Menampilkan selisih (Stok Nyata - Stok Buku) per hari. Arahkan kursor ke angka untuk detail.
+                    Menampilkan selisih (Stok Buku - Stok Nyata) per hari. Arahkan kursor ke angka untuk detail.
                 @else
                     {{ $unit === 'kg' 
                         ? 'Seluruh angka dikonversi otomatis ke Kg berdasarkan berat kemasan barang.' 

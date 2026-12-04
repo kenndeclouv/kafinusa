@@ -322,7 +322,7 @@ class StockCirculation extends Component
                     ? (float) $dailyOpnamesMap[$opKey]->actual_stock * $mult
                     : null;
                 $dailyActual[$item->id] = $actualVal;
-                $dailyDiff[$item->id] = ($actualVal ?? 0) - $dailyBal[$item->id];
+                $dailyDiff[$item->id] = $dailyBal[$item->id] - ($actualVal ?? 0);
             }
 
             $dailyData[$d] = [

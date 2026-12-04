@@ -124,7 +124,7 @@ class PrintCirculation extends Component
                 $actual = $op ? ((float) $op->actual_stock * $mult) : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
+                $dailyDiff[$day][$item->id] = $book - ($actual ?? 0);
             }
         }
 
