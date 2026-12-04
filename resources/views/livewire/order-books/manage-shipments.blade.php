@@ -12,7 +12,19 @@
                 class="w-full lg:w-auto">
                 Kembali
             </flux:button>
-            <div class="flex items-center gap-2 w-full lg:w-auto">
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                @if ($orderBook->status === 'draft')
+                    <flux:modal.trigger name="complete-order-modal">
+                        <flux:button variant="primary" icon="check-circle"
+                            class="bg-blue-600 hover:bg-blue-700 border-blue-600 flex-1 lg:flex-none">
+                            Selesai Order
+                        </flux:button>
+                    </flux:modal.trigger>
+                @elseif ($orderBook->status === 'locked_for_delivery')
+                    <flux:badge color="blue" size="lg" icon="lock-closed">Selesai Order (Terkunci)</flux:badge>
+                @else
+                    <flux:badge color="green" size="lg" icon="lock-closed">Selesai</flux:badge>
+                @endif
                 @if(collect($batchStatuses)->contains('pending'))
                 <flux:button wire:click="openBulkShippingModal" variant="primary" icon="check-badge" class="bg-emerald-600 hover:bg-emerald-700 border-emerald-600 flex-1 lg:flex-none">
                     Kirim Semua
@@ -310,6 +322,25 @@
             <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="w-full lg:w-auto">Simpan & Cetak Daftar</flux:button>
         </div>
     </div>
+    <flux:modal :closable="false" scroll="body" name="complete-order-modal" class="md:w-96 !rounded-3xl">
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">Tandai Selesai Order?</flux:heading>
+                <flux:subheading class="mt-1">
+                    Buku order ini akan dikunci sehingga sales tidak dapat mengedit pesanan lagi, dan statusnya berubah menjadi <strong>Selesai Order</strong> agar admin bisa langsung mencetak.
+                </flux:subheading>
+            </div>
+            <div class="flex flex-col gap-2 pt-2">
+                <flux:button wire:click="markAsCompleted" variant="primary" class="!rounded-full w-full bg-blue-600 hover:bg-blue-700 border-blue-600">
+                    Ya, Selesai Order
+                </flux:button>
+                <flux:modal.close>
+                    <flux:button variant="outline" class="!rounded-full w-full">Batal</flux:button>
+                </flux:modal.close>
+            </div>
+        </div>
+    </flux:modal>
+
     <flux:modal name="shipping-modal" class="md:w-96 !rounded-3xl" :closable="false" scroll="body">
         <form wire:submit="confirmShipping">
             <flux:heading size="lg">Konfirmasi Pengiriman</flux:heading>

@@ -85,7 +85,7 @@
                                 @if ($book->status === 'draft')
                                     <flux:badge size="sm" color="amber">Draft</flux:badge>
                                 @elseif($book->status === 'locked_for_delivery')
-                                    <flux:badge size="sm" color="blue">Terkunci (Pengiriman)</flux:badge>
+                                    <flux:badge size="sm" color="blue">Selesai Order</flux:badge>
                                 @else
                                     <flux:badge size="sm" color="green">Selesai</flux:badge>
                                 @endif
@@ -221,7 +221,7 @@
                         <div class="flex-1">
                             <x-searchable-select wire:model="status" :options="[
                                 'draft' => 'Draft',
-                                'locked_for_delivery' => 'Terkunci (Pengiriman)',
+                                'locked_for_delivery' => 'Selesai Order',
                                 'completed' => 'Selesai',
                             ]" :searchable="false"
                                 variant="ios" />

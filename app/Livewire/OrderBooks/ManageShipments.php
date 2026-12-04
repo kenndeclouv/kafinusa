@@ -657,6 +657,20 @@ class ManageShipments extends Component
         );
     }
 
+    public function markAsCompleted(): void
+    {
+        \Illuminate\Support\Facades\Gate::authorize('order_books:manage-shipments');
+
+        $this->orderBook->update(['status' => 'locked_for_delivery']);
+
+        Flux::modal('complete-order-modal')->close();
+        Flux::toast(
+            heading: 'Selesai Order',
+            text: 'Buku order telah ditandai Selesai Order dan dikunci agar tidak diubah lagi oleh sales.',
+            variant: 'success'
+        );
+    }
+
     #[Computed]
     public function incomingBatches()
     {

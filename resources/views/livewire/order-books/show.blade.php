@@ -9,6 +9,16 @@
         </div>
     @endif
 
+    @if ($orderBook->status !== 'draft')
+        <div class="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex gap-3 items-start">
+            <flux:icon.lock-closed class="w-5 h-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+            <div>
+                <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Buku Order Selesai &amp; Terkunci</h3>
+                <p class="text-sm text-emerald-700 dark:text-emerald-500 mt-1">Buku order ini telah ditandai selesai. Sales tidak dapat menambah, mengubah, atau menghapus pesanan lagi.</p>
+            </div>
+        </div>
+    @endif
+
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
         <div>
             <flux:heading size="xl">Isi Buku Order: {{ $orderBook->market->name }}</flux:heading>
@@ -23,11 +33,13 @@
             </flux:button>
 
             <div class="flex items-center gap-2 w-full lg:w-auto">
-                @can('orders:create')
-                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="flex-1 lg:flex-none">
-                        Tambah Pesanan
-                    </flux:button>
-                @endcan
+                @if (!$this->isLocked)
+                    @can('orders:create')
+                        <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="flex-1 lg:flex-none">
+                            Tambah Pesanan
+                        </flux:button>
+                    @endcan
+                @endif
             </div>
         </div>
     </div>
@@ -93,21 +105,23 @@
                                 Rp {{ number_format($estimatedPrice, 0, ',', '.') }}
                             </flux:table.cell>
                             <flux:table.cell>
-                                <flux:dropdown>
-                                    <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" />
-                                    <flux:menu>
-                                        @can('orders:update')
-                                            <flux:menu.item wire:click="editOrder({{ $order->id }})" icon="pencil">Edit
-                                            </flux:menu.item>
-                                        @endcan
-                                        @can('orders:delete')
-                                            <x-delete-modal id="delete-order-{{ $order->id }}"
-                                                action="deleteOrder({{ $order->id }})" requireSlide="true"
-                                                title="Hapus Pesanan?"
-                                                description="Menghapus pesanan pelanggan ini tidak dapat dibatalkan." />
-                                        @endcan
-                                    </flux:menu>
-                                </flux:dropdown>
+                                @if (!$this->isLocked)
+                                    <flux:dropdown>
+                                        <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal" />
+                                        <flux:menu>
+                                            @can('orders:update')
+                                                <flux:menu.item wire:click="editOrder({{ $order->id }})" icon="pencil">Edit
+                                                </flux:menu.item>
+                                            @endcan
+                                            @can('orders:delete')
+                                                <x-delete-modal id="delete-order-{{ $order->id }}"
+                                                    action="deleteOrder({{ $order->id }})" requireSlide="true"
+                                                    title="Hapus Pesanan?"
+                                                    description="Menghapus pesanan pelanggan ini tidak dapat dibatalkan." />
+                                            @endcan
+                                        </flux:menu>
+                                    </flux:dropdown>
+                                @endif
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
@@ -120,12 +134,14 @@
                                     <flux:heading size="lg">Belum ada pesanan</flux:heading>
                                     <flux:text class="mt-2 mb-4 text-sm text-zinc-500 dark:text-zinc-400">Tambahkan
                                         pelanggan dan daftar belanjaan mereka ke buku ini.</flux:text>
-                                    @can('orders:create')
-                                        <div class="mt-2">
-                                            <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
-                                                Tambah Pesanan</flux:button>
-                                        </div>
-                                    @endcan
+                                    @if (!$this->isLocked)
+                                        @can('orders:create')
+                                            <div class="mt-2">
+                                                <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
+                                                    Tambah Pesanan</flux:button>
+                                            </div>
+                                        @endcan
+                                    @endif
                                 </div>
                             </td>
                         </tr>

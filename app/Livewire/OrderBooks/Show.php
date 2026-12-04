@@ -134,10 +134,24 @@ class Show extends Component
         });
     }
 
+    #[Computed]
+    public function isLocked(): bool
+    {
+        if (auth()->user()?->can('order_books:bypass-lock')) {
+            return false;
+        }
+
+        return $this->orderBook->status !== 'draft'
+            || \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date);
+    }
+
     public function openCreateModal()
     {
-        if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date)) {
-            Flux::toast(heading: 'Error', text: 'Buku Order bulan ini sudah ditutup.', variant: 'danger');
+        if ($this->isLocked) {
+            $msg = $this->orderBook->status !== 'draft'
+                ? 'Buku Order sudah selesai/dikunci dan tidak dapat diubah lagi.'
+                : 'Buku Order bulan ini sudah ditutup.';
+            Flux::toast(heading: 'Terkunci', text: $msg, variant: 'danger');
             return;
         }
 
@@ -152,8 +166,11 @@ class Show extends Component
 
     public function editOrder($id)
     {
-        if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date)) {
-            Flux::toast(heading: 'Error', text: 'Buku Order bulan ini sudah ditutup.', variant: 'danger');
+        if ($this->isLocked) {
+            $msg = $this->orderBook->status !== 'draft'
+                ? 'Buku Order sudah selesai/dikunci dan tidak dapat diubah lagi.'
+                : 'Buku Order bulan ini sudah ditutup.';
+            Flux::toast(heading: 'Terkunci', text: $msg, variant: 'danger');
             return;
         }
 
@@ -209,8 +226,11 @@ class Show extends Component
 
     public function save()
     {
-        if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date)) {
-            Flux::toast(heading: 'Error', text: 'Buku Order bulan ini sudah ditutup.', variant: 'danger');
+        if ($this->isLocked) {
+            $msg = $this->orderBook->status !== 'draft'
+                ? 'Buku Order sudah selesai/dikunci dan tidak dapat diubah lagi.'
+                : 'Buku Order bulan ini sudah ditutup.';
+            Flux::toast(heading: 'Terkunci', text: $msg, variant: 'danger');
             return;
         }
 
@@ -274,8 +294,11 @@ class Show extends Component
 
     public function deleteOrder($id)
     {
-        if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date)) {
-            Flux::toast(heading: 'Error', text: 'Buku Order bulan ini sudah ditutup.', variant: 'danger');
+        if ($this->isLocked) {
+            $msg = $this->orderBook->status !== 'draft'
+                ? 'Buku Order sudah selesai/dikunci dan tidak dapat diubah lagi.'
+                : 'Buku Order bulan ini sudah ditutup.';
+            Flux::toast(heading: 'Terkunci', text: $msg, variant: 'danger');
             return;
         }
 
