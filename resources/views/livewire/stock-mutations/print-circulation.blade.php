@@ -19,7 +19,7 @@
     <div id="print-container" class="bg-white text-zinc-900 p-6 rounded-2xl border border-zinc-200 print:border-none print:p-0 text-xs">
         {{-- Report Header --}}
         <div class="text-center mb-6 pb-4 border-b border-zinc-300">
-            <h1 class="text-lg font-bold uppercase tracking-wider">Laporan Sirkulasi & Opname Stok Barang</h1>
+            <h1 class="text-lg font-bold uppercase tracking-wider">Laporan Sirkulasi & Opname Stok Barang ({{ $unit === 'kg' ? 'KG' : 'ITEM / PCS' }})</h1>
             <p class="text-sm font-medium text-zinc-700 mt-1">
                 Gudang: <span class="font-bold">{{ $warehouse->name }}</span> | Kategori: <span class="font-bold">{{ $category?->name ?? 'Semua' }}</span> | Periode: <span class="font-bold">{{ $monthLabel }}</span>
             </p>

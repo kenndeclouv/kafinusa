@@ -294,9 +294,12 @@
     <x-mobile-bottom-sheet-more />
 
     @persist('toast')
-        <flux:toast.group position="top center" class="pointer-events-none">
-            <flux:toast class="pointer-events-auto" />
-        </flux:toast.group>
+        <style>ui-toast-group { pointer-events: none !important; }</style>
+        <div class="contents [&>ui-toast-group]:pointer-events-none">
+            <flux:toast.group position="top center">
+                <flux:toast class="pointer-events-auto" />
+            </flux:toast.group>
+        </div>
     @endpersist
 
     @persist('calculator')

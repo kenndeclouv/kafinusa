@@ -32,6 +32,9 @@ class StockCirculation extends Component
     #[Url]
     public string $unit = 'kg'; // 'kg' | 'pcs'
 
+    #[Url]
+    public string $viewMode = 'circulation'; // 'circulation' | 'diff'
+
     public function mount()
     {
         abort_unless(
@@ -250,6 +253,13 @@ class StockCirculation extends Component
             return $m->reference_type !== \App\Models\StockOpname::class;
         });
 
+        // 2b. Fetch daily StockOpname records for the month
+        $dailyOpnamesMap = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+            ->whereIn('item_id', $itemIds)
+            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+            ->get()
+            ->keyBy(fn($op) => Carbon::parse($op->date)->format('Y-m-d') . '_' . $op->item_id);
+
         // 3. Process daily data
         $dailyData = [];
         $daysInMonth = $startOfMonth->daysInMonth;
@@ -260,6 +270,8 @@ class StockCirculation extends Component
             $dailyIn = [];
             $dailyOut = [];
             $dailyBal = [];
+            $dailyActual = [];
+            $dailyDiff = [];
 
             foreach ($items as $item) {
                 $mult = $this->getItemMultiplier($item);
@@ -304,12 +316,21 @@ class StockCirculation extends Component
                 }
                 
                 $dailyBal[$item->id] = $runningBalances[$item->id];
+
+                $opKey = $currentDate . '_' . $item->id;
+                $actualVal = $dailyOpnamesMap->has($opKey)
+                    ? (float) $dailyOpnamesMap[$opKey]->actual_stock * $mult
+                    : null;
+                $dailyActual[$item->id] = $actualVal;
+                $dailyDiff[$item->id] = ($actualVal ?? 0) - $dailyBal[$item->id];
             }
 
             $dailyData[$d] = [
                 'in' => $dailyIn,
                 'out' => $dailyOut,
                 'bal' => $dailyBal,
+                'actual' => $dailyActual,
+                'diff' => $dailyDiff,
             ];
         }
 

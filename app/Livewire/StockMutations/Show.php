@@ -646,9 +646,16 @@ class Show extends Component
                 }
             });
 
+            if ($value !== '' && $value !== null) {
+                $this->matrixOpnames[$key] = (float) $value;
+            } else {
+                unset($this->matrixOpnames[$key]);
+            }
+
             Cache::put('dashboard_cache_version', time());
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks opname {$key}: " . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
         }
     }
 
@@ -711,9 +718,16 @@ class Show extends Component
                 }
             });
 
+            if ($desiredIn > 0) {
+                $this->matrixInInputs[$key] = $desiredIn;
+            } else {
+                unset($this->matrixInInputs[$key]);
+            }
+
             Cache::put('dashboard_cache_version', time());
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks masuk {$key}: " . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
         }
     }
 
@@ -776,9 +790,83 @@ class Show extends Component
                 }
             });
 
+            if ($desiredOut > 0) {
+                $this->matrixOutInputs[$key] = $desiredOut;
+            } else {
+                unset($this->matrixOutInputs[$key]);
+            }
+
             Cache::put('dashboard_cache_version', time());
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks keluar {$key}: " . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
+    public function saveSingleMatrixInitial(int $itemId, $value): void
+    {
+        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if (empty($this->selectedMonth)) return;
+
+        try {
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01')->startOfMonth();
+            $prevDay = $startOfMonth->copy()->subDay()->format('Y-m-d');
+            $desiredInitial = ($value !== '' && $value !== null) ? (int) $value : 0;
+
+            DB::transaction(function () use ($itemId, $startOfMonth, $prevDay, $desiredInitial) {
+                $otherBalance = (int) (StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $itemId)
+                    ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+                    ->where('transaction_category', '!=', 'Stok Awal Manual')
+                    ->selectRaw('SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
+                    ->value('balance') ?? 0);
+
+                $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $itemId)
+                    ->where('mutation_date', $prevDay)
+                    ->where('transaction_category', 'Stok Awal Manual')
+                    ->first();
+
+                $prevSigned = $existing ? ($existing->type === 'in' ? (int) $existing->quantity : -(int) $existing->quantity) : 0;
+                $targetSigned = $desiredInitial - $otherBalance;
+                $delta = $targetSigned - $prevSigned;
+
+                if ($targetSigned != 0) {
+                    $type = $targetSigned > 0 ? 'in' : 'out';
+                    $qty = abs($targetSigned);
+                    if ($existing) {
+                        $existing->update(['type' => $type, 'quantity' => $qty, 'user_id' => auth()->id()]);
+                    } else {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => $itemId,
+                            'type' => $type,
+                            'quantity' => $qty,
+                            'mutation_date' => $prevDay,
+                            'transaction_category' => 'Stok Awal Manual',
+                            'notes' => 'Input stok awal bulan ' . $startOfMonth->format('Y-m'),
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } elseif ($existing) {
+                    $existing->delete();
+                }
+
+                if ($delta != 0) {
+                    $stock = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $this->warehouse->id, 'item_id' => $itemId],
+                        ['current_stock' => 0, 'physical_stock' => 0]
+                    );
+                    $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                    $stock->current_stock += $delta;
+                    $stock->save();
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+        } catch (\Throwable $e) {
+            Log::error("Gagal auto-save stok awal item {$itemId}: " . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan Stok Awal', text: $e->getMessage(), variant: 'danger');
         }
     }
 
@@ -925,7 +1013,7 @@ class Show extends Component
                 $actual = $op ? (float) $op->actual_stock : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual !== null) ? ($actual - $book) : null;
+                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
             }
         }
 

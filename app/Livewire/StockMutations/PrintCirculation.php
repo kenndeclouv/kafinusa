@@ -19,6 +19,7 @@ class PrintCirculation extends Component
     public Warehouse $warehouse;
     public string $month;
     public ?int $categoryId = null;
+    public string $unit = 'kg';
 
     public function mount(Warehouse $warehouse)
     {
@@ -30,6 +31,7 @@ class PrintCirculation extends Component
         $this->warehouse = $warehouse;
         $this->month = request()->query('month', Carbon::today()->format('Y-m'));
         $this->categoryId = request()->query('category') ? (int) request()->query('category') : null;
+        $this->unit = request()->query('unit', 'kg');
 
         if (!$this->categoryId) {
             $this->categoryId = ItemCategory::where('name', 'like', '%TNE%')->value('id')
@@ -87,8 +89,11 @@ class PrintCirculation extends Component
 
         // 4. Running balances
         $runningBalances = [];
+        $convertedInitialStocks = [];
         foreach ($items as $item) {
-            $runningBalances[$item->id] = (int) ($initialStocks[$item->id] ?? 0);
+            $mult = $this->unit === 'kg' ? ((float) ($item->weight ?: 1000) / 1000) : 1.0;
+            $convertedInitialStocks[$item->id] = (float) ($initialStocks[$item->id] ?? 0) * $mult;
+            $runningBalances[$item->id] = $convertedInitialStocks[$item->id];
         }
 
         $dailyBook = [];
@@ -100,8 +105,11 @@ class PrintCirculation extends Component
 
         for ($day = 1; $day <= $daysInMonth; $day++) {
             foreach ($items as $item) {
-                $in = $matrixIn[$day][$item->id] ?? 0;
-                $out = $matrixOut[$day][$item->id] ?? 0;
+                $mult = $this->unit === 'kg' ? ((float) ($item->weight ?: 1000) / 1000) : 1.0;
+                $in = ($matrixIn[$day][$item->id] ?? 0) * $mult;
+                $out = ($matrixOut[$day][$item->id] ?? 0) * $mult;
+                $matrixIn[$day][$item->id] = $in;
+                $matrixOut[$day][$item->id] = $out;
 
                 $totalIn[$item->id] += $in;
                 $totalOut[$item->id] += $out;
@@ -113,10 +121,10 @@ class PrintCirculation extends Component
 
                 $opKey = "{$day}_{$item->id}";
                 $op = $opnames->get($opKey);
-                $actual = $op ? (float) $op->actual_stock : null;
+                $actual = $op ? ((float) $op->actual_stock * $mult) : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual !== null) ? ($actual - $book) : null;
+                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
             }
         }
 
@@ -124,7 +132,7 @@ class PrintCirculation extends Component
             'days' => range(1, $daysInMonth),
             'items' => $items,
             'category' => $category,
-            'initialStocks' => $initialStocks,
+            'initialStocks' => $convertedInitialStocks,
             'matrixIn' => $matrixIn,
             'matrixOut' => $matrixOut,
             'dailyBook' => $dailyBook,
@@ -136,6 +144,7 @@ class PrintCirculation extends Component
                 'ending_book' => $runningBalances,
             ],
             'monthLabel' => $startOfMonth->translatedFormat('F Y'),
+            'unit' => $this->unit,
         ]);
     }
 }

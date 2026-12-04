@@ -297,45 +297,34 @@
                     {{-- Mode Matriks Menggunakan Custom Component x-tabs --}}
                     <div>
                         <x-tabs :active="$monthlyMode" @tab-change="$wire.set('monthlyMode', $event.detail)">
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
-                                Stok Nyata (Fisik)
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
-                                Stok Buku
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
-                                Selisih
-                            </button>
                             <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
                                 Masuk (In)
                             </button>
                             <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
                                 Keluar (Out)
                             </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
+                                Stok Buku
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
+                                Stok Gudang
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
+                                Selisih
+                            </button>
                         </x-tabs>
                     </div>
                 </div>
 
                 <div class="flex items-center gap-2">
-                    @if ($monthlyMode === 'matrix_opname')
-                        @can('stock_mutations:create')
-                            <flux:button wire:click="saveMatrixOpnames" size="sm" variant="primary" icon="check">
-                                Simpan Perubahan Matriks
-                            </flux:button>
-                        @endcan
-                    @elseif ($monthlyMode === 'matrix_in')
-                        @can('stock_mutations:create')
-                            <flux:button wire:click="saveMatrixIn" size="sm" variant="primary" icon="check">
-                                Simpan Masuk (In)
-                            </flux:button>
-                        @endcan
-                    @elseif ($monthlyMode === 'matrix_out')
-                        @can('stock_mutations:create')
-                            <flux:button wire:click="saveMatrixOut" size="sm" variant="primary" icon="check">
-                                Simpan Keluar (Out)
-                            </flux:button>
-                        @endcan
-                    @endif
+                    <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                        <span>Menyimpan...</span>
+                    </div>
+                    <div wire:loading.remove wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                        <flux:icon.check class="w-3.5 h-3.5" />
+                        <span>Tersimpan otomatis</span>
+                    </div>
                 </div>
             </div>
 
@@ -361,15 +350,23 @@
                                     AWAL
                                 </td>
                                 @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10">
-                                        {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                    <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
+                                        @can('stock_mutations:create')
+                                            <input type="number" step="1"
+                                                wire:key="init-{{ $selectedMonth }}-{{ $item->id }}"
+                                                value="{{ (int) ($initialStocks[$item->id] ?? 0) }}"
+                                                x-on:change="$wire.saveSingleMatrixInitial({{ $item->id }}, $el.value)"
+                                                class="w-full text-center py-0.5 text-[11px] font-bold rounded border border-transparent hover:border-amber-400/50 focus:border-amber-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-amber-900 dark:text-amber-300" />
+                                        @else
+                                            {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                        @endcan
                                     </td>
                                 @endforeach
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
                             @foreach ($days as $day)
-                                <tr class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
+                                <tr wire:key="matrix-row-{{ $monthlyMode }}-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
                                     {{-- Kolom Tanggal Sticky --}}
                                     <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
                                         {{ $day }}
@@ -384,39 +381,35 @@
                                                     $diff = $dailyDiff[$day][$item->id] ?? null;
                                                 @endphp
                                                 <input type="number" step="any"
-                                                    wire:model.defer="matrixOpnames.{{ $day }}_{{ $item->id }}"
+                                                    wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
+                                                    value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
+                                                    x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
                                                     placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-purple-500 focus:bg-white dark:focus:bg-zinc-800 {{ $diff !== null && $diff != 0 ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 font-bold' : ($act !== null ? 'bg-purple-50/50 text-purple-700 dark:bg-purple-950/20 dark:text-purple-300' : 'bg-transparent text-zinc-700 dark:text-zinc-200') }}" />
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                             @elseif ($monthlyMode === 'matrix_book')
                                                 @php $b = $dailyBook[$day][$item->id] ?? 0; @endphp
-                                                <span class="font-medium text-teal-700 dark:text-teal-400">
+                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
                                                     {{ number_format($b) }}
                                                 </span>
                                             @elseif ($monthlyMode === 'matrix_diff')
-                                                @php $d = $dailyDiff[$day][$item->id] ?? null; @endphp
-                                                @if ($d === null)
-                                                    {{-- Kosong jika belum opname --}}
-                                                @elseif ($d == 0)
-                                                    <span class="text-emerald-600 dark:text-emerald-400 font-bold">0</span>
-                                                @elseif ($d < 0)
-                                                    <span class="text-rose-600 dark:text-rose-400 font-bold bg-rose-100/70 dark:bg-rose-950/50 px-1.5 py-0.5 rounded">
-                                                        {{ number_format($d) }}
-                                                    </span>
-                                                @else
-                                                    <span class="text-amber-600 dark:text-amber-400 font-bold bg-amber-100/70 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
-                                                        +{{ number_format($d) }}
-                                                    </span>
-                                                @endif
+                                                @php $d = $dailyDiff[$day][$item->id] ?? 0; @endphp
+                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                    {{ $d > 0 ? '+' . number_format($d) : number_format($d) }}
+                                                </span>
                                             @elseif ($monthlyMode === 'matrix_in')
                                                 <input type="number" step="any"
-                                                    wire:model.defer="matrixInInputs.{{ $day }}_{{ $item->id }}"
+                                                    wire:key="cell-in-{{ $day }}-{{ $item->id }}"
+                                                    value="{{ $matrixInInputs["{$day}_{$item->id}"] ?? '' }}"
+                                                    x-on:change="$wire.saveSingleMatrixIn('{{ $day }}_{{ $item->id }}', $el.value)"
                                                     placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-emerald-500 focus:bg-white dark:focus:bg-zinc-800 bg-emerald-50/40 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300" />
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                             @elseif ($monthlyMode === 'matrix_out')
                                                 <input type="number" step="any"
-                                                    wire:model.defer="matrixOutInputs.{{ $day }}_{{ $item->id }}"
+                                                    wire:key="cell-out-{{ $day }}-{{ $item->id }}"
+                                                    value="{{ $matrixOutInputs["{$day}_{$item->id}"] ?? '' }}"
+                                                    x-on:change="$wire.saveSingleMatrixOut('{{ $day }}_{{ $item->id }}', $el.value)"
                                                     placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-blue-500 focus:bg-white dark:focus:bg-zinc-800 bg-blue-50/40 text-blue-700 dark:bg-blue-950/20 dark:text-blue-300" />
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                             @endif
                                         </td>
                                     @endforeach
