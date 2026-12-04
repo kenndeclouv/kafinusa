@@ -6,13 +6,13 @@
                     TGL
                 </th>
                 <th colspan="{{ $this->items->count() }}" class="px-4 py-2 font-bold text-center border-r border-zinc-200 dark:border-white/10 text-emerald-700 dark:text-emerald-400">
-                    PEMBELIAN (IN)
+                    PEMBELIAN (IN) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th colspan="{{ $this->items->count() }}" class="px-4 py-2 font-bold text-center border-r border-zinc-200 dark:border-white/10 text-red-700 dark:text-red-400">
-                    PENJUALAN (OUT)
+                    PENJUALAN (OUT) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th colspan="{{ $this->items->count() }}" class="px-4 py-2 font-bold text-center text-blue-700 dark:text-blue-400 border-r border-zinc-200 dark:border-white/10">
-                    STOC GUDANG (BAL)
+                    STOK GUDANG {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th rowspan="2" class="px-4 py-3 font-semibold align-middle text-center">
                     KETERANGAN

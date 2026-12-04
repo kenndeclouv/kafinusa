@@ -7,15 +7,15 @@
             </th>
             <th colspan="{{ $this->items->count() }}"
                 style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold; color: #047857; background: #ecfdf5;">
-                PEMBELIAN (IN)
+                PEMBELIAN (IN) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
             </th>
             <th colspan="{{ $this->items->count() }}"
                 style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold; color: #be123c; background: #fff1f2;">
-                PENJUALAN (OUT)
+                PENJUALAN (OUT) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
             </th>
             <th colspan="{{ $this->items->count() }}"
                 style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold; color: #1d4ed8; background: #eff6ff;">
-                STOC GUDANG
+                STOC GUDANG {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
             </th>
             <th rowspan="2"
                 style="border: 1px solid #000; padding: 1px 4px; text-align: center; vertical-align: bottom; font-weight: bold; width: 120px;">

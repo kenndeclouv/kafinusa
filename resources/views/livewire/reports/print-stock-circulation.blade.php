@@ -40,7 +40,7 @@
         }">
 
             <flux:button
-                href="{{ route('reports.stock-circulation', ['month' => $month, 'year' => $year, 'warehouse_id' => $warehouse_id, 'item_category_id' => $item_category_id]) }}"
+                href="{{ route('reports.stock-circulation', ['month' => $month, 'year' => $year, 'warehouse_id' => $warehouse_id, 'item_category_id' => $item_category_id, 'unit' => $unit]) }}"
                 wire:navigate variant="outline" icon="arrow-left" class="w-full lg:w-auto">
                 Kembali
             </flux:button>
@@ -82,7 +82,7 @@
                 <h1 class="text-xl font-bold uppercase tracking-widest italic text-center flex-1">
                     SIRKULASI
                     {{ $this->item_category_id ? strtoupper($this->categories[$this->item_category_id] ?? 'STOK') : 'STOK' }}
-                    HARIAN {{ $this->isProductionCategory ? '(Kg)' : '' }}
+                    HARIAN ({{ $unit === 'kg' ? 'KG' : 'ITEM / PCS' }})
                 </h1>
                 <div class="text-sm font-semibold">
                     Bulan : {{ \Carbon\Carbon::create()->month((int) $month)->translatedFormat('F') }}

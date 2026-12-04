@@ -13,10 +13,10 @@
                         TGL
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        MASUK (IN)
+                        MASUK (IN) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        PENJUALAN
+                        PENJUALAN {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                 </tr>
                 <tr style="background: #e5e7eb;">
@@ -164,10 +164,10 @@
                         TGL
                     </th>
                     <th colspan="{{ $this->rawItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        PEMAKAIAN u/ PRODUKSI
+                        PEMAKAIAN u/ PRODUKSI {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        STOK GUDANG
+                        STOK GUDANG {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th rowspan="2" style="border: 1px solid #000; padding: 1px 4px; text-align: center; vertical-align: bottom; font-weight: bold; width: 60px;">
                         KET
@@ -283,16 +283,16 @@
                         TGL
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        MASUK (IN)
+                        MASUK (IN) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        PENJUALAN
+                        PENJUALAN {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th colspan="{{ $this->rawItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        PEMAKAIAN
+                        PEMAKAIAN {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                        STOK GUDANG
+                        STOK GUDANG {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                     </th>
                     <th rowspan="2" style="border: 1px solid #000; padding: 1px 4px; text-align: center; vertical-align: bottom; font-weight: bold; width: 60px;">
                         KET

@@ -1,321 +1,614 @@
-<div>
+<div class="space-y-6">
     <!-- Warehouse Info Card -->
-    <flux:card class="mb-8 p-6 relative overflow-hidden">
-        <!-- Background Decoration for premium feel -->
-        <div
-            class="absolute top-0 right-0 -mt-10 -mr-10 text-zinc-100 dark:text-zinc-800/50 pointer-events-none transition-all">
-            <flux:icon.building-office class="w-64 h-64 opacity-50" />
+    <flux:card class="p-6 relative overflow-hidden">
+        <div class="absolute top-0 right-0 -mt-10 -mr-10 text-zinc-100 dark:text-zinc-800/50 pointer-events-none transition-all">
+            <flux:icon.building-office class="w-64 h-64 opacity-40" />
         </div>
 
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-            <div class="flex-1">
-                <div class="flex items-center gap-4 mb-6">
-                    <flux:button href="{{ route('stock-mutations.index') }}" wire:navigate variant="ghost"
-                        icon="arrow-left" class="hidden lg:flex" />
-                    <div class="flex items-center gap-4">
-                        <div class="rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 p-3 shadow-md">
-                            <flux:icon.building-office class="w-6 h-6" />
-                        </div>
-                        <div>
-                            <flux:heading size="xl" class="!font-bold">{{ $warehouse->name }}</flux:heading>
-                            <flux:text class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">Informasi Stok Gudang &
-                                Ledger</flux:text>
-                        </div>
-                    </div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div class="flex items-center gap-4">
+                <flux:button href="{{ route('stock-mutations.index') }}" wire:navigate variant="ghost" icon="arrow-left" class="hidden lg:flex" />
+                <div class="rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 p-3.5 shadow-md">
+                    <flux:icon.building-office class="w-6 h-6" />
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-2">
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="mt-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 p-2 text-zinc-500 dark:text-zinc-400">
-                            <flux:icon.document-text class="w-4 h-4" />
-                        </div>
-                        <div>
-                            <flux:text
-                                class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1">
-                                Deskripsi</flux:text>
-                            <flux:text class="font-medium text-zinc-900 dark:text-white">
-                                {{ $warehouse->description ?: 'Tidak ada deskripsi' }}</flux:text>
-                        </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <flux:badge color="zinc" size="sm">Gudang Penyimpanan</flux:badge>
+                        <flux:heading size="xl" class="!font-bold">{{ $warehouse->name }}</flux:heading>
                     </div>
+                    <flux:text class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {{ $warehouse->description ?: 'Pusat operasional dan sirkulasi stok barang gudang' }}
+                    </flux:text>
                 </div>
             </div>
 
-            <div class="flex flex-col gap-3 sm:min-w-60 mt-4 lg:mt-0">
-                <div
-                    class="rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-white/10 p-5 shadow-sm">
-                    <div class="flex items-center justify-between mb-3">
-                        <flux:text class="text-sm font-medium text-zinc-600 dark:text-zinc-300">Macam Barang</flux:text>
-                        <div class="rounded-full bg-zinc-200/50 dark:bg-zinc-700 p-1.5">
-                            <flux:icon.cube class="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                        </div>
-                    </div>
-                    <div class="flex items-baseline gap-2">
-                        <flux:heading size="2xl" class="!font-bold">
-                            {{ number_format($warehouse->stocks()->count()) }}</flux:heading>
-                    </div>
-                </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <flux:button href="{{ route('stock-mutations.circulation.print', ['warehouse' => $warehouse->id, 'month' => $selectedMonth, 'category' => $selectedCategoryId]) }}"
+                    target="_blank" variant="ghost" icon="printer">
+                    Cetak Matriks
+                </flux:button>
+
+                @can('stock_mutations:create')
+                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
+                        Mutasi Manual
+                    </flux:button>
+                @endcan
             </div>
         </div>
     </flux:card>
 
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+    <!-- Category & Navigation Tabs -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10">
+        {{-- Kategori Selector menggunakan custom x-searchable-select --}}
         <div class="flex items-center gap-2">
-            <flux:heading size="lg">Daftar Stok Barang</flux:heading>
-            <flux:badge size="sm" color="zinc" class="rounded-full">{{ $this->stocks->total() }}</flux:badge>
+            <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Kategori:</span>
+            <div class="w-56">
+                <x-searchable-select wire:model.live="selectedCategoryId" :options="$this->categoriesOptions" variant="ios" size="sm" :searchable="false" placeholder="Pilih Kategori..." />
+            </div>
         </div>
-        <div class="flex flex-col lg:flex-row items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari nama barang..."
-                icon="magnifying-glass" class="w-full lg:w-64" />
 
-            <flux:button href="{{ route('stock-mutations.ledger', $warehouse->id) }}" wire:navigate variant="outline"
-                icon="document-text" class="w-full lg:w-auto">
-                Buku Mutasi
-            </flux:button>
-
-            @can('stock_mutations:create')
-                <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="ms-auto w-full lg:w-auto">
-                    Mutasi Manual
-                </flux:button>
-            @endcanany
+        {{-- Main Mode Tabs --}}
+        <div>
+            <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+                <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
+                    Input Harian
+                </button>
+                <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
+                    Sirkulasi Bulanan (Excel)
+                </button>
+                <button type="button" class="x-tabs-btn" data-tab="ledger" @click="select('ledger', $el)">
+                    Buku Mutasi
+                </button>
+            </x-tabs>
         </div>
     </div>
 
-    <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
-        <div class="overflow-x-auto">
-            <flux:table
-                class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
-                <flux:table.columns>
-                    {{-- <flux:table.column>Kode Barang</flux:table.column> --}}
-                    <flux:table.column>Daftar Barang (Item)</flux:table.column>
-                    <flux:table.column>Stok Tertulis (Sistem)</flux:table.column>
-                    <flux:table.column>Stok Opname (Fisik)</flux:table.column>
-                    <flux:table.column>Selisih</flux:table.column>
-                    <flux:table.column>Total Tonase (Kg)</flux:table.column>
-                </flux:table.columns>
-                <flux:table.rows>
-                    @forelse ($this->stocks as $stock)
-                        <flux:table.row :key="$stock->id">
-                            {{-- <flux:table.cell>
-                                <flux:badge color="zinc" size="sm">{{ $stock->item?->code }}</flux:badge>
-                            </flux:table.cell> --}}
-                            <flux:table.cell>
-                                <span
-                                    class="font-medium text-zinc-900 dark:text-white">{{ $stock->item?->category?->name }}
-                                    {{ $stock->item?->name ?? 'Barang Terhapus' }}</span>
-                            </flux:table.cell>
-                            <flux:table.cell>
-                                <span
-                                    class="font-bold {{ $stock->current_stock > 0 ? 'text-zinc-900 dark:text-white' : 'text-red-600' }}">
-                                    {{ number_format($stock->current_stock) }}
-                                </span>
-                            </flux:table.cell>
-                            <flux:table.cell>
-                                <span
-                                    class="font-bold {{ $stock->physical_stock > 0 ? 'text-zinc-900 dark:text-white' : 'text-red-600' }}">
-                                    {{ number_format($stock->physical_stock) }}
-                                </span>
-                            </flux:table.cell>
-                            <flux:table.cell>
-                                @php
-                                    $selisih = $stock->current_stock - $stock->physical_stock;
-                                @endphp
-                                <span class="font-bold {{ $selisih == 0 ? 'text-zinc-500' : 'text-amber-600' }}">
-                                    {{ number_format($selisih) }}
-                                </span>
-                            </flux:table.cell>
-                            <flux:table.cell>
-                                {{ formatWeight($stock->physical_stock * ($stock->item?->weight ?? 1)) }}
-                            </flux:table.cell>
-                        </flux:table.row>
-                    @empty
-                        <tr>
-                            <td colspan="100%" class="py-12">
-                                <div class="flex flex-col items-center justify-center text-center">
-                                    <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-3 mb-4">
-                                        <flux:icon.cube class="w-6 h-6 text-zinc-500 dark:text-zinc-400" />
-                                    </div>
-                                    <flux:heading size="lg">Stok Kosong</flux:heading>
-                                    <flux:text class="mt-2 mb-4 text-sm text-zinc-500 dark:text-zinc-400">Belum ada
-                                        barang yang memiliki stok di gudang ini.</flux:text>
-                                    <div class="mt-2">
-                                        @can('stock_mutations:create')
-                                            <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
-                                                Input Stok Awal (Mutasi)</flux:button>
-                                        @endcan
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </flux:table.rows>
-            </flux:table>
-        </div>
+    {{-- ========================================================== --}}
+    {{-- TAB 1: INPUT & OPNAME HARIAN (CHECKER QUICK ENTRY)         --}}
+    {{-- ========================================================== --}}
+    @if ($activeTab === 'daily')
+        @php
+            $daily = $this->dailyData;
+            $rows = $daily['rows'] ?? [];
+            $summary = $daily['summary'] ?? [];
+        @endphp
 
-        @if ($this->stocks->total() > 0)
-            <flux:pagination :paginator="$this->stocks" class="p-4 border-t border-zinc-200 dark:border-white/5" />
-        @endif
-    </div>
-
-    <!-- Create Modal -->
-    <flux:modal :closable="false" scroll="body" name="create-mutation-modal" class="md:max-w-2xl !rounded-3xl">
-        <form wire:submit="save">
-            @if ($step === 1)
-                <div class="flex items-center justify-between mb-4">
-                    <div>
-                        <flux:heading>Pilih Jenis Mutasi</flux:heading>
-                        <flux:description>Apakah ini barang masuk atau barang keluar?</flux:description>
+        <div class="space-y-4">
+            {{-- Toolbar Harian --}}
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Tanggal:</span>
+                        <div class="w-40">
+                            <x-date-picker wire:model.live="selectedDate" type="date" variant="ios" :clearable="false" />
+                        </div>
                     </div>
-                </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6">
-                    <button type="button" x-on:click="$wire.set('type', 'in'); $wire.set('step', 2)"
-                        class="flex flex-col items-center justify-center p-8 rounded-3xl border-2 border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/5 hover:border-emerald-500 hover:bg-zinc-100 dark:hover:border-emerald-500/50 dark:hover:bg-white/10 transition-all group">
-                        <div class="rounded-full bg-emerald-100 dark:bg-emerald-500/20 p-4 mb-4 text-emerald-600 dark:text-emerald-400 group-hover:scale-110 transition-transform">
-                            <flux:icon.arrow-down-tray class="w-8 h-8" />
-                        </div>
-                        <flux:heading size="lg" class="!font-bold">Barang Masuk</flux:heading>
-                        <flux:text class="text-sm text-zinc-500 mt-1 text-center">Pembelian, Stok Awal, dll.</flux:text>
-                    </button>
-
-                    <button type="button" x-on:click="$wire.set('type', 'out'); $wire.set('step', 2)"
-                        class="flex flex-col items-center justify-center p-8 rounded-3xl border-2 border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/5 hover:border-rose-500 hover:bg-zinc-100 dark:hover:border-rose-500/50 dark:hover:bg-white/10 transition-all group">
-                        <div class="rounded-full bg-rose-100 dark:bg-rose-500/20 p-4 mb-4 text-rose-600 dark:text-rose-400 group-hover:scale-110 transition-transform">
-                            <flux:icon.arrow-up-tray class="w-8 h-8" />
-                        </div>
-                        <flux:heading size="lg" class="!font-bold">Barang Keluar</flux:heading>
-                        <flux:text class="text-sm text-zinc-500 mt-1 text-center">Penjualan, Produksi, dll.</flux:text>
-                    </button>
-                </div>
-
-                <div class="mt-8 flex justify-center">
-                    <flux:button variant="ghost" size="sm" x-on:click="$wire.set('type', 'adjustment'); $wire.set('step', 2)" class="text-zinc-500">
-                        Atau sesuaikan stok opname (Adjustment)
+                    <flux:button wire:click="setQuickDate('today')" size="sm" variant="{{ $selectedDate === now()->format('Y-m-d') ? 'primary' : 'subtle' }}">
+                        Hari Ini
+                    </flux:button>
+                    <flux:button wire:click="setQuickDate('yesterday')" size="sm" variant="{{ $selectedDate === now()->subDay()->format('Y-m-d') ? 'primary' : 'subtle' }}">
+                        Kemarin
                     </flux:button>
                 </div>
 
-                <div class="mt-6 flex flex-col gap-2">
-                    <flux:button class="!rounded-full" x-on:click="$flux.modal('create-mutation-modal').close()" variant="outline">Batal</flux:button>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    {{-- Auto-save status indicator --}}
+                    <div wire:loading wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                        <span>Menyimpan...</span>
+                    </div>
+                    <div wire:loading.remove wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                        <flux:icon.check class="w-3.5 h-3.5" />
+                        <span>Tersimpan otomatis</span>
+                    </div>
+
+                    <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari nama / kode..." icon="magnifying-glass" size="sm" class="w-48 lg:w-64" />
+
+                    @can('stock_mutations:create')
+                        <flux:button wire:click="fillAllWithSystemStock" size="sm" variant="outline" icon="document-duplicate">
+                            Samakan dgn Sistem
+                        </flux:button>
+
+                        <flux:button wire:click="saveDailyOpname" wire:loading.attr="disabled" size="sm" variant="primary" icon="check">
+                            Simpan Data Harian
+                        </flux:button>
+                    @endcan
+                </div>
+            </div>
+
+            {{-- Daily Table Standard Flux UI --}}
+            <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+                <flux:table class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
+                    <flux:table.columns>
+                        <flux:table.column>Barang (Item)</flux:table.column>
+                        <flux:table.column class="text-center">Stok Kemarin</flux:table.column>
+                        <flux:table.column class="text-center text-emerald-600 dark:text-emerald-400 w-32">Masuk (In)</flux:table.column>
+                        <flux:table.column class="text-center text-blue-600 dark:text-blue-400 w-32">Keluar (Out)</flux:table.column>
+                        <flux:table.column class="text-center text-teal-700 dark:text-teal-400">Stok Buku</flux:table.column>
+                        <flux:table.column class="text-center text-purple-700 dark:text-purple-400 w-36">Stok Nyata (Fisik)</flux:table.column>
+                        <flux:table.column class="text-center">Selisih</flux:table.column>
+                        <flux:table.column>Catatan</flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @forelse ($rows as $r)
+                            @php
+                                $item = $r['item'];
+                                $book = $r['stok_buku'];
+                                $actual = $r['stok_nyata'];
+                                $diff = $r['selisih'];
+                            @endphp
+                            <flux:table.row wire:key="row-{{ $item->id }}-{{ $selectedDate }}">
+                                <flux:table.cell>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-semibold text-zinc-900 dark:text-white">{{ $item->name }}</span>
+                                        <span class="text-[11px] text-zinc-400 font-mono">({{ $item->code }})</span>
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center text-zinc-600 dark:text-zinc-400 font-medium">
+                                    {{ number_format($r['stok_awal']) }}
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center">
+                                    <div class="w-28 mx-auto">
+                                        <x-stepper
+                                            wire:key="in-{{ $item->id }}-{{ $selectedDate }}"
+                                            id="daily-in-{{ $item->id }}"
+                                            wire:model.live.debounce.300ms="dailyIn.{{ $item->id }}"
+                                            min="0"
+                                            variant="inside"
+                                            placeholder=""
+                                            input-class="text-center font-bold text-emerald-600 dark:text-emerald-400"
+                                        />
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center">
+                                    <div class="w-28 mx-auto">
+                                        <x-stepper
+                                            wire:key="out-{{ $item->id }}-{{ $selectedDate }}"
+                                            id="daily-out-{{ $item->id }}"
+                                            wire:model.live.debounce.300ms="dailyOut.{{ $item->id }}"
+                                            min="0"
+                                            variant="inside"
+                                            placeholder=""
+                                            input-class="text-center font-bold text-blue-600 dark:text-blue-400"
+                                        />
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center font-bold text-teal-700 dark:text-teal-400">
+                                    {{ number_format($book) }}
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center">
+                                    <div class="w-32 mx-auto">
+                                        <x-stepper
+                                            wire:key="actual-{{ $item->id }}-{{ $selectedDate }}"
+                                            id="daily-actual-{{ $item->id }}"
+                                            wire:model.live.debounce.300ms="dailyOpnames.{{ $item->id }}"
+                                            min="0"
+                                            variant="inside"
+                                            placeholder=""
+                                            input-class="text-center font-bold text-purple-700 dark:text-purple-400"
+                                        />
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-center">
+                                    @if ($diff === null)
+                                        {{-- Kosong jika belum di-opname --}}
+                                    @elseif ($diff == 0)
+                                        <flux:badge size="sm" color="emerald" class="rounded-full font-bold">0</flux:badge>
+                                    @elseif ($diff < 0)
+                                        <flux:badge size="sm" color="rose" class="rounded-full font-bold">
+                                             {{ number_format($diff) }}
+                                        </flux:badge>
+                                    @else
+                                        <flux:badge size="sm" color="amber" class="rounded-full font-bold">
+                                            +{{ number_format($diff) }}
+                                        </flux:badge>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell>
+                                    <flux:input type="text"
+                                        wire:key="notes-{{ $item->id }}-{{ $selectedDate }}"
+                                        wire:model.blur="dailyNotes.{{ $item->id }}"
+                                        placeholder=""
+                                        size="sm"
+                                        class="w-full !rounded-xl" />
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @empty
+                            <flux:table.row>
+                                <flux:table.cell colspan="8" class="py-12">
+                                    <div class="flex flex-col items-center justify-center text-center">
+                                        <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-3 mb-4">
+                                            <flux:icon.folder-open class="w-6 h-6 text-zinc-500 dark:text-zinc-400" />
+                                        </div>
+                                        <flux:heading size="lg">Belum ada barang</flux:heading>
+                                        <flux:text class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                            Tidak ada data barang pada kategori ini.
+                                        </flux:text>
+                                    </div>
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforelse
+                    </flux:table.rows>
+                </flux:table>
+            </div>
+
+            {{-- Summary Cards --}}
+            @if (!empty($rows))
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
+                    <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
+                        <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Total Stok Buku</span>
+                        <div class="text-xl font-bold text-teal-700 dark:text-teal-400 mt-1">
+                            {{ number_format($summary['total_system'] ?? 0) }}
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
+                        <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Total Stok Nyata</span>
+                        <div class="text-xl font-bold text-purple-700 dark:text-purple-400 mt-1">
+                            {{ number_format($summary['total_actual'] ?? 0) }}
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
+                        <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Total Selisih</span>
+                        @php $sDiff = $summary['total_diff'] ?? 0; @endphp
+                        <div class="text-xl font-bold mt-1 {{ $sDiff < 0 ? 'text-rose-600' : ($sDiff > 0 ? 'text-amber-600' : 'text-emerald-600') }}">
+                            {{ $sDiff > 0 ? '+' : '' }}{{ number_format($sDiff) }}
+                        </div>
+                    </div>
+                    <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
+                        <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Estimasi Tonase</span>
+                        <div class="text-xl font-bold text-zinc-900 dark:text-white mt-1">
+                            {{ number_format(($summary['total_weight_kg'] ?? 0) / 1000, 2) }} Ton
+                        </div>
+                    </div>
                 </div>
             @endif
+        </div>
+    @endif
 
-            @if ($step === 2)
-                <div class="flex items-center gap-3 mb-2">
-                    <button type="button" x-on:click="$wire.set('step', 1)" class="p-1.5 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-500">
-                        <flux:icon.arrow-left class="w-5 h-5" />
-                    </button>
+    {{-- ========================================================== --}}
+    {{-- TAB 2: SIRKULASI BULANAN MATRIKS (SPREADSHEET MBAK YUL)    --}}
+    {{-- ========================================================== --}}
+    @if ($activeTab === 'monthly')
+        @php
+            $matrix = $this->monthlyCirculationData;
+            $days = $matrix['days'] ?? [];
+            $items = $matrix['items'] ?? [];
+            $initialStocks = $matrix['initial_stocks'] ?? [];
+            $dailyBook = $matrix['daily_book'] ?? [];
+            $dailyActual = $matrix['daily_actual'] ?? [];
+            $dailyDiff = $matrix['daily_diff'] ?? [];
+            $dailyIn = $matrix['daily_in'] ?? [];
+            $dailyOut = $matrix['daily_out'] ?? [];
+            $totals = $matrix['totals'] ?? [];
+        @endphp
+
+        <div class="space-y-4">
+            {{-- Toolbar Bulanan dengan x-date-picker dan x-tabs --}}
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Bulan:</span>
+                        <div class="w-44">
+                            <x-date-picker wire:model.live="selectedMonth" type="month" variant="ios" :clearable="false" />
+                        </div>
+                    </div>
+
+                    {{-- Mode Matriks Menggunakan Custom Component x-tabs --}}
                     <div>
-                        <flux:heading>
-                            {{ $type === 'in' ? 'Detail Barang Masuk' : ($type === 'out' ? 'Detail Barang Keluar' : 'Penyesuaian Stok (Opname)') }}
-                        </flux:heading>
-                        <flux:description>Lengkapi informasi mutasi stok di bawah ini.</flux:description>
+                        <x-tabs :active="$monthlyMode" @tab-change="$wire.set('monthlyMode', $event.detail)">
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
+                                Stok Nyata (Fisik)
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
+                                Stok Buku
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
+                                Selisih
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
+                                Masuk (In)
+                            </button>
+                            <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
+                                Keluar (Out)
+                            </button>
+                        </x-tabs>
                     </div>
                 </div>
 
-                <!-- iOS Style Connected List -->
-                <div class="mt-6 bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col relative overflow-hidden">
-                    <!-- Tanggal -->
-                    <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-pointer">
-                        <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                            Tanggal
-                        </span>
-                        <div class="flex-1 w-full flex justify-end">
-                            <x-date-picker wire:model="mutation_date" variant="ios" />
-                        </div>
-                        <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                    </label>
-                    <x-error-ios name="mutation_date" />
-
-                    <!-- Barang -->
-                    <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-pointer">
-                        <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                            Barang
-                        </span>
-                        <div class="flex-1 w-full">
-                            <x-searchable-select wire:model="item_id" :options="$this->items
-                                ->mapWithKeys(fn($i) => [$i->id => ($i->category->name ?? 'Lain-lain') . ' ' . $i->name])
-                                ->toArray()" placeholder="Pilih Barang..."
-                                variant="ios" class="[&>button]:!ms-0 [&>button]:!w-full" />
-                        </div>
-                        <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                    </label>
-                    <x-error-ios name="item_id" />
-
-                    @if ($type === 'in' || $type === 'out')
-                        <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
-                            <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                                Jumlah (Qty)
-                            </span>
-                            <div class="flex-1">
-                                <x-stepper wire:model="quantity" min="1" placeholder="1" variant="ios" />
-                            </div>
-                            <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                        </label>
-                        <x-error-ios name="quantity" />
+                <div class="flex items-center gap-2">
+                    @if ($monthlyMode === 'matrix_opname')
+                        @can('stock_mutations:create')
+                            <flux:button wire:click="saveMatrixOpnames" size="sm" variant="primary" icon="check">
+                                Simpan Perubahan Matriks
+                            </flux:button>
+                        @endcan
+                    @elseif ($monthlyMode === 'matrix_in')
+                        @can('stock_mutations:create')
+                            <flux:button wire:click="saveMatrixIn" size="sm" variant="primary" icon="check">
+                                Simpan Masuk (In)
+                            </flux:button>
+                        @endcan
+                    @elseif ($monthlyMode === 'matrix_out')
+                        @can('stock_mutations:create')
+                            <flux:button wire:click="saveMatrixOut" size="sm" variant="primary" icon="check">
+                                Simpan Keluar (Out)
+                            </flux:button>
+                        @endcan
                     @endif
+                </div>
+            </div>
 
-                    @if ($type === 'in')
-                        <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
-                            <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                                Pengirim / Vendor
-                            </span>
-                            <div class="flex-1 w-full">
-                                <input type="text" wire:model="sender_name" placeholder="Opsional" class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-1" />
-                            </div>
-                            <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                        </label>
-                        <x-error-ios name="sender_name" />
-                    @endif
+            {{-- Matriks Table Standar --}}
+            <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+                <div class="overflow-x-auto max-h-[650px] relative">
+                    <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                        <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
+                            <tr>
+                                <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
+                                    TGL
+                                </th>
+                                @foreach ($items as $item)
+                                    <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[85px]">
+                                        <div>{{ $item->name }}</div>
+                                        <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                    </th>
+                                @endforeach
+                            </tr>
+                            {{-- Baris Stok Awal --}}
+                            <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
+                                <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-amber-100/80 dark:bg-amber-900/40">
+                                    AWAL
+                                </td>
+                                @foreach ($items as $item)
+                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10">
+                                        {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
+                            @foreach ($days as $day)
+                                <tr class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
+                                    {{-- Kolom Tanggal Sticky --}}
+                                    <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                                        {{ $day }}
+                                    </td>
 
-                    @if ($type === 'out')
-                        <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-pointer">
-                            <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                                Jenis Keluar
-                            </span>
-                            <div class="flex-1 flex justify-end w-full">
-                                <x-searchable-select wire:model="transaction_category" :options="[
-                                    'Penjualan' => 'Penjualan',
-                                    'Produksi' => 'Produksi',
-                                    'Lainnya' => 'Lainnya',
-                                ]" searchable="false"
-                                    placeholder="Pilih Jenis..." variant="ios" class="[&>button]:!ms-0 [&>button]:!w-full" />
-                            </div>
-                            <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                        </label>
-                        <x-error-ios name="transaction_category" />
-                    @endif
+                                    {{-- Kolom Setiap Item --}}
+                                    @foreach ($items as $item)
+                                        <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
+                                            @if ($monthlyMode === 'matrix_opname')
+                                                @php
+                                                    $act = $dailyActual[$day][$item->id] ?? null;
+                                                    $diff = $dailyDiff[$day][$item->id] ?? null;
+                                                @endphp
+                                                <input type="number" step="any"
+                                                    wire:model.defer="matrixOpnames.{{ $day }}_{{ $item->id }}"
+                                                    placeholder=""
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-purple-500 focus:bg-white dark:focus:bg-zinc-800 {{ $diff !== null && $diff != 0 ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/30 dark:text-rose-400 font-bold' : ($act !== null ? 'bg-purple-50/50 text-purple-700 dark:bg-purple-950/20 dark:text-purple-300' : 'bg-transparent text-zinc-700 dark:text-zinc-200') }}" />
+                                            @elseif ($monthlyMode === 'matrix_book')
+                                                @php $b = $dailyBook[$day][$item->id] ?? 0; @endphp
+                                                <span class="font-medium text-teal-700 dark:text-teal-400">
+                                                    {{ number_format($b) }}
+                                                </span>
+                                            @elseif ($monthlyMode === 'matrix_diff')
+                                                @php $d = $dailyDiff[$day][$item->id] ?? null; @endphp
+                                                @if ($d === null)
+                                                    {{-- Kosong jika belum opname --}}
+                                                @elseif ($d == 0)
+                                                    <span class="text-emerald-600 dark:text-emerald-400 font-bold">0</span>
+                                                @elseif ($d < 0)
+                                                    <span class="text-rose-600 dark:text-rose-400 font-bold bg-rose-100/70 dark:bg-rose-950/50 px-1.5 py-0.5 rounded">
+                                                        {{ number_format($d) }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-amber-600 dark:text-amber-400 font-bold bg-amber-100/70 dark:bg-amber-950/50 px-1.5 py-0.5 rounded">
+                                                        +{{ number_format($d) }}
+                                                    </span>
+                                                @endif
+                                            @elseif ($monthlyMode === 'matrix_in')
+                                                <input type="number" step="any"
+                                                    wire:model.defer="matrixInInputs.{{ $day }}_{{ $item->id }}"
+                                                    placeholder=""
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-emerald-500 focus:bg-white dark:focus:bg-zinc-800 bg-emerald-50/40 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-300" />
+                                            @elseif ($monthlyMode === 'matrix_out')
+                                                <input type="number" step="any"
+                                                    wire:model.defer="matrixOutInputs.{{ $day }}_{{ $item->id }}"
+                                                    placeholder=""
+                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-blue-500 focus:bg-white dark:focus:bg-zinc-800 bg-blue-50/40 text-blue-700 dark:bg-blue-950/20 dark:text-blue-300" />
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
+                            <tr>
+                                <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
+                                    {{ $monthlyMode === 'matrix_in' ? 'TOT IN' : ($monthlyMode === 'matrix_out' ? 'TOT OUT' : 'AKHIR') }}
+                                </td>
+                                @foreach ($items as $item)
+                                    <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
+                                        @if ($monthlyMode === 'matrix_in')
+                                            <span class="text-emerald-700 dark:text-emerald-400">
+                                                {{ ($totals['in'][$item->id] ?? 0) > 0 ? number_format($totals['in'][$item->id]) : '' }}
+                                            </span>
+                                        @elseif ($monthlyMode === 'matrix_out')
+                                            <span class="text-blue-700 dark:text-blue-400">
+                                                {{ ($totals['out'][$item->id] ?? 0) > 0 ? number_format($totals['out'][$item->id]) : '' }}
+                                            </span>
+                                        @else
+                                            <span class="text-teal-700 dark:text-teal-400">
+                                                {{ number_format($totals['ending_book'][$item->id] ?? 0) }}
+                                            </span>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
-                    @if ($type === 'adjustment')
-
-
-                        <!-- Set Stok Opname -->
-                        <label class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
-                            <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                                Opname (Fisik)
-                            </span>
-                            <div class="flex-1">
-                                <x-stepper wire:model="physical_quantity" min="0" placeholder="Kosongkan jika tak diubah" variant="ios" />
-                            </div>
-                            <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                        </label>
-                        <x-error-ios name="physical_quantity" />
-                    @endif
-
-                    <!-- Catatan -->
-                    <label class="flex flex-col px-4 py-2.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
-                        <span class="text-[15px] font-medium text-zinc-900 dark:text-white select-none mb-1">
-                            Catatan
-                        </span>
-                        <textarea wire:model="notes" rows="2" placeholder="Masukkan catatan opsional..." class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-1 resize-none"></textarea>
-                    </label>
-                    <x-error-ios name="notes" />
+    {{-- ========================================================== --}}
+    {{-- TAB 3: BUKU MUTASI (LEDGER AUDIT TRAIL)                    --}}
+    {{-- ========================================================== --}}
+    @if ($activeTab === 'ledger')
+        <div class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-2">
+                    <flux:heading size="lg">Riwayat Mutasi Gudang</flux:heading>
+                    <flux:badge size="sm" color="zinc" class="rounded-full">
+                        {{ $this->ledgerMutations->total() }} Transaksi
+                    </flux:badge>
                 </div>
 
-                <div class="mt-6 flex flex-col gap-2">
-                    <flux:button class="!rounded-full" type="submit" variant="primary">Simpan Mutasi</flux:button>
-                    <flux:button class="!rounded-full" type="button" x-on:click="$wire.set('step', 1)" variant="outline">Kembali</flux:button>
+                <div class="flex items-center gap-2">
+                    <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari barang / kode..." icon="magnifying-glass" size="sm" class="w-64" />
+                    <flux:button href="{{ route('stock-mutations.ledger', $warehouse->id) }}" wire:navigate size="sm" variant="outline" icon="arrow-top-right-on-square">
+                        Buka Halaman Penuh
+                    </flux:button>
                 </div>
+            </div>
+
+            <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+                <flux:table class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
+                    <flux:table.columns>
+                        <flux:table.column>Tanggal</flux:table.column>
+                        <flux:table.column>Barang</flux:table.column>
+                        <flux:table.column>Tipe</flux:table.column>
+                        <flux:table.column>Jumlah</flux:table.column>
+                        <flux:table.column>Keterangan / Referensi</flux:table.column>
+                        <flux:table.column>Petugas</flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @forelse ($this->ledgerMutations as $mut)
+                            <flux:table.row :key="$mut->id">
+                                <flux:table.cell class="whitespace-nowrap font-mono text-xs">
+                                    {{ $mut->mutation_date ? \Carbon\Carbon::parse($mut->mutation_date)->format('d/m/Y') : $mut->created_at->format('d/m/Y') }}
+                                </flux:table.cell>
+                                <flux:table.cell>
+                                    <div class="font-medium text-zinc-900 dark:text-white">{{ $mut->item?->name }}</div>
+                                    <div class="text-[11px] text-zinc-400 font-mono">{{ $mut->item?->code }}</div>
+                                </flux:table.cell>
+                                <flux:table.cell>
+                                    @if ($mut->type === 'in')
+                                        <flux:badge color="emerald" size="sm">Masuk</flux:badge>
+                                    @elseif ($mut->type === 'out')
+                                        <flux:badge color="blue" size="sm">Keluar</flux:badge>
+                                    @else
+                                        <flux:badge color="amber" size="sm">Penyesuaian</flux:badge>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell class="font-bold">
+                                    <span class="{{ $mut->type === 'in' ? 'text-emerald-600' : ($mut->type === 'out' ? 'text-blue-600' : 'text-amber-600') }}">
+                                        {{ $mut->type === 'in' ? '+' : ($mut->type === 'out' ? '-' : '') }}{{ number_format($mut->quantity) }}
+                                    </span>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-xs text-zinc-600 dark:text-zinc-400">
+                                    <div>{{ $mut->notes ?: ($mut->sender_name ?: ($mut->transaction_category ?: '')) }}</div>
+                                </flux:table.cell>
+                                <flux:table.cell class="text-xs text-zinc-500">
+                                    {{ $mut->user?->name ?? 'Sistem' }}
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @empty
+                            <flux:table.row>
+                                <flux:table.cell colspan="6" class="py-12">
+                                    <div class="flex flex-col items-center justify-center text-center">
+                                        <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-3 mb-4">
+                                            <flux:icon.folder-open class="w-6 h-6 text-zinc-500 dark:text-zinc-400" />
+                                        </div>
+                                        <flux:heading size="lg">Belum ada mutasi</flux:heading>
+                                        <flux:text class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                            Belum ada catatan mutasi pada gudang ini.
+                                        </flux:text>
+                                    </div>
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforelse
+                    </flux:table.rows>
+                </flux:table>
+            </div>
+
+            <div class="mt-4">
+                {{ $this->ledgerMutations->links() }}
+            </div>
+        </div>
+    @endif
+
+    {{-- ========================================================== --}}
+    {{-- MODAL MUTASI MANUAL (MENGGUNAKAN X-SEARCHABLE-SELECT)       --}}
+    {{-- ========================================================== --}}
+    <flux:modal :closable="false" scroll="body" name="create-mutation-modal" class="md:w-96 !rounded-3xl">
+        <form wire:submit.prevent="saveMutation" class="space-y-4">
+            <div>
+                <flux:heading size="lg">Tambah Mutasi Manual</flux:heading>
+                <flux:subheading size="sm">Catat mutasi masuk, keluar, atau koreksi gudang.</flux:subheading>
+            </div>
+
+            <flux:field>
+                <flux:label>Tanggal Mutasi</flux:label>
+                <x-date-picker wire:model="mutation_date" type="date" variant="ios" :clearable="false" placeholder="Pilih Tanggal" />
+                <flux:error name="mutation_date" />
+            </flux:field>
+
+            <flux:field>
+                <flux:label>Pilih Barang</flux:label>
+                <x-searchable-select wire:model="item_id" :options="$this->itemOptions" variant="ios" :searchable="true" placeholder="Pilih barang..." />
+                <flux:error name="item_id" />
+            </flux:field>
+
+            <flux:field>
+                <flux:label>Jenis Mutasi</flux:label>
+                <x-searchable-select wire:model.live="type" :options="$this->mutationTypeOptions" variant="ios" :searchable="false" placeholder="Pilih jenis..." />
+                <flux:error name="type" />
+            </flux:field>
+
+            @if ($type === 'in' || $type === 'out')
+                <flux:field>
+                    <flux:label>Jumlah (Satuan / Ball / Pcs)</flux:label>
+                    <flux:input type="number" wire:model="quantity" min="1" required />
+                    <flux:error name="quantity" />
+                </flux:field>
             @endif
+
+            @if ($type === 'adjustment')
+                <flux:field>
+                    <flux:label>Stok Fisik Sebenarnya</flux:label>
+                    <flux:input type="number" wire:model="physical_quantity" min="0" required />
+                    <flux:error name="physical_quantity" />
+                </flux:field>
+            @endif
+
+            @if ($type === 'in')
+                <flux:field>
+                    <flux:label>Nama Pengirim / Sumber (Opsional)</flux:label>
+                    <flux:input type="text" wire:model="sender_name" placeholder="Pabrik / Supplier / Retur" />
+                </flux:field>
+            @endif
+
+            @if ($type === 'out')
+                <flux:field>
+                    <flux:label>Kategori Transaksi / Tujuan (Opsional)</flux:label>
+                    <flux:input type="text" wire:model="transaction_category" placeholder="Pengiriman / Rusak / Pemakaian" />
+                </flux:field>
+            @endif
+
+            <flux:field>
+                <flux:label>Catatan / Alasan</flux:label>
+                <flux:textarea wire:model="notes" rows="2" placeholder="Keterangan tambahan..." />
+            </flux:field>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <flux:modal.close>
+                    <flux:button variant="ghost">Batal</flux:button>
+                </flux:modal.close>
+                <flux:button type="submit" variant="primary">Simpan Mutasi</flux:button>
+            </div>
         </form>
     </flux:modal>
 </div>

@@ -29,6 +29,9 @@ class PrintStockCirculation extends Component
     #[Url]
     public $item_category_id;
 
+    #[Url]
+    public string $unit = 'kg'; // 'kg' | 'pcs'
+
     public function mount()
     {
         abort_unless(
@@ -38,6 +41,7 @@ class PrintStockCirculation extends Component
 
         $this->month = $this->month ?: date('m');
         $this->year = $this->year ?: date('Y');
+        $this->unit = request()->query('unit', $this->unit ?: 'kg');
         
         $user = auth()->user();
         if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
@@ -120,6 +124,17 @@ class PrintStockCirculation extends Component
         return $this->resultItems();
     }
 
+    public function getItemMultiplier($item): float
+    {
+        if ($this->unit === 'pcs') {
+            return 1.0;
+        }
+
+        // Satuan 'kg': konversi kuantitas item ke Kilogram berdasarkan berat item (dalam gram)
+        $weightGrams = (float) ($item->weight ?? 1000);
+        return $weightGrams > 0 ? ($weightGrams / 1000) : 1.0;
+    }
+
     #[Computed]
     public function circulationData()
     {
@@ -139,44 +154,63 @@ class PrintStockCirculation extends Component
         $itemIds = $items->pluck('id')->toArray();
         $itemsMapped = $items->keyBy('id');
 
-        // 1. Get current stock
-        $currentStocks = WarehouseStock::where('warehouse_id', $this->warehouse_id)
+        // 1. Ambil mutasi dalam bulan ini berdasarkan mutation_date (atau created_at jika mutation_date null)
+        $allMutations = StockMutation::where('warehouse_id', $this->warehouse_id)
+            ->whereIn('item_id', $itemIds)
+            ->where(function($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                  ->orWhere(function($sub) use ($startOfMonth, $endOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->whereBetween('created_at', [$startOfMonth, $endOfMonth]);
+                  });
+            })
+            ->get();
+
+        // 2. Ambil saldo kumulatif sebelum tanggal 1 bulan ini (Saldo Awal)
+        $balanceBeforeMonth = StockMutation::where('warehouse_id', $this->warehouse_id)
+            ->whereIn('item_id', $itemIds)
+            ->where(function($q) use ($startOfMonth) {
+                $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+                  ->orWhere(function($sub) use ($startOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->where('created_at', '<', $startOfMonth);
+                  });
+            })
+            ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
+            ->groupBy('item_id')
+            ->pluck('balance', 'item_id')
+            ->toArray();
+
+        // Cek opname fisik hari ke-1 jika ada
+        $opnamesFirstDay = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+            ->where('date', $startOfMonth->format('Y-m-d'))
             ->whereIn('item_id', $itemIds)
             ->get()
             ->keyBy('item_id');
 
-        // 2. Get mutations from start of month to now
-        $allMutations = StockMutation::where('warehouse_id', $this->warehouse_id)
+        // Cek juga fallback opname bulanan lama (month, year)
+        $opnamesMonth = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+            ->where('month', (int)$this->month)
+            ->where('year', (int)$this->year)
             ->whereIn('item_id', $itemIds)
-            ->whereDate('created_at', '>=', $startOfMonth->format('Y-m-d'))
-            ->get();
+            ->get()
+            ->keyBy('item_id');
 
         $initialStocks = [];
         $runningBalances = [];
-        
-        $opnames = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->where('month', $this->month)
-            ->where('year', $this->year)
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
 
         foreach ($items as $item) {
-            $current = isset($currentStocks[$item->id]) ? $currentStocks[$item->id]->current_stock : 0;
-            $multiplier = $this->isProductionCategory ? (($itemsMapped[$item->id]->weight ?? 0) / 1000) : 1;
+            $mult = $this->getItemMultiplier($item);
             
-            // Revert mutations to find stock at 1st of month (00:00)
-            $itemMuts = $allMutations->where('item_id', $item->id);
-            $in = $itemMuts->where('type', 'in')->sum(fn($m) => $m->quantity * $multiplier);
-            $out = $itemMuts->where('type', 'out')->sum(fn($m) => $m->quantity * $multiplier);
-            $net = $in - $out;
-            
-            if ($opnames->has($item->id)) {
-                $pieces = (float) $opnames[$item->id]->actual_stock / ($itemsMapped[$item->id]->weight ?? 1);
-                $initialStocks[$item->id] = $pieces * $multiplier;
+            if ($opnamesFirstDay->has($item->id)) {
+                $initPcs = (float) $opnamesFirstDay[$item->id]->actual_stock;
+            } elseif ($opnamesMonth->has($item->id)) {
+                $initPcs = (float) $opnamesMonth[$item->id]->actual_stock;
             } else {
-                $initialStocks[$item->id] = ($current * $multiplier) - $net;
+                $initPcs = (float) ($balanceBeforeMonth[$item->id] ?? 0);
             }
+
+            $initialStocks[$item->id] = $initPcs * $mult;
             $runningBalances[$item->id] = $initialStocks[$item->id];
         }
 
@@ -197,19 +231,19 @@ class PrintStockCirculation extends Component
             $dailyBal = [];
 
             foreach ($items as $item) {
-                // Filter mutations exactly for this day
+                $mult = $this->getItemMultiplier($item);
+
                 $dayMuts = $mutations->filter(function($m) use ($item, $currentDate) {
-                    return $m->item_id === $item->id && $m->created_at->format('Y-m-d') === $currentDate;
+                    $mDate = $m->mutation_date ? Carbon::parse($m->mutation_date)->format('Y-m-d') : $m->created_at->format('Y-m-d');
+                    return $m->item_id === $item->id && $mDate === $currentDate;
                 });
-                
-                $multiplier = $this->isProductionCategory ? (($itemsMapped[$item->id]->weight ?? 0) / 1000) : 1;
                 
                 if ($this->isProductionCategory) {
                     // Split logic for production
-                    $inPembelian = $dayMuts->where('type', 'in')->where('transaction_category', '!=', 'Barang Jadi')->sum(fn($m) => $m->quantity * $multiplier);
-                    $inHasilProduksi = $dayMuts->where('type', 'in')->where('transaction_category', 'Barang Jadi')->sum(fn($m) => $m->quantity * $multiplier);
-                    $outPenjualan = $dayMuts->where('type', 'out')->where('transaction_category', '!=', 'Bahan Baku')->sum(fn($m) => $m->quantity * $multiplier);
-                    $outPemakaian = $dayMuts->where('type', 'out')->where('transaction_category', 'Bahan Baku')->sum(fn($m) => $m->quantity * $multiplier);
+                    $inPembelian = $dayMuts->where('type', 'in')->where('transaction_category', '!=', 'Barang Jadi')->sum(fn($m) => $m->quantity * $mult);
+                    $inHasilProduksi = $dayMuts->where('type', 'in')->where('transaction_category', 'Barang Jadi')->sum(fn($m) => $m->quantity * $mult);
+                    $outPenjualan = $dayMuts->where('type', 'out')->where('transaction_category', '!=', 'Bahan Baku')->sum(fn($m) => $m->quantity * $mult);
+                    $outPemakaian = $dayMuts->where('type', 'out')->where('transaction_category', 'Bahan Baku')->sum(fn($m) => $m->quantity * $mult);
                     
                     $in = $inPembelian + $inHasilProduksi;
                     $out = $outPenjualan + $outPemakaian;
@@ -223,8 +257,8 @@ class PrintStockCirculation extends Component
                         'pemakaian' => $outPemakaian
                     ];
                 } else {
-                    $in = $dayMuts->where('type', 'in')->sum(fn($m) => $m->quantity * $multiplier);
-                    $out = $dayMuts->where('type', 'out')->sum(fn($m) => $m->quantity * $multiplier);
+                    $in = $dayMuts->where('type', 'in')->sum(fn($m) => $m->quantity * $mult);
+                    $out = $dayMuts->where('type', 'out')->sum(fn($m) => $m->quantity * $mult);
                     
                     $dailyIn[$item->id] = $in;
                     $dailyOut[$item->id] = $out;

@@ -47,12 +47,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', \App\Livewire\StockMutations\Index::class)->middleware('can:stock_mutations:read')->name('index');
         Route::get('/{warehouse}', \App\Livewire\StockMutations\Show::class)->middleware('can:stock_mutations:read')->name('show');
         Route::get('/{warehouse}/ledger', \App\Livewire\StockMutations\Ledger::class)->middleware('can:stock_mutations:read')->name('ledger');
+        Route::get('/{warehouse}/circulation/print', \App\Livewire\StockMutations\PrintCirculation::class)->middleware('can:stock_mutations:read')->name('circulation.print');
     });
 
-    // Stock Opname
-    Route::prefix('stock-opnames')->name('stock-opnames.')->group(function () {
-        Route::get('/', \App\Livewire\Inventory\StockOpname::class)->middleware('can:stock_mutations:read')->name('index');
-    });
+    // Redirect old Stock Opname to Stok Gudang
+    Route::redirect('stock-opnames', '/stock-mutations')->name('stock-opnames.index');
 
     // Productions
     Route::prefix('productions')->name('productions.')->group(function () {

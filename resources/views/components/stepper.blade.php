@@ -3,28 +3,35 @@
     'label' => null,
     'description' => null,
     'variant' => 'inside', // inside, outside, ios
+    'inputClass' => '',
 ])
 
 @php
     $inputId = $attributes->get('id') ?? 'stepper-' . uniqid();
 @endphp
 
-<div x-data="{
+<div {{ $attributes->only(['wire:key']) }} x-data="{
     increment() {
         if ($refs.input.disabled) return;
-        let old = $refs.input.value;
-        $refs.input.stepUp();
-        if (old !== $refs.input.value) {
-            $refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+        if ($refs.input.value === '' || isNaN(parseFloat($refs.input.value))) {
+            let m = parseFloat($refs.input.min);
+            $refs.input.value = (!isNaN(m) && m > 0) ? m : 1;
+        } else {
+            $refs.input.stepUp();
         }
+        $refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+        $refs.input.dispatchEvent(new Event('change', { bubbles: true }));
     },
     decrement() {
         if ($refs.input.disabled) return;
-        let old = $refs.input.value;
-        $refs.input.stepDown();
-        if (old !== $refs.input.value) {
-            $refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+        if ($refs.input.value === '' || isNaN(parseFloat($refs.input.value))) {
+            let m = parseFloat($refs.input.min);
+            $refs.input.value = !isNaN(m) ? m : 0;
+        } else {
+            $refs.input.stepDown();
         }
+        $refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+        $refs.input.dispatchEvent(new Event('change', { bubbles: true }));
     }
 }" class="flex flex-col space-y-1 w-full">
     @if ($label)
@@ -38,7 +45,7 @@
             <!-- Outside Variant -->
             <div class="flex-1 relative">
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
-                    {{ $attributes->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
+                    {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="block w-full h-10 rounded-xl border border-zinc-200 border-b-zinc-300/80 dark:border-white/10 bg-white dark:bg-white/10 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-300 shadow-sm outline-none focus:border-zinc-400 focus:ring-0 dark:focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors
                            [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
             </div>
@@ -68,7 +75,7 @@
             <!-- iOS Variant -->
             <div class="flex-1 flex items-center justify-between w-full">
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
-                    {{ $attributes->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
+                    {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50 disabled:cursor-not-allowed" />
 
                 <!-- Plus Minus iOS pill -->
@@ -95,9 +102,9 @@
                 class="flex-1 relative flex items-stretch rounded-xl border border-zinc-200 border-b-zinc-300/80 dark:border-white/10 bg-white dark:bg-white/10 shadow-sm focus-within:border-zinc-400 focus-within:ring-0 dark:focus-within:border-zinc-500 overflow-hidden transition-colors h-10">
 
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
-                    {{ $attributes->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
+                    {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="block w-full border-none bg-transparent px-3 py-2 text-sm text-zinc-900 dark:text-zinc-300 outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed
-                           [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+                           [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none {{ $inputClass }}" />
 
                 <div
                     class="flex flex-col items-center bg-zinc-100 dark:bg-white/5 border-l border-zinc-200 dark:border-white/10 w-9 shrink-0 {{ $disabled ? 'opacity-50 pointer-events-none' : '' }}">

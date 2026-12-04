@@ -3,25 +3,59 @@
 namespace App\Livewire\StockMutations;
 
 use App\Models\Item;
+use App\Models\ItemCategory;
 use App\Models\StockMutation;
+use App\Models\StockOpname;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
+use Carbon\Carbon;
+use Flux\Flux;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Flux\Flux;
-use Illuminate\Support\Facades\Gate;
+use App\Traits\SortsReportCategories;
 
 class Show extends Component
 {
-    use WithPagination;
+    use WithPagination, SortsReportCategories;
 
     public Warehouse $warehouse;
 
-    public $search = '';
+    // Navigation & Tabs
+    #[Url]
+    public string $activeTab = 'daily'; // 'daily' | 'monthly' | 'ledger'
+    #[Url]
+    public string $monthlyMode = 'matrix_opname'; // 'matrix_opname' | 'matrix_book' | 'matrix_diff' | 'matrix_in' | 'matrix_out' | 'rekap_item'
+    #[Url]
+    public ?int $selectedItemId = null; // for 'rekap_item' mode
 
-    // Form fields
+    // Filters
+    #[Url]
+    public string $selectedDate = '';
+    #[Url]
+    public string $selectedMonth = '';
+    #[Url]
+    public ?int $selectedCategoryId = null;
+    #[Url]
+    public string $search = '';
+
+    // Inputs for Daily Movements & Opname
+    public array $dailyIn = [];      // [item_id => int|string]
+    public array $dailyOut = [];     // [item_id => int|string]
+    public array $dailyOpnames = []; // [item_id => actual_stock]
+    public array $dailyNotes = [];   // [item_id => note]
+
+    // Inputs for Monthly Matrix Quick-Edit
+    public array $matrixOpnames = [];   // ["{$day}_{$itemId}" => actual_stock]
+    public array $matrixInInputs = [];  // ["{$day}_{$itemId}" => int|string]
+    public array $matrixOutInputs = []; // ["{$day}_{$itemId}" => int|string]
+
+    // Form fields for Manual Mutation Modal
     public $item_id;
     public $step = 1;
     public $type = 'in';
@@ -39,7 +73,7 @@ class Show extends Component
             403
         );
 
-        // Checker biasa hanya boleh akses gudangnya sendiri (kepala_checker bebas)
+        // Checker biasa hanya boleh akses gudangnya sendiri (kepala_checker & superadmin bebas)
         if (
             auth()->user()->hasRole('checker') &&
             !auth()->user()->hasRole('kepala_checker') &&
@@ -53,6 +87,45 @@ class Show extends Component
         }
 
         $this->warehouse = $warehouse;
+        if (empty($this->selectedDate)) {
+            $this->selectedDate = Carbon::today()->format('Y-m-d');
+        }
+        if (empty($this->selectedMonth)) {
+            $this->selectedMonth = Carbon::today()->format('Y-m');
+        }
+
+        // Default category: pick TNE (category 2) or first available
+        if (empty($this->selectedCategoryId)) {
+            $defaultCat = ItemCategory::where('name', 'like', '%TNE%')->first()
+                ?? ItemCategory::orderBy('id')->first();
+            $this->selectedCategoryId = $defaultCat?->id;
+        }
+
+        $this->loadDailyOpnames();
+        $this->loadMatrixData();
+    }
+
+    public function updatedSelectedDate()
+    {
+        $this->loadDailyOpnames();
+    }
+
+    public function updatedSelectedCategoryId()
+    {
+        $this->resetPage();
+        $this->selectedItemId = null;
+        $this->loadDailyOpnames();
+        $this->loadMatrixData();
+    }
+
+    public function updatedSelectedMonth()
+    {
+        $this->loadMatrixData();
+    }
+
+    public function updatedMonthlyMode()
+    {
+        $this->loadMatrixData();
     }
 
     public function updatedSearch()
@@ -60,12 +133,1048 @@ class Show extends Component
         $this->resetPage();
     }
 
-    public function openCreateModal()
+    public function updatedDailyIn($value, $itemId)
+    {
+        $this->saveSingleItemDaily((int) $itemId);
+    }
+
+    public function updatedDailyOut($value, $itemId)
+    {
+        $this->saveSingleItemDaily((int) $itemId);
+    }
+
+    public function updatedDailyOpnames($value, $itemId)
+    {
+        $this->saveSingleItemDaily((int) $itemId);
+    }
+
+    public function updatedDailyNotes($value, $itemId)
+    {
+        $this->saveSingleItemDaily((int) $itemId);
+    }
+
+    public function updatedMatrixOpnames($value, $key)
+    {
+        $this->saveSingleMatrixOpname((string) $key, $value);
+    }
+
+    public function updatedMatrixInInputs($value, $key)
+    {
+        $this->saveSingleMatrixIn((string) $key, $value);
+    }
+
+    public function updatedMatrixOutInputs($value, $key)
+    {
+        $this->saveSingleMatrixOut((string) $key, $value);
+    }
+
+    public function setQuickDate(string $type): void
+    {
+        if ($type === 'today') {
+            $this->selectedDate = Carbon::today()->format('Y-m-d');
+        } elseif ($type === 'yesterday') {
+            $this->selectedDate = Carbon::yesterday()->format('Y-m-d');
+        }
+        $this->loadDailyOpnames();
+    }
+
+    #[Computed]
+    public function categories()
+    {
+        return ItemCategory::orderBy('id')->get();
+    }
+
+    #[Computed]
+    public function categoriesOptions(): array
+    {
+        return ItemCategory::orderBy('id')->pluck('name', 'id')->toArray();
+    }
+
+    #[Computed]
+    public function itemOptions(): array
+    {
+        return Item::orderBy('name')
+            ->get()
+            ->mapWithKeys(fn($item) => [$item->id => "{$item->name} ({$item->code})"])
+            ->toArray();
+    }
+
+    #[Computed]
+    public function mutationTypeOptions(): array
+    {
+        return [
+            'in' => 'Barang Masuk (IN)',
+            'out' => 'Barang Keluar (OUT)',
+            'adjustment' => 'Koreksi Stok (ADJUSTMENT)',
+        ];
+    }
+
+    #[Computed]
+    public function currentCategory()
+    {
+        return ItemCategory::find($this->selectedCategoryId);
+    }
+
+    #[Computed]
+    public function currentItems()
+    {
+        $query = Item::query();
+        if ($this->selectedCategoryId) {
+            $query->where('item_category_id', $this->selectedCategoryId);
+        }
+        if ($this->search) {
+            $query->where(function ($q) {
+                $q->where('name', 'like', "%{$this->search}%")
+                    ->orWhere('code', 'like', "%{$this->search}%");
+            });
+        }
+        $items = $query->get();
+        if ($this->currentCategory) {
+            return $this->sortItems($items, $this->currentCategory->name);
+        }
+        return $items->sortBy('name');
+    }
+
+    /**
+     * Memuat mutasi dan opname harian yang tersimpan di database untuk tanggal terpilih
+     */
+    public function loadDailyOpnames(): void
+    {
+        $this->dailyIn = [];
+        $this->dailyOut = [];
+        $this->dailyOpnames = [];
+        $this->dailyNotes = [];
+
+        if (!$this->selectedDate || !$this->selectedCategoryId) {
+            return;
+        }
+
+        $items = Item::where('item_category_id', $this->selectedCategoryId)->get();
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $itemIds = $items->pluck('id')->toArray();
+
+        // 1. Ambil mutasi masuk & keluar hari ini dari database
+        $todayMutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $itemIds)
+            ->where('mutation_date', $this->selectedDate)
+            ->selectRaw('item_id, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'type')
+            ->get();
+
+        foreach ($items as $item) {
+            $inQty = (int) ($todayMutations->where('item_id', $item->id)->where('type', 'in')->first()?->total_qty ?? 0);
+            $outQty = (int) ($todayMutations->where('item_id', $item->id)->where('type', 'out')->first()?->total_qty ?? 0);
+
+            $this->dailyIn[$item->id] = $inQty > 0 ? $inQty : '';
+            $this->dailyOut[$item->id] = $outQty > 0 ? $outQty : '';
+        }
+
+        // 2. Ambil opname fisik hari ini dari database
+        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+            ->where('date', $this->selectedDate)
+            ->whereIn('item_id', $itemIds)
+            ->get()
+            ->keyBy('item_id');
+
+        foreach ($items as $item) {
+            if ($opnames->has($item->id)) {
+                $rec = $opnames[$item->id];
+                $this->dailyOpnames[$item->id] = (float) $rec->actual_stock;
+                $this->dailyNotes[$item->id] = $rec->notes ?? '';
+            } else {
+                $this->dailyOpnames[$item->id] = '';
+                $this->dailyNotes[$item->id] = '';
+            }
+        }
+    }
+
+    /**
+     * Menghitung kalkulasi data harian: Stok Kemarin, Masuk, Keluar, Stok Buku, Stok Nyata, Selisih
+     */
+    #[Computed]
+    public function dailyData(): array
+    {
+        $items = $this->currentItems;
+        if ($items->isEmpty() || !$this->selectedDate) {
+            return [];
+        }
+
+        $itemIds = $items->pluck('id')->toArray();
+
+        // 1. Ambil stok awal / saldo kumulatif sebelum hari ini
+        $stockBefore = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $itemIds)
+            ->where('mutation_date', '<', $this->selectedDate)
+            ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
+            ->groupBy('item_id')
+            ->pluck('balance', 'item_id')
+            ->toArray();
+
+        // 2. Susun baris per item dengan nilai reaktif dari dailyIn & dailyOut
+        $rows = [];
+        $totalSystemPieces = 0;
+        $totalActualPieces = 0;
+        $totalDiffPieces = 0;
+        $totalWeightKg = 0;
+
+        foreach ($items as $item) {
+            $prev = (int) ($stockBefore[$item->id] ?? 0);
+
+            $inVal = $this->dailyIn[$item->id] ?? '';
+            $in = ($inVal !== '' && $inVal !== null) ? (int) $inVal : 0;
+
+            $outVal = $this->dailyOut[$item->id] ?? '';
+            $out = ($outVal !== '' && $outVal !== null) ? (int) $outVal : 0;
+
+            $book = $prev + $in - $out;
+
+            $actualVal = $this->dailyOpnames[$item->id] ?? '';
+            $actual = ($actualVal !== '' && $actualVal !== null) ? (float) $actualVal : null;
+            $diff = ($actual !== null) ? ($actual - $book) : null;
+
+            $rows[] = [
+                'item' => $item,
+                'stok_awal' => $prev,
+                'masuk' => $in,
+                'keluar' => $out,
+                'stok_buku' => $book,
+                'stok_nyata' => $actual,
+                'selisih' => $diff,
+                'notes' => $this->dailyNotes[$item->id] ?? '',
+                'weight_kg' => ($book * ($item->weight ?: 1000)) / 1000,
+            ];
+
+            $totalSystemPieces += $book;
+            if ($actual !== null) {
+                $totalActualPieces += $actual;
+                $totalDiffPieces += $diff;
+            }
+            $totalWeightKg += ($book * ($item->weight ?: 1000)) / 1000;
+        }
+
+        return [
+            'rows' => $rows,
+            'summary' => [
+                'total_system' => $totalSystemPieces,
+                'total_actual' => $totalActualPieces,
+                'total_diff' => $totalDiffPieces,
+                'total_weight_kg' => $totalWeightKg,
+            ]
+        ];
+    }
+
+    /**
+     * Fitur kemudahan: Isi semua input Stok Nyata sesuai dengan Stok Buku dan otomatis disimpan
+     */
+    public function fillAllWithSystemStock(): void
+    {
+        Gate::authorize('stock_mutations:create');
+
+        $daily = $this->dailyData;
+        foreach ($daily['rows'] ?? [] as $row) {
+            $itemId = $row['item']->id;
+            $this->dailyOpnames[$itemId] = $row['stok_buku'];
+            $this->saveSingleItemDaily($itemId);
+        }
+
+        Flux::toast(
+            heading: 'Tersalin & Tersimpan',
+            text: 'Nilai Stok Buku telah disalin ke kolom Stok Nyata dan otomatis disimpan.',
+            variant: 'info'
+        );
+    }
+
+    /**
+     * Menyimpan perubahan satu baris barang (IN, OUT, Opname, Catatan) secara real-time & atomik
+     */
+    public function saveSingleItemDaily(int $itemId): void
+    {
+        if (!auth()->user()?->can('stock_mutations:create')) {
+            return;
+        }
+
+        if (!$this->selectedDate) {
+            return;
+        }
+
+        $item = Item::find($itemId);
+        if (!$item) {
+            return;
+        }
+
+        try {
+            DB::transaction(function () use ($item) {
+                $isToday = ($this->selectedDate === Carbon::today()->format('Y-m-d'));
+
+                // 0. Ambil saldo sebelum hari ini
+                $prev = (int) (StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $item->id)
+                    ->where('mutation_date', '<', $this->selectedDate)
+                    ->selectRaw('SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
+                    ->value('balance') ?? 0);
+
+                // 1. Sinkronisasi Mutasi Masuk (IN)
+                $inVal = $this->dailyIn[$item->id] ?? '';
+                $desiredIn = ($inVal !== '' && $inVal !== null) ? max(0, (int) $inVal) : 0;
+
+                $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $item->id)
+                    ->where('mutation_date', $this->selectedDate)
+                    ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->where('type', 'in')
+                    ->sum('quantity');
+
+                $existingDailyIn = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $item->id)
+                    ->where('mutation_date', $this->selectedDate)
+                    ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->first();
+
+                $targetDailyIn = max(0, $desiredIn - $otherIn);
+                $prevDailyIn = $existingDailyIn ? (int) $existingDailyIn->quantity : 0;
+                $deltaIn = $targetDailyIn - $prevDailyIn;
+
+                if ($targetDailyIn > 0) {
+                    if ($existingDailyIn) {
+                        $existingDailyIn->update(['quantity' => $targetDailyIn, 'user_id' => auth()->id()]);
+                    } else {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => $item->id,
+                            'type' => 'in',
+                            'quantity' => $targetDailyIn,
+                            'mutation_date' => $this->selectedDate,
+                            'transaction_category' => 'Input Masuk Harian',
+                            'notes' => 'Input masuk harian checker',
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } elseif ($existingDailyIn) {
+                    $existingDailyIn->delete();
+                }
+
+                if ($deltaIn != 0) {
+                    $stock = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $this->warehouse->id, 'item_id' => $item->id],
+                        ['current_stock' => 0, 'physical_stock' => 0]
+                    );
+                    $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                    $stock->current_stock += $deltaIn;
+                    $stock->save();
+                }
+
+                // 2. Sinkronisasi Mutasi Keluar (OUT)
+                $outVal = $this->dailyOut[$item->id] ?? '';
+                $desiredOut = ($outVal !== '' && $outVal !== null) ? max(0, (int) $outVal) : 0;
+
+                $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $item->id)
+                    ->where('mutation_date', $this->selectedDate)
+                    ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->where('type', 'out')
+                    ->sum('quantity');
+
+                $existingDailyOut = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', $item->id)
+                    ->where('mutation_date', $this->selectedDate)
+                    ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->first();
+
+                $targetDailyOut = max(0, $desiredOut - $otherOut);
+                $prevDailyOut = $existingDailyOut ? (int) $existingDailyOut->quantity : 0;
+                $deltaOut = $targetDailyOut - $prevDailyOut;
+
+                if ($targetDailyOut > 0) {
+                    if ($existingDailyOut) {
+                        $existingDailyOut->update(['quantity' => $targetDailyOut, 'user_id' => auth()->id()]);
+                    } else {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => $item->id,
+                            'type' => 'out',
+                            'quantity' => $targetDailyOut,
+                            'mutation_date' => $this->selectedDate,
+                            'transaction_category' => 'Input Keluar Harian',
+                            'notes' => 'Input keluar harian checker',
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } elseif ($existingDailyOut) {
+                    $existingDailyOut->delete();
+                }
+
+                if ($deltaOut != 0) {
+                    $stock = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $this->warehouse->id, 'item_id' => $item->id],
+                        ['current_stock' => 0, 'physical_stock' => 0]
+                    );
+                    $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                    $stock->current_stock -= $deltaOut;
+                    $stock->save();
+                }
+
+                // 3. Simpan Opname Fisik & Catatan
+                $actualVal = $this->dailyOpnames[$item->id] ?? '';
+                if ($actualVal !== '' && $actualVal !== null) {
+                    $actual = (float) $actualVal;
+                    $book = (float) ($prev + $desiredIn - $desiredOut);
+                    $diff = $actual - $book;
+                    $note = trim($this->dailyNotes[$item->id] ?? '');
+
+                    StockOpname::updateOrCreate(
+                        [
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => $item->id,
+                            'date' => $this->selectedDate,
+                        ],
+                        [
+                            'system_stock' => $book,
+                            'actual_stock' => $actual,
+                            'difference' => $diff,
+                            'notes' => $note ?: null,
+                            'recorded_by_id' => auth()->id(),
+                        ]
+                    );
+
+                    if ($isToday) {
+                        $stock = WarehouseStock::firstOrCreate(
+                            ['warehouse_id' => $this->warehouse->id, 'item_id' => $item->id],
+                            ['current_stock' => 0, 'physical_stock' => 0]
+                        );
+                        $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                        $stock->update(['physical_stock' => $actual]);
+                    }
+                } else {
+                    StockOpname::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', $item->id)
+                        ->where('date', $this->selectedDate)
+                        ->delete();
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+        } catch (\Throwable $e) {
+            Log::error("Gagal auto-save data harian item {$itemId}: " . $e->getMessage());
+            Flux::toast(
+                heading: 'Gagal Menyimpan',
+                text: "Terjadi kesalahan saat menyimpan {$item->name}: " . $e->getMessage(),
+                variant: 'danger'
+            );
+        }
+    }
+
+    /**
+     * Menyimpan Seluruh Data Harian secara eksplisit (tombol Simpan)
+     */
+    public function saveDailyOpname(): void
+    {
+        Gate::authorize('stock_mutations:create');
+
+        $query = Item::query();
+        if ($this->selectedCategoryId) {
+            $query->where('item_category_id', $this->selectedCategoryId);
+        }
+        $items = $query->get();
+        if ($items->isEmpty()) {
+            Flux::toast(heading: 'Perhatian', text: 'Tidak ada data item untuk disimpan.', variant: 'warning');
+            return;
+        }
+
+        foreach ($items as $item) {
+            $this->saveSingleItemDaily($item->id);
+        }
+
+        Cache::put('dashboard_cache_version', time());
+
+        Flux::toast(
+            heading: 'Tersimpan',
+            text: "Data harian (masuk, keluar, dan opname) tanggal {$this->selectedDate} berhasil disimpan.",
+            variant: 'success'
+        );
+
+        $this->loadDailyOpnames();
+        $this->loadMatrixData();
+    }
+
+    public function saveSingleMatrixOpname(string $key, $value): void
+    {
+        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
+
+        try {
+            [$day, $itemId] = explode('_', $key);
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+
+            DB::transaction(function () use ($day, $itemId, $targetDate, $value) {
+                if ($value !== '' && $value !== null) {
+                    $circData = $this->monthlyCirculationData;
+                    $book = (float) ($circData['daily_book'][(int) $day][$itemId] ?? 0);
+                    $actual = (float) $value;
+                    $diff = $actual - $book;
+
+                    StockOpname::updateOrCreate(
+                        [
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => (int) $itemId,
+                            'date' => $targetDate,
+                        ],
+                        [
+                            'system_stock' => $book,
+                            'actual_stock' => $actual,
+                            'difference' => $diff,
+                            'recorded_by_id' => auth()->id(),
+                        ]
+                    );
+
+                    if ($targetDate === Carbon::today()->format('Y-m-d')) {
+                        $stock = WarehouseStock::firstOrCreate(
+                            ['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId],
+                            ['current_stock' => 0, 'physical_stock' => 0]
+                        );
+                        $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                        $stock->update(['physical_stock' => $actual]);
+                    }
+                } else {
+                    StockOpname::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('date', $targetDate)
+                        ->delete();
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+        } catch (\Throwable $e) {
+            Log::error("Gagal auto-save matriks opname {$key}: " . $e->getMessage());
+        }
+    }
+
+    public function saveSingleMatrixIn(string $key, $value): void
+    {
+        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
+
+        try {
+            [$day, $itemId] = explode('_', $key);
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+            $desiredIn = ($value !== '' && $value !== null) ? max(0, (int) $value) : 0;
+
+            DB::transaction(function () use ($itemId, $targetDate, $desiredIn) {
+                $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', (int) $itemId)
+                    ->where('mutation_date', $targetDate)
+                    ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->where('type', 'in')
+                    ->sum('quantity');
+
+                $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', (int) $itemId)
+                    ->where('mutation_date', $targetDate)
+                    ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->first();
+
+                $targetDailyIn = max(0, $desiredIn - $otherIn);
+                $prevDailyIn = $existing ? (int) $existing->quantity : 0;
+                $deltaIn = $targetDailyIn - $prevDailyIn;
+
+                if ($targetDailyIn > 0) {
+                    if ($existing) {
+                        $existing->update(['quantity' => $targetDailyIn, 'user_id' => auth()->id()]);
+                    } else {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => (int) $itemId,
+                            'type' => 'in',
+                            'quantity' => $targetDailyIn,
+                            'mutation_date' => $targetDate,
+                            'transaction_category' => 'Input Masuk Matriks',
+                            'notes' => 'Input masuk matriks bulanan',
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } elseif ($existing) {
+                    $existing->delete();
+                }
+
+                if ($deltaIn != 0) {
+                    $stock = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId],
+                        ['current_stock' => 0, 'physical_stock' => 0]
+                    );
+                    $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                    $stock->current_stock += $deltaIn;
+                    $stock->save();
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+        } catch (\Throwable $e) {
+            Log::error("Gagal auto-save matriks masuk {$key}: " . $e->getMessage());
+        }
+    }
+
+    public function saveSingleMatrixOut(string $key, $value): void
+    {
+        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
+
+        try {
+            [$day, $itemId] = explode('_', $key);
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+            $desiredOut = ($value !== '' && $value !== null) ? max(0, (int) $value) : 0;
+
+            DB::transaction(function () use ($itemId, $targetDate, $desiredOut) {
+                $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', (int) $itemId)
+                    ->where('mutation_date', $targetDate)
+                    ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->where('type', 'out')
+                    ->sum('quantity');
+
+                $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->where('item_id', (int) $itemId)
+                    ->where('mutation_date', $targetDate)
+                    ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->first();
+
+                $targetDailyOut = max(0, $desiredOut - $otherOut);
+                $prevDailyOut = $existing ? (int) $existing->quantity : 0;
+                $deltaOut = $targetDailyOut - $prevDailyOut;
+
+                if ($targetDailyOut > 0) {
+                    if ($existing) {
+                        $existing->update(['quantity' => $targetDailyOut, 'user_id' => auth()->id()]);
+                    } else {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => (int) $itemId,
+                            'type' => 'out',
+                            'quantity' => $targetDailyOut,
+                            'mutation_date' => $targetDate,
+                            'transaction_category' => 'Input Keluar Matriks',
+                            'notes' => 'Input keluar matriks bulanan',
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } elseif ($existing) {
+                    $existing->delete();
+                }
+
+                if ($deltaOut != 0) {
+                    $stock = WarehouseStock::firstOrCreate(
+                        ['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId],
+                        ['current_stock' => 0, 'physical_stock' => 0]
+                    );
+                    $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                    $stock->current_stock -= $deltaOut;
+                    $stock->save();
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+        } catch (\Throwable $e) {
+            Log::error("Gagal auto-save matriks keluar {$key}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Memuat state input matriks bulanan untuk quick edit (Opname Fisik, Masuk, Keluar)
+     */
+    public function loadMatrixData(): void
+    {
+        $this->matrixOpnames = [];
+        $this->matrixInInputs = [];
+        $this->matrixOutInputs = [];
+
+        if (!$this->selectedMonth || !$this->selectedCategoryId) {
+            return;
+        }
+
+        $startOfMonth = Carbon::parse($this->selectedMonth . '-01')->startOfMonth();
+        $endOfMonth = Carbon::parse($this->selectedMonth . '-01')->endOfMonth();
+
+        $items = Item::where('item_category_id', $this->selectedCategoryId)->pluck('id');
+
+        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $items)
+            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+            ->get();
+
+        foreach ($opnames as $op) {
+            $day = (int) $op->date->format('j');
+            $this->matrixOpnames["{$day}_{$op->item_id}"] = (float) $op->actual_stock;
+        }
+
+        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $items)
+            ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+            ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'mutation_date', 'type')
+            ->get();
+
+        foreach ($mutations as $m) {
+            $day = (int) Carbon::parse($m->mutation_date)->format('j');
+            $qty = (int) $m->total_qty;
+            if ($m->type === 'in' && $qty > 0) {
+                $this->matrixInInputs["{$day}_{$m->item_id}"] = $qty;
+            } elseif ($m->type === 'out' && $qty > 0) {
+                $this->matrixOutInputs["{$day}_{$m->item_id}"] = $qty;
+            }
+        }
+    }
+
+    public function loadMatrixOpnames(): void
+    {
+        $this->loadMatrixData();
+    }
+
+    /**
+     * Menghitung seluruh matriks sirkulasi bulanan (Digital Replica of MBAK YUL.xlsx)
+     */
+    #[Computed]
+    public function monthlyCirculationData(): array
+    {
+        if (!$this->selectedMonth || !$this->selectedCategoryId) {
+            return [];
+        }
+
+        $startOfMonth = Carbon::parse($this->selectedMonth . '-01')->startOfMonth();
+        $endOfMonth = Carbon::parse($this->selectedMonth . '-01')->endOfMonth();
+        $daysInMonth = $startOfMonth->daysInMonth;
+
+        $items = Item::where('item_category_id', $this->selectedCategoryId)->get();
+        if ($this->currentCategory) {
+            $items = $this->sortItems($items, $this->currentCategory->name);
+        }
+
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $itemIds = $items->pluck('id')->toArray();
+
+        // 1. Ambil stok awal bulan ini (saldo sebelum tanggal 1 bulan ini)
+        $initialStocks = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $itemIds)
+            ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+            ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
+            ->groupBy('item_id')
+            ->pluck('balance', 'item_id')
+            ->toArray();
+
+        // 2. Ambil seluruh mutasi masuk & keluar bulan ini sekaligus (1 query super cepat)
+        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $itemIds)
+            ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+            ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'mutation_date', 'type')
+            ->get();
+
+        $matrixIn = [];
+        $matrixOut = [];
+        foreach ($mutations as $m) {
+            $day = (int) Carbon::parse($m->mutation_date)->format('j');
+            if ($m->type === 'in') {
+                $matrixIn[$day][$m->item_id] = (int) $m->total_qty;
+            } elseif ($m->type === 'out') {
+                $matrixOut[$day][$m->item_id] = (int) $m->total_qty;
+            }
+        }
+
+        // 3. Ambil seluruh opname fisik bulan ini
+        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+            ->whereIn('item_id', $itemIds)
+            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+            ->get()
+            ->keyBy(fn($o) => (int) $o->date->format('j') . '_' . $o->item_id);
+
+        // 4. Hitung running balance stok buku, stok fisik, dan selisih per hari
+        $runningBalances = [];
+        foreach ($items as $item) {
+            $runningBalances[$item->id] = (int) ($initialStocks[$item->id] ?? 0);
+        }
+
+        $dailyBook = [];
+        $dailyActual = [];
+        $dailyDiff = [];
+
+        $totalIn = array_fill_keys($itemIds, 0);
+        $totalOut = array_fill_keys($itemIds, 0);
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            foreach ($items as $item) {
+                $in = $matrixIn[$day][$item->id] ?? 0;
+                $out = $matrixOut[$day][$item->id] ?? 0;
+
+                $totalIn[$item->id] += $in;
+                $totalOut[$item->id] += $out;
+
+                $book = $runningBalances[$item->id] + $in - $out;
+                $runningBalances[$item->id] = $book;
+
+                $dailyBook[$day][$item->id] = $book;
+
+                // Ambil opname fisik jika ada
+                $opKey = "{$day}_{$item->id}";
+                $op = $opnames->get($opKey);
+                $actual = $op ? (float) $op->actual_stock : null;
+
+                $dailyActual[$day][$item->id] = $actual;
+                $dailyDiff[$day][$item->id] = ($actual !== null) ? ($actual - $book) : null;
+            }
+        }
+
+        return [
+            'days' => range(1, $daysInMonth),
+            'items' => $items,
+            'initial_stocks' => $initialStocks,
+            'daily_in' => $matrixIn,
+            'daily_out' => $matrixOut,
+            'daily_book' => $dailyBook,
+            'daily_actual' => $dailyActual,
+            'daily_diff' => $dailyDiff,
+            'totals' => [
+                'in' => $totalIn,
+                'out' => $totalOut,
+                'ending_book' => $runningBalances,
+            ],
+        ];
+    }
+
+    /**
+     * Simpan perubahan batch dari Matriks Spreadsheet
+     */
+    public function saveMatrixOpnames(): void
+    {
+        Gate::authorize('stock_mutations:create');
+
+        if (empty($this->matrixOpnames)) {
+            Flux::toast(heading: 'Perhatian', text: 'Tidak ada perubahan untuk disimpan.', variant: 'warning');
+            return;
+        }
+
+        try {
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $circData = $this->monthlyCirculationData;
+            $dailyBook = $circData['daily_book'] ?? [];
+
+            DB::transaction(function () use ($startOfMonth, $dailyBook) {
+                foreach ($this->matrixOpnames as $key => $val) {
+                    if ($val === '' || $val === null) {
+                        continue;
+                    }
+
+                    [$day, $itemId] = explode('_', $key);
+                    $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+                    $actual = (float) $val;
+                    $book = (float) ($dailyBook[(int) $day][$itemId] ?? 0);
+                    $diff = $actual - $book;
+
+                    StockOpname::updateOrCreate(
+                        [
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => (int) $itemId,
+                            'date' => $targetDate,
+                        ],
+                        [
+                            'system_stock' => $book,
+                            'actual_stock' => $actual,
+                            'difference' => $diff,
+                            'recorded_by_id' => auth()->id(),
+                        ]
+                    );
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+
+            Flux::toast(
+                heading: 'Tersimpan',
+                text: 'Perubahan stok opname fisik pada matriks berhasil disimpan.',
+                variant: 'success'
+            );
+
+            $this->loadMatrixData();
+            $this->loadDailyOpnames();
+        } catch (\Throwable $e) {
+            Log::error('Gagal menyimpan matriks opname: ' . $e->getMessage());
+            Flux::toast(
+                heading: 'Gagal Menyimpan Matriks',
+                text: 'Terjadi kesalahan: ' . $e->getMessage(),
+                variant: 'danger'
+            );
+        }
+    }
+
+    /**
+     * Simpan perubahan Masuk (In) secara batch dari Matriks Spreadsheet
+     */
+    public function saveMatrixIn(): void
+    {
+        Gate::authorize('stock_mutations:create');
+
+        if (empty($this->matrixInInputs)) {
+            Flux::toast(heading: 'Perhatian', text: 'Tidak ada data masuk untuk disimpan.', variant: 'warning');
+            return;
+        }
+
+        try {
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $today = Carbon::today()->format('Y-m-d');
+
+            DB::transaction(function () use ($startOfMonth, $today) {
+                foreach ($this->matrixInInputs as $key => $val) {
+                    [$day, $itemId] = explode('_', $key);
+                    $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+                    $desiredIn = ($val !== '' && $val !== null) ? (int) $val : 0;
+
+                    $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('mutation_date', $targetDate)
+                        ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                        ->where('type', 'in')
+                        ->sum('quantity');
+
+                    $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('mutation_date', $targetDate)
+                        ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                        ->first();
+
+                    $targetDailyIn = max(0, $desiredIn - $otherIn);
+                    $prevDailyIn = $existing ? (int) $existing->quantity : 0;
+                    $deltaIn = $targetDailyIn - $prevDailyIn;
+
+                    if ($targetDailyIn > 0) {
+                        if ($existing) {
+                            $existing->update(['quantity' => $targetDailyIn, 'user_id' => auth()->id()]);
+                        } else {
+                            StockMutation::create([
+                                'warehouse_id' => $this->warehouse->id,
+                                'item_id' => (int) $itemId,
+                                'type' => 'in',
+                                'quantity' => $targetDailyIn,
+                                'mutation_date' => $targetDate,
+                                'transaction_category' => 'Input Masuk Matriks',
+                                'notes' => 'Input masuk matriks bulanan',
+                                'user_id' => auth()->id(),
+                            ]);
+                        }
+                    } elseif ($existing) {
+                        $existing->delete();
+                    }
+
+                    if ($targetDate === $today && $deltaIn != 0) {
+                        $stock = WarehouseStock::firstOrCreate(['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId], ['current_stock' => 0, 'physical_stock' => 0]);
+                        $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                        $stock->current_stock += $deltaIn;
+                        $stock->save();
+                    }
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+            Flux::toast(heading: 'Tersimpan', text: 'Perubahan Masuk (In) pada matriks berhasil disimpan.', variant: 'success');
+            $this->loadMatrixData();
+            $this->loadDailyOpnames();
+        } catch (\Throwable $e) {
+            Log::error('Gagal simpan matriks masuk: ' . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
+    /**
+     * Simpan perubahan Keluar (Out) secara batch dari Matriks Spreadsheet
+     */
+    public function saveMatrixOut(): void
+    {
+        Gate::authorize('stock_mutations:create');
+
+        if (empty($this->matrixOutInputs)) {
+            Flux::toast(heading: 'Perhatian', text: 'Tidak ada data keluar untuk disimpan.', variant: 'warning');
+            return;
+        }
+
+        try {
+            $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
+            $today = Carbon::today()->format('Y-m-d');
+
+            DB::transaction(function () use ($startOfMonth, $today) {
+                foreach ($this->matrixOutInputs as $key => $val) {
+                    [$day, $itemId] = explode('_', $key);
+                    $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+                    $desiredOut = ($val !== '' && $val !== null) ? (int) $val : 0;
+
+                    $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('mutation_date', $targetDate)
+                        ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                        ->where('type', 'out')
+                        ->sum('quantity');
+
+                    $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('mutation_date', $targetDate)
+                        ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                        ->first();
+
+                    $targetDailyOut = max(0, $desiredOut - $otherOut);
+                    $prevDailyOut = $existing ? (int) $existing->quantity : 0;
+                    $deltaOut = $targetDailyOut - $prevDailyOut;
+
+                    if ($targetDailyOut > 0) {
+                        if ($existing) {
+                            $existing->update(['quantity' => $targetDailyOut, 'user_id' => auth()->id()]);
+                        } else {
+                            StockMutation::create([
+                                'warehouse_id' => $this->warehouse->id,
+                                'item_id' => (int) $itemId,
+                                'type' => 'out',
+                                'quantity' => $targetDailyOut,
+                                'mutation_date' => $targetDate,
+                                'transaction_category' => 'Input Keluar Matriks',
+                                'notes' => 'Input keluar matriks bulanan',
+                                'user_id' => auth()->id(),
+                            ]);
+                        }
+                    } elseif ($existing) {
+                        $existing->delete();
+                    }
+
+                    if ($targetDate === $today && $deltaOut != 0) {
+                        $stock = WarehouseStock::firstOrCreate(['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId], ['current_stock' => 0, 'physical_stock' => 0]);
+                        $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                        $stock->current_stock -= $deltaOut;
+                        $stock->save();
+                    }
+                }
+            });
+
+            Cache::put('dashboard_cache_version', time());
+            Flux::toast(heading: 'Tersimpan', text: 'Perubahan Keluar (Out) pada matriks berhasil disimpan.', variant: 'success');
+            $this->loadMatrixData();
+            $this->loadDailyOpnames();
+        } catch (\Throwable $e) {
+            Log::error('Gagal simpan matriks keluar: ' . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
+    // ==========================================
+    // MANUAL MUTATION (MODAL & ACTIONS)
+    // ==========================================
+
+    public function openCreateModal(): void
     {
         Gate::authorize('stock_mutations:create');
 
         $this->reset(['item_id', 'quantity', 'physical_quantity', 'notes', 'type', 'sender_name', 'transaction_category']);
-        $this->mutation_date = date('Y-m-d');
+        $this->mutation_date = $this->selectedDate ?: date('Y-m-d');
         $this->step = 1;
         $this->type = 'in';
         $this->quantity = null;
@@ -73,7 +1182,7 @@ class Show extends Component
         $this->modal('create-mutation-modal')->show();
     }
 
-    public function save()
+    public function saveMutation(): void
     {
         Gate::authorize('stock_mutations:create');
         $rules = [
@@ -86,10 +1195,10 @@ class Show extends Component
         if ($this->type === 'in') {
             $rules['quantity'] = 'required|integer|min:1';
             $rules['sender_name'] = 'nullable|string|max:255';
-        } else if ($this->type === 'out') {
+        } elseif ($this->type === 'out') {
             $rules['quantity'] = 'required|integer|min:1';
             $rules['transaction_category'] = 'nullable|string|max:255';
-        } else if ($this->type === 'adjustment') {
+        } elseif ($this->type === 'adjustment') {
             $rules['physical_quantity'] = 'required|integer|min:0';
         }
 
@@ -97,50 +1206,46 @@ class Show extends Component
 
         try {
             DB::transaction(function () {
-                // Lock stock record for update
                 $stock = WarehouseStock::firstOrCreate(
                     ['warehouse_id' => $this->warehouse->id, 'item_id' => $this->item_id],
                     ['current_stock' => 0, 'physical_stock' => 0]
                 );
 
-                // Re-fetch with lockForUpdate to ensure atomic transaction
                 $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
 
                 $oldQuantity = $stock->current_stock;
                 $newQuantity = $oldQuantity;
                 $oldPhysical = $stock->physical_stock;
                 $newPhysical = $oldPhysical;
-                
+
                 $mutationQuantity = 0;
 
                 if ($this->type === 'in') {
                     $newQuantity += $this->quantity;
                     $newPhysical += $this->quantity;
                     $mutationQuantity = $this->quantity;
-                } else if ($this->type === 'out') {
-                    if ($oldQuantity < $this->quantity) {
-                        throw new \Exception('Stok tidak mencukupi untuk dikeluarkan.');
-                    }
+                } elseif ($this->type === 'out') {
                     $newQuantity -= $this->quantity;
                     $newPhysical -= $this->quantity;
                     $mutationQuantity = $this->quantity;
-                } else if ($this->type === 'adjustment') {
+                } elseif ($this->type === 'adjustment') {
                     if ($this->physical_quantity !== null && $this->physical_quantity !== '') {
+                        $mutationQuantity = $this->physical_quantity - $oldQuantity;
+                        $newQuantity = $this->physical_quantity;
                         $newPhysical = $this->physical_quantity;
                     }
                 }
 
-                // Update stock cache
                 $stock->update([
                     'current_stock' => $newQuantity,
-                    'physical_stock' => $newPhysical
+                    'physical_stock' => $newPhysical,
                 ]);
-                // Record mutation ledger
+
                 StockMutation::create([
                     'warehouse_id' => $this->warehouse->id,
                     'item_id' => $this->item_id,
                     'type' => $this->type,
-                    'quantity' => $this->type === 'adjustment' ? abs($mutationQuantity) : $mutationQuantity,
+                    'quantity' => abs($mutationQuantity),
                     'mutation_date' => $this->mutation_date,
                     'sender_name' => $this->type === 'in' ? $this->sender_name : null,
                     'transaction_category' => $this->type === 'out' ? $this->transaction_category : null,
@@ -149,24 +1254,31 @@ class Show extends Component
                 ]);
             });
 
+            Cache::put('dashboard_cache_version', time());
+
             $this->modal('create-mutation-modal')->close();
             Flux::toast(heading: 'Berhasil', text: 'Mutasi stok berhasil disimpan.', variant: 'success');
-            
-        } catch (\Exception $e) {
+
+            $this->loadDailyOpnames();
+            $this->loadMatrixOpnames();
+        } catch (\Throwable $e) {
+            Log::error('Gagal simpan mutasi manual: ' . $e->getMessage());
             Flux::toast(heading: 'Gagal', text: $e->getMessage(), variant: 'danger');
         }
     }
 
     #[Computed]
-    public function stocks()
+    public function ledgerMutations()
     {
-        $query = WarehouseStock::query()
-            ->where('warehouse_id', $this->warehouse->id)
-            ->with(['item.category']);
+        $query = StockMutation::where('warehouse_id', $this->warehouse->id)
+            ->with(['item.category', 'user'])
+            ->orderBy('mutation_date', 'desc')
+            ->orderBy('id', 'desc');
 
         if ($this->search) {
-            $query->whereHas('item', function($q) {
-                $q->search($this->search);
+            $query->whereHas('item', function ($q) {
+                $q->where('name', 'like', "%{$this->search}%")
+                    ->orWhere('code', 'like', "%{$this->search}%");
             });
         }
 
@@ -174,13 +1286,14 @@ class Show extends Component
     }
 
     #[Computed]
-    public function items()
+    public function allItems()
     {
         return Item::orderBy('name')->get();
     }
 
     public function render()
     {
-        return view('livewire.stock-mutations.show');
+        return view('livewire.stock-mutations.show')
+            ->title("Stok Gudang {$this->warehouse->name}");
     }
 }

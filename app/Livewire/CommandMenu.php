@@ -86,13 +86,6 @@ class CommandMenu extends Component
                 'group' => 'Data Master',
             ],
             [
-                'label' => 'Stock Awal ',
-                'icon' => 'clipboard-document-check',
-                'route' => 'stock-opnames.index',
-                'permission' => ['stock_mutations:read', 'stock_mutations:read-self'],
-                'group' => 'Transaksi',
-            ],
-            [
                 'label' => 'Pegawai',
                 'icon' => 'identification',
                 'route' => 'employees.index',

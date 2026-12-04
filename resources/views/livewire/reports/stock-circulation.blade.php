@@ -5,7 +5,7 @@
             <flux:description>Rangkuman mutasi barang masuk, keluar, dan sisa saldo harian.</flux:description>
         </div>
         
-        <div class="flex flex-col sm:flex-row gap-3">
+        <div class="flex flex-col sm:flex-row flex-wrap items-center gap-3">
             <div class="w-full sm:w-48">
                 <x-searchable-select wire:model.live="warehouse_id" :options="$this->warehouses" variant="ios" placeholder="Pilih Gudang" />
             </div>
@@ -22,7 +22,19 @@
                 <x-searchable-select wire:model.live="year" :options="$this->years" variant="ios" :searchable="false" />
             </div>
 
-            <flux:button href="{{ route('reports.print-stock-circulation', ['month' => $month, 'year' => $year, 'warehouse_id' => $warehouse_id, 'item_category_id' => $item_category_id]) }}" target="_blank" variant="primary" icon="printer" class="w-full sm:w-auto">
+            {{-- Segmented control pemilihan satuan: Tonase (Kg) atau Item (Pcs) --}}
+            <div class="w-full sm:w-auto">
+                <x-tabs :active="$unit" class="h-10">
+                    <button type="button" class="x-tabs-btn" data-tab="kg" wire:click="$set('unit', 'kg')">
+                        Tonase (Kg)
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="pcs" wire:click="$set('unit', 'pcs')">
+                        Item (Pcs)
+                    </button>
+                </x-tabs>
+            </div>
+
+            <flux:button href="{{ route('reports.print-stock-circulation', ['month' => $month, 'year' => $year, 'warehouse_id' => $warehouse_id, 'item_category_id' => $item_category_id, 'unit' => $unit]) }}" target="_blank" variant="primary" icon="printer" class="w-full sm:w-auto">
                 Cetak
             </flux:button>
         </div>
@@ -30,7 +42,7 @@
 
     <!-- Print Header (Only visible when printing) -->
     <div class="hidden print:block mb-6 text-center">
-        <h1 class="text-2xl font-bold text-black uppercase">SIRKULASI {{ $this->item_category_id ? strtoupper($this->categories[$this->item_category_id] ?? 'STOK') : 'STOK' }} HARIAN {{ $this->isProductionCategory ? '(Kg)' : '' }}</h1>
+        <h1 class="text-2xl font-bold text-black uppercase">SIRKULASI {{ $this->item_category_id ? strtoupper($this->categories[$this->item_category_id] ?? 'STOK') : 'STOK' }} HARIAN ({{ $unit === 'kg' ? 'KG' : 'ITEM / PCS' }})</h1>
         <h2 class="text-lg font-bold text-black uppercase mt-1">UD. CITRA MAJU BERSAMA</h2>
         <div class="mt-4 text-right text-black font-medium">
             BULAN : {{ \Carbon\Carbon::create()->month((int)$month)->translatedFormat('F') }} {{ $year }}
@@ -38,6 +50,21 @@
     </div>
 
     <div class="rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/5 shadow-xs print:shadow-none print:border-none overflow-hidden print:overflow-visible">
+        <!-- Info Satuan Aktif -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/40 border-b border-zinc-200 dark:border-white/10 text-xs no-print">
+            <div class="flex items-center gap-2">
+                <span class="text-zinc-500 font-medium">Satuan Laporan:</span>
+                <flux:badge size="sm" color="{{ $unit === 'kg' ? 'emerald' : 'blue' }}" class="font-bold">
+                    {{ $unit === 'kg' ? 'Tonase / Kilogram (Kg)' : 'Kuantitas Item (Pcs / Bal / Sak)' }}
+                </flux:badge>
+            </div>
+            <div class="text-[11px] text-zinc-400">
+                {{ $unit === 'kg' 
+                    ? 'Seluruh angka dikonversi otomatis ke Kg berdasarkan berat kemasan barang.' 
+                    : 'Menampilkan jumlah fisik barang (bal / sak / pack / pcs).' }}
+            </div>
+        </div>
+
         @if(!$this->circulationData)
             <div class="py-16 flex flex-col items-center justify-center text-center">
                 <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-4 mb-4">

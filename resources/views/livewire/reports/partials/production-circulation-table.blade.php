@@ -6,16 +6,16 @@
                     TGL
                 </th>
                 <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" class="px-4 py-2 font-bold text-center border-r border-zinc-200 dark:border-white/10 text-emerald-700 dark:text-emerald-400">
-                    MASUK (IN)
+                    MASUK (IN) {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" class="px-4 py-2 font-bold text-center border-r border-zinc-200 dark:border-white/10 text-blue-700 dark:text-blue-400">
-                    PENJUALAN
+                    PENJUALAN {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th colspan="{{ $this->rawItems->count() }}" class="px-4 py-2 font-bold text-center border-r border-zinc-200 dark:border-white/10 text-purple-700 dark:text-purple-400">
-                    PEMAKAIAN u/ PRODUKSI
+                    PEMAKAIAN u/ PRODUKSI {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
                 <th colspan="{{ $this->rawItems->count() + $this->resultItems->count() }}" class="px-4 py-2 font-bold text-center text-teal-700 dark:text-teal-400 border-r border-zinc-200 dark:border-white/10">
-                    STOK GUDANG
+                    STOK GUDANG {{ $unit === 'kg' ? '(Kg)' : '(Pcs)' }}
                 </th>
             </tr>
             <tr class="border-t border-zinc-200 dark:border-white/10">
