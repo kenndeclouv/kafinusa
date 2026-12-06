@@ -97,7 +97,7 @@ class DailyStockCirculationTest extends TestCase
         $this->assertNotNull($opname);
         $this->assertEquals(100, (float) $opname->system_stock);
         $this->assertEquals(95, (float) $opname->actual_stock);
-        $this->assertEquals(5, (float) $opname->difference);
+        $this->assertEquals(-5, (float) $opname->difference);
         $this->assertEquals('Selisih 5 ball rusak', $opname->notes);
 
         // Verify physical_stock in WarehouseStock updated
@@ -167,7 +167,7 @@ class DailyStockCirculationTest extends TestCase
 
         $this->assertNotNull($savedOp);
         $this->assertEquals(190, (float) $savedOp->actual_stock);
-        $this->assertEquals(10, (float) $savedOp->difference);
+        $this->assertEquals(-10, (float) $savedOp->difference);
     }
 
     public function test_daily_in_and_out_inputs_save_mutations_and_sync_current_stock()
@@ -315,7 +315,7 @@ class DailyStockCirculationTest extends TestCase
             'date' => $today,
             'system_stock' => 80,
             'actual_stock' => 100,
-            'difference' => -20,
+            'difference' => 20,
         ]);
 
         // 4. Simulate browser refresh (mount new component) -> values must remain loaded
@@ -327,5 +327,126 @@ class DailyStockCirculationTest extends TestCase
         $this->assertEquals(100, $reloaded->get("dailyIn.{$this->item->id}"));
         $this->assertEquals(20, $reloaded->get("dailyOut.{$this->item->id}"));
         $this->assertEquals(100, $reloaded->get("dailyOpnames.{$this->item->id}"));
+    }
+
+    public function test_global_warehouse_is_restricted_for_regular_checker_and_accessible_for_kepala_checker()
+    {
+        Permission::firstOrCreate(['name' => 'stock_mutations:read-global']);
+        Permission::firstOrCreate(['name' => 'reports:stock-circulation']);
+
+        $checkerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'checker']);
+        $checkerRole->syncPermissions(['stock_mutations:read', 'reports:stock-circulation']);
+
+        $kepalaRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kepala_checker']);
+        $kepalaRole->syncPermissions(['stock_mutations:read', 'stock_mutations:read-global', 'reports:stock-circulation']);
+
+        $regularChecker = User::factory()->create(['warehouse_id' => $this->warehouse->id]);
+        $regularChecker->assignRole($checkerRole);
+
+        $kepalaChecker = User::factory()->create();
+        $kepalaChecker->assignRole($kepalaRole);
+
+        // Regular checker does NOT see Global card on Index and gets 403 on Global Show
+        Livewire::actingAs($regularChecker)
+            ->test(\App\Livewire\StockMutations\Index::class)
+            ->assertOk()
+            ->assertDontSee('Global (Semua Gudang)');
+
+        $this->actingAs($regularChecker)
+            ->get(route('stock-mutations.global'))
+            ->assertForbidden();
+
+        Livewire::actingAs($regularChecker)
+            ->test(Show::class)
+            ->assertForbidden();
+
+        // Kepala checker sees Global card and can view Global Show & StockCirculation
+        Livewire::actingAs($kepalaChecker)
+            ->test(\App\Livewire\StockMutations\Index::class)
+            ->assertOk()
+            ->assertSee('Global (Semua Gudang)');
+
+        $wh2 = Warehouse::create(['name' => 'Gudang Cabang']);
+        $today = Carbon::today()->format('Y-m-d');
+
+        StockMutation::create([
+            'warehouse_id' => $this->warehouse->id,
+            'item_id' => $this->item->id,
+            'type' => 'in',
+            'quantity' => 100,
+            'mutation_date' => $today,
+            'user_id' => $kepalaChecker->id,
+        ]);
+        StockMutation::create([
+            'warehouse_id' => $wh2->id,
+            'item_id' => $this->item->id,
+            'type' => 'in',
+            'quantity' => 50,
+            'mutation_date' => $today,
+            'user_id' => $kepalaChecker->id,
+        ]);
+        StockMutation::create([
+            'warehouse_id' => $wh2->id,
+            'item_id' => $this->item->id,
+            'type' => 'out',
+            'quantity' => 20,
+            'mutation_date' => $today,
+            'user_id' => $kepalaChecker->id,
+        ]);
+        StockOpname::create([
+            'warehouse_id' => $this->warehouse->id,
+            'item_id' => $this->item->id,
+            'date' => $today,
+            'system_stock' => 100,
+            'actual_stock' => 95,
+            'difference' => 5,
+            'recorded_by_id' => $kepalaChecker->id,
+        ]);
+        StockOpname::create([
+            'warehouse_id' => $wh2->id,
+            'item_id' => $this->item->id,
+            'date' => $today,
+            'system_stock' => 30,
+            'actual_stock' => 30,
+            'difference' => 0,
+            'recorded_by_id' => $kepalaChecker->id,
+        ]);
+
+        $globalShow = Livewire::actingAs($kepalaChecker)
+            ->test(Show::class)
+            ->set('selectedCategoryId', $this->category->id)
+            ->set('selectedDate', $today)
+            ->assertOk()
+            ->assertSee('Global (Semua Gudang)');
+
+        $daily = $globalShow->get('dailyData');
+        $row = collect($daily['rows'])->firstWhere('item.id', $this->item->id);
+        $this->assertEquals(150, $row['masuk']);
+        $this->assertEquals(20, $row['keluar']);
+        $this->assertEquals(130, $row['stok_buku']);
+        $this->assertEquals(125, $row['stok_nyata']);
+        $this->assertEquals(-5, $row['selisih']);
+
+        // Reports\StockCirculation: Global option visible and aggregates for kepala_checker, blocked for regular checker
+        $reportComp = Livewire::actingAs($kepalaChecker)
+            ->test(\App\Livewire\Reports\StockCirculation::class)
+            ->set('item_category_id', $this->category->id)
+            ->set('month', Carbon::today()->format('m'))
+            ->set('year', Carbon::today()->format('Y'))
+            ->set('unit', 'pcs')
+            ->set('warehouse_id', 'global')
+            ->assertOk()
+            ->assertSee('Semua Gudang (Global)');
+
+        $circData = $reportComp->get('circulationData');
+        $day = (int) Carbon::today()->format('j');
+        $this->assertEquals(150, $circData['daily'][$day]['in'][$this->item->id]['pembelian'] ?? $circData['daily'][$day]['in'][$this->item->id]);
+        $this->assertEquals(130, $circData['daily'][$day]['bal'][$this->item->id]);
+        $this->assertEquals(125, $circData['daily'][$day]['actual'][$this->item->id]);
+        $this->assertEquals(-5, $circData['daily'][$day]['diff'][$this->item->id]);
+
+        Livewire::actingAs($regularChecker)
+            ->test(\App\Livewire\Reports\StockCirculation::class, ['warehouse_id' => 'global'])
+            ->assertForbidden();
     }
 }

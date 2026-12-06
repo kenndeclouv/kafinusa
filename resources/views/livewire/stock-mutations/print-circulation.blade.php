@@ -2,7 +2,7 @@
     {{-- Print Action Bar (hidden on print) --}}
     <div class="no-print flex flex-col sm:flex-row items-center justify-between gap-4 mb-6 p-4 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/10">
         <div class="flex items-center gap-2">
-            <flux:button href="{{ route('stock-mutations.show', $warehouse->id) }}" wire:navigate variant="outline" icon="arrow-left">
+            <flux:button href="{{ $isGlobal ? route('stock-mutations.global') : route('stock-mutations.show', $warehouse->id) }}" wire:navigate variant="outline" icon="arrow-left">
                 Kembali
             </flux:button>
             <flux:button onclick="window.print()" variant="primary" icon="printer">
@@ -21,7 +21,7 @@
         <div class="text-center mb-6 pb-4 border-b border-zinc-300">
             <h1 class="text-lg font-bold uppercase tracking-wider">Laporan Sirkulasi & Opname Stok Barang ({{ $unit === 'kg' ? 'KG' : 'ITEM / PCS' }})</h1>
             <p class="text-sm font-medium text-zinc-700 mt-1">
-                Gudang: <span class="font-bold">{{ $warehouse->name }}</span> | Kategori: <span class="font-bold">{{ $category?->name ?? 'Semua' }}</span> | Periode: <span class="font-bold">{{ $monthLabel }}</span>
+                Gudang: <span class="font-bold">{{ $isGlobal ? 'Global (Semua Gudang)' : $warehouse->name }}</span> | Kategori: <span class="font-bold">{{ $category?->name ?? 'Semua' }}</span> | Periode: <span class="font-bold">{{ $monthLabel }}</span>
             </p>
         </div>
 

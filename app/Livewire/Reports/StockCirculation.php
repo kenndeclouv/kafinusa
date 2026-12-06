@@ -46,6 +46,10 @@ class StockCirculation extends Component
         $this->year = $this->year ?: date('Y');
         
         $user = auth()->user();
+        if ($this->warehouse_id === 'global') {
+            abort_unless($user->can('stock_mutations:read-global'), 403, 'Anda tidak memiliki akses ke stok global semua gudang.');
+        }
+
         if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
             $this->warehouse_id = $user->warehouse_id;
         } else {
@@ -62,6 +66,15 @@ class StockCirculation extends Component
         }
     }
 
+    public function updatedWarehouseId($value): void
+    {
+        $user = auth()->user();
+        if ($value === 'global' && (!$user || !$user->can('stock_mutations:read-global'))) {
+            $this->warehouse_id = $user?->warehouse_id;
+            abort(403, 'Anda tidak memiliki akses ke stok global semua gudang.');
+        }
+    }
+
     #[Computed]
     public function warehouses()
     {
@@ -72,7 +85,13 @@ class StockCirculation extends Component
             $query->where('id', $user->warehouse_id);
         }
 
-        return $query->pluck('name', 'id')->toArray();
+        $list = $query->pluck('name', 'id')->toArray();
+
+        if ($user->can('stock_mutations:read-global')) {
+            return ['global' => 'Semua Gudang (Global)'] + $list;
+        }
+
+        return $list;
     }
 
     #[Computed]
@@ -188,8 +207,14 @@ class StockCirculation extends Component
         $itemIds = $items->pluck('id')->toArray();
         $itemsMapped = $items->keyBy('id');
 
+        $isGlobal = ($this->warehouse_id === 'global');
+
         // 1. Ambil mutasi dalam bulan ini berdasarkan mutation_date (atau created_at jika mutation_date null)
-        $allMutations = StockMutation::where('warehouse_id', $this->warehouse_id)
+        $allMutationsQuery = StockMutation::query();
+        if (!$isGlobal) {
+            $allMutationsQuery->where('warehouse_id', $this->warehouse_id);
+        }
+        $allMutations = $allMutationsQuery
             ->whereIn('item_id', $itemIds)
             ->where(function($q) use ($startOfMonth, $endOfMonth) {
                 $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
@@ -201,7 +226,11 @@ class StockCirculation extends Component
             ->get();
 
         // 2. Ambil saldo kumulatif sebelum tanggal 1 bulan ini (Saldo Awal)
-        $balanceBeforeMonth = StockMutation::where('warehouse_id', $this->warehouse_id)
+        $balanceBeforeQuery = StockMutation::query();
+        if (!$isGlobal) {
+            $balanceBeforeQuery->where('warehouse_id', $this->warehouse_id);
+        }
+        $balanceBeforeMonth = $balanceBeforeQuery
             ->whereIn('item_id', $itemIds)
             ->where(function($q) use ($startOfMonth) {
                 $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
@@ -215,20 +244,25 @@ class StockCirculation extends Component
             ->pluck('balance', 'item_id')
             ->toArray();
 
-        // Cek opname fisik hari ke-1 jika ada
-        $opnamesFirstDay = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->where('date', $startOfMonth->format('Y-m-d'))
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
-
-        // Cek juga fallback opname bulanan lama (month, year)
-        $opnamesMonth = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->where('month', (int)$this->month)
-            ->where('year', (int)$this->year)
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
+        // Cek juga fallback opname bulanan lama (yang belum punya tanggal harian)
+        if ($isGlobal) {
+            $opnamesMonth = \App\Models\StockOpname::whereNull('date')
+                ->where('month', (int)$this->month)
+                ->where('year', (int)$this->year)
+                ->whereIn('item_id', $itemIds)
+                ->selectRaw('item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('item_id')
+                ->get()
+                ->keyBy('item_id');
+        } else {
+            $opnamesMonth = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+                ->whereNull('date')
+                ->where('month', (int)$this->month)
+                ->where('year', (int)$this->year)
+                ->whereIn('item_id', $itemIds)
+                ->get()
+                ->keyBy('item_id');
+        }
 
         $initialStocks = [];
         $runningBalances = [];
@@ -236,9 +270,7 @@ class StockCirculation extends Component
         foreach ($items as $item) {
             $mult = $this->getItemMultiplier($item);
             
-            if ($opnamesFirstDay->has($item->id)) {
-                $initPcs = (float) $opnamesFirstDay[$item->id]->actual_stock;
-            } elseif ($opnamesMonth->has($item->id)) {
+            if ($opnamesMonth->has($item->id) && !isset($balanceBeforeMonth[$item->id])) {
                 $initPcs = (float) $opnamesMonth[$item->id]->actual_stock;
             } else {
                 $initPcs = (float) ($balanceBeforeMonth[$item->id] ?? 0);
@@ -254,11 +286,20 @@ class StockCirculation extends Component
         });
 
         // 2b. Fetch daily StockOpname records for the month
-        $dailyOpnamesMap = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->whereIn('item_id', $itemIds)
-            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->get()
-            ->keyBy(fn($op) => Carbon::parse($op->date)->format('Y-m-d') . '_' . $op->item_id);
+        if ($isGlobal) {
+            $dailyOpnamesMap = \App\Models\StockOpname::whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->selectRaw('date, item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('date', 'item_id')
+                ->get()
+                ->keyBy(fn($op) => Carbon::parse($op->date)->format('Y-m-d') . '_' . $op->item_id);
+        } else {
+            $dailyOpnamesMap = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+                ->whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->get()
+                ->keyBy(fn($op) => Carbon::parse($op->date)->format('Y-m-d') . '_' . $op->item_id);
+        }
 
         // 3. Process daily data
         $dailyData = [];
@@ -322,7 +363,7 @@ class StockCirculation extends Component
                     ? (float) $dailyOpnamesMap[$opKey]->actual_stock * $mult
                     : null;
                 $dailyActual[$item->id] = $actualVal;
-                $dailyDiff[$item->id] = $dailyBal[$item->id] - ($actualVal ?? 0);
+                $dailyDiff[$item->id] = ($actualVal ?? 0) - $dailyBal[$item->id];
             }
 
             $dailyData[$d] = [

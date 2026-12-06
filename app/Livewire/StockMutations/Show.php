@@ -24,13 +24,14 @@ class Show extends Component
 {
     use WithPagination, SortsReportCategories;
 
-    public Warehouse $warehouse;
+    public ?Warehouse $warehouse = null;
+    public bool $isGlobal = false;
 
     // Navigation & Tabs
     #[Url]
     public string $activeTab = 'daily'; // 'daily' | 'monthly' | 'ledger'
     #[Url]
-    public string $monthlyMode = 'matrix_opname'; // 'matrix_opname' | 'matrix_book' | 'matrix_diff' | 'matrix_in' | 'matrix_out' | 'rekap_item'
+    public string $monthlyMode = 'matrix_in'; // 'matrix_in' | 'matrix_out' | 'matrix_book' | 'matrix_opname' | 'matrix_diff' | 'rekap_item'
     #[Url]
     public ?int $selectedItemId = null; // for 'rekap_item' mode
 
@@ -66,27 +67,40 @@ class Show extends Component
     public $sender_name;
     public $transaction_category;
 
-    public function mount(Warehouse $warehouse)
+    public function mount($warehouse = null)
     {
         abort_unless(
             auth()->user() && auth()->user()->can('stock_mutations:read'),
             403
         );
 
-        // Checker biasa hanya boleh akses gudangnya sendiri (kepala_checker & superadmin bebas)
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
-            abort_if(
-                auth()->user()->warehouse_id !== $warehouse->id,
+        if ($warehouse === null || $warehouse === 'global') {
+            abort_unless(
+                auth()->user()->can('stock_mutations:read-global'),
                 403,
-                'Anda hanya dapat mengakses gudang yang di-assign ke akun Anda.'
+                'Anda tidak memiliki akses ke stok global semua gudang.'
             );
-        }
+            $this->isGlobal = true;
+            $this->warehouse = null;
+        } else {
+            $resolvedWarehouse = $warehouse instanceof Warehouse ? $warehouse : Warehouse::findOrFail($warehouse);
 
-        $this->warehouse = $warehouse;
+            // Checker biasa hanya boleh akses gudangnya sendiri (kepala_checker & superadmin bebas)
+            if (
+                auth()->user()->hasRole('checker') &&
+                !auth()->user()->hasRole('kepala_checker') &&
+                !auth()->user()->hasRole('superadmin')
+            ) {
+                abort_if(
+                    auth()->user()->warehouse_id !== $resolvedWarehouse->id,
+                    403,
+                    'Anda hanya dapat mengakses gudang yang di-assign ke akun Anda.'
+                );
+            }
+
+            $this->warehouse = $resolvedWarehouse;
+            $this->isGlobal = false;
+        }
         if (empty($this->selectedDate)) {
             $this->selectedDate = Carbon::today()->format('Y-m-d');
         }
@@ -103,6 +117,11 @@ class Show extends Component
 
         $this->loadDailyOpnames();
         $this->loadMatrixData();
+    }
+
+    protected function scopeWarehouse($query)
+    {
+        return $this->isGlobal ? $query : $query->where('warehouse_id', $this->warehouse->id);
     }
 
     public function updatedSelectedDate()
@@ -257,7 +276,7 @@ class Show extends Component
         $itemIds = $items->pluck('id')->toArray();
 
         // 1. Ambil mutasi masuk & keluar hari ini dari database
-        $todayMutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $todayMutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
             ->where('mutation_date', $this->selectedDate)
             ->selectRaw('item_id, type, SUM(quantity) as total_qty')
@@ -273,11 +292,20 @@ class Show extends Component
         }
 
         // 2. Ambil opname fisik hari ini dari database
-        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
-            ->where('date', $this->selectedDate)
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
+        if ($this->isGlobal) {
+            $opnames = StockOpname::where('date', $this->selectedDate)
+                ->whereIn('item_id', $itemIds)
+                ->selectRaw('item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('item_id')
+                ->get()
+                ->keyBy('item_id');
+        } else {
+            $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+                ->where('date', $this->selectedDate)
+                ->whereIn('item_id', $itemIds)
+                ->get()
+                ->keyBy('item_id');
+        }
 
         foreach ($items as $item) {
             if ($opnames->has($item->id)) {
@@ -305,7 +333,7 @@ class Show extends Component
         $itemIds = $items->pluck('id')->toArray();
 
         // 1. Ambil stok awal / saldo kumulatif sebelum hari ini
-        $stockBefore = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $stockBefore = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
             ->where('mutation_date', '<', $this->selectedDate)
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
@@ -333,7 +361,7 @@ class Show extends Component
 
             $actualVal = $this->dailyOpnames[$item->id] ?? '';
             $actual = ($actualVal !== '' && $actualVal !== null) ? (float) $actualVal : null;
-            $diff = ($actual !== null) ? ($book - $actual) : null;
+            $diff = ($actual !== null) ? ($actual - $book) : null;
 
             $rows[] = [
                 'item' => $item,
@@ -371,6 +399,7 @@ class Show extends Component
      */
     public function fillAllWithSystemStock(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         $daily = $this->dailyData;
@@ -392,7 +421,7 @@ class Show extends Component
      */
     public function saveSingleItemDaily(int $itemId): void
     {
-        if (!auth()->user()?->can('stock_mutations:create')) {
+        if ($this->isGlobal || !auth()->user()?->can('stock_mutations:create')) {
             return;
         }
 
@@ -521,7 +550,7 @@ class Show extends Component
                 if ($actualVal !== '' && $actualVal !== null) {
                     $actual = (float) $actualVal;
                     $book = (float) ($prev + $desiredIn - $desiredOut);
-                    $diff = $book - $actual;
+                    $diff = $actual - $book;
                     $note = trim($this->dailyNotes[$item->id] ?? '');
 
                     StockOpname::updateOrCreate(
@@ -571,6 +600,7 @@ class Show extends Component
      */
     public function saveDailyOpname(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         $query = Item::query();
@@ -601,7 +631,7 @@ class Show extends Component
 
     public function saveSingleMatrixOpname(string $key, $value): void
     {
-        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if ($this->isGlobal || !auth()->user()?->can('stock_mutations:create')) return;
         if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
 
         try {
@@ -614,7 +644,7 @@ class Show extends Component
                     $circData = $this->monthlyCirculationData;
                     $book = (float) ($circData['daily_book'][(int) $day][$itemId] ?? 0);
                     $actual = (float) $value;
-                    $diff = $book - $actual;
+                    $diff = $actual - $book;
 
                     StockOpname::updateOrCreate(
                         [
@@ -661,7 +691,7 @@ class Show extends Component
 
     public function saveSingleMatrixIn(string $key, $value): void
     {
-        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if ($this->isGlobal || !auth()->user()?->can('stock_mutations:create')) return;
         if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
 
         try {
@@ -733,7 +763,7 @@ class Show extends Component
 
     public function saveSingleMatrixOut(string $key, $value): void
     {
-        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if ($this->isGlobal || !auth()->user()?->can('stock_mutations:create')) return;
         if (empty($this->selectedMonth) || !str_contains($key, '_')) return;
 
         try {
@@ -805,7 +835,7 @@ class Show extends Component
 
     public function saveSingleMatrixInitial(int $itemId, $value): void
     {
-        if (!auth()->user()?->can('stock_mutations:create')) return;
+        if ($this->isGlobal || !auth()->user()?->can('stock_mutations:create')) return;
         if (empty($this->selectedMonth)) return;
 
         try {
@@ -888,17 +918,25 @@ class Show extends Component
 
         $items = Item::where('item_category_id', $this->selectedCategoryId)->pluck('id');
 
-        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
-            ->whereIn('item_id', $items)
-            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->get();
+        if ($this->isGlobal) {
+            $opnames = StockOpname::whereIn('item_id', $items)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->selectRaw('date, item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('date', 'item_id')
+                ->get();
+        } else {
+            $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+                ->whereIn('item_id', $items)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->get();
+        }
 
         foreach ($opnames as $op) {
-            $day = (int) $op->date->format('j');
+            $day = (int) Carbon::parse($op->date)->format('j');
             $this->matrixOpnames["{$day}_{$op->item_id}"] = (float) $op->actual_stock;
         }
 
-        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $mutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $items)
             ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
             ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
@@ -947,7 +985,7 @@ class Show extends Component
         $itemIds = $items->pluck('id')->toArray();
 
         // 1. Ambil stok awal bulan ini (saldo sebelum tanggal 1 bulan ini)
-        $initialStocks = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $initialStocks = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
             ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
@@ -956,7 +994,7 @@ class Show extends Component
             ->toArray();
 
         // 2. Ambil seluruh mutasi masuk & keluar bulan ini sekaligus (1 query super cepat)
-        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $mutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
             ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
             ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
@@ -975,11 +1013,20 @@ class Show extends Component
         }
 
         // 3. Ambil seluruh opname fisik bulan ini
-        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
-            ->whereIn('item_id', $itemIds)
-            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->get()
-            ->keyBy(fn($o) => (int) $o->date->format('j') . '_' . $o->item_id);
+        if ($this->isGlobal) {
+            $opnames = StockOpname::whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->selectRaw('date, item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('date', 'item_id')
+                ->get()
+                ->keyBy(fn($o) => (int) Carbon::parse($o->date)->format('j') . '_' . $o->item_id);
+        } else {
+            $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+                ->whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->get()
+                ->keyBy(fn($o) => (int) $o->date->format('j') . '_' . $o->item_id);
+        }
 
         // 4. Hitung running balance stok buku, stok fisik, dan selisih per hari
         $runningBalances = [];
@@ -1013,7 +1060,7 @@ class Show extends Component
                 $actual = $op ? (float) $op->actual_stock : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = $book - ($actual ?? 0);
+                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
             }
         }
 
@@ -1039,6 +1086,7 @@ class Show extends Component
      */
     public function saveMatrixOpnames(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         if (empty($this->matrixOpnames)) {
@@ -1061,7 +1109,7 @@ class Show extends Component
                     $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
                     $actual = (float) $val;
                     $book = (float) ($dailyBook[(int) $day][$itemId] ?? 0);
-                    $diff = $book - $actual;
+                    $diff = $actual - $book;
 
                     StockOpname::updateOrCreate(
                         [
@@ -1104,6 +1152,7 @@ class Show extends Component
      */
     public function saveMatrixIn(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         if (empty($this->matrixInInputs)) {
@@ -1181,6 +1230,7 @@ class Show extends Component
      */
     public function saveMatrixOut(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         if (empty($this->matrixOutInputs)) {
@@ -1259,6 +1309,7 @@ class Show extends Component
 
     public function openCreateModal(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
 
         $this->reset(['item_id', 'quantity', 'physical_quantity', 'notes', 'type', 'sender_name', 'transaction_category']);
@@ -1272,6 +1323,7 @@ class Show extends Component
 
     public function saveMutation(): void
     {
+        if ($this->isGlobal) return;
         Gate::authorize('stock_mutations:create');
         $rules = [
             'mutation_date' => 'required|date',
@@ -1358,8 +1410,8 @@ class Show extends Component
     #[Computed]
     public function ledgerMutations()
     {
-        $query = StockMutation::where('warehouse_id', $this->warehouse->id)
-            ->with(['item.category', 'user'])
+        $query = $this->scopeWarehouse(StockMutation::query())
+            ->with(['item.category', 'user', 'warehouse'])
             ->orderBy('mutation_date', 'desc')
             ->orderBy('id', 'desc');
 
@@ -1382,6 +1434,6 @@ class Show extends Component
     public function render()
     {
         return view('livewire.stock-mutations.show')
-            ->title("Stok Gudang {$this->warehouse->name}");
+            ->title($this->isGlobal ? 'Stok Global (Semua Gudang)' : "Stok Gudang {$this->warehouse->name}");
     }
 }

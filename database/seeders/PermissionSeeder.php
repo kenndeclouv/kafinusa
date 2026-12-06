@@ -56,6 +56,7 @@ class PermissionSeeder extends Seeder
             'backups:delete',
             'order_books:bypass-lock',
             'stock_mutations:adjustment',
+            'stock_mutations:read-global',
             'order_books:manage-shipments',
             'order_books:print-deliveries',
             'reports:daily-recap',

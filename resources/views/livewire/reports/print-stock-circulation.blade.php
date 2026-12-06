@@ -76,7 +76,7 @@
                 class="flex items-center justify-between mb-4 border-b-2 border-black pb-2 bg-white text-black print:mb-2 print:pb-1">
                 <div>
                     <div class="text-sm font-semibold tracking-widest uppercase">GUDANG :
-                        {{ $this->warehouse_id ? \App\Models\Warehouse::find($this->warehouse_id)?->name ?? 'SEMUA GUDANG' : 'SEMUA GUDANG' }}
+                        {{ $this->warehouse_id === 'global' ? 'SEMUA GUDANG (GLOBAL)' : ($this->warehouse_id ? \App\Models\Warehouse::find($this->warehouse_id)?->name ?? 'SEMUA GUDANG' : 'SEMUA GUDANG') }}
                     </div>
                 </div>
                 <h1 class="text-xl font-bold uppercase tracking-widest italic text-center flex-1">

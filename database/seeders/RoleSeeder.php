@@ -116,6 +116,7 @@ class RoleSeeder extends Seeder
         $kepalaChecker = Role::firstOrCreate(['name' => 'kepala_checker']);
         $kepalaChecker->syncPermissions([
             'stock_mutations:read',
+            'stock_mutations:read-global',
             'stock_mutations:create',
             'stock_mutations:adjustment',
             'productions:read',

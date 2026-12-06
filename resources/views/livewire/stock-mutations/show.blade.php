@@ -8,31 +8,46 @@
         <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div class="flex items-center gap-4">
                 <flux:button href="{{ route('stock-mutations.index') }}" wire:navigate variant="ghost" icon="arrow-left" class="hidden lg:flex" />
-                <div class="rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 p-3.5 shadow-md">
-                    <flux:icon.building-office class="w-6 h-6" />
+                <div class="rounded-2xl {{ $isGlobal ? 'bg-emerald-600 text-white' : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900' }} p-3.5 shadow-md">
+                    @if ($isGlobal)
+                        <flux:icon.globe-alt class="w-6 h-6" />
+                    @else
+                        <flux:icon.building-office class="w-6 h-6" />
+                    @endif
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <flux:badge color="zinc" size="sm">Gudang Penyimpanan</flux:badge>
-                        <flux:heading size="xl" class="!font-bold">{{ $warehouse->name }}</flux:heading>
+                        @if ($isGlobal)
+                            <flux:badge color="emerald" size="sm">Rekap Global (Semua Gudang)</flux:badge>
+                            <flux:heading size="xl" class="!font-bold">Global (Semua Gudang)</flux:heading>
+                        @else
+                            <flux:badge color="zinc" size="sm">Gudang Penyimpanan</flux:badge>
+                            <flux:heading size="xl" class="!font-bold">{{ $warehouse->name }}</flux:heading>
+                        @endif
                     </div>
                     <flux:text class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        {{ $warehouse->description ?: 'Pusat operasional dan sirkulasi stok barang gudang' }}
+                        @if ($isGlobal)
+                            Gabungan total stok, mutasi, dan selisih dari seluruh gudang (Mode Baca Saja)
+                        @else
+                            {{ $warehouse->description ?: 'Pusat operasional dan sirkulasi stok barang gudang' }}
+                        @endif
                     </flux:text>
                 </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <flux:button href="{{ route('stock-mutations.circulation.print', ['warehouse' => $warehouse->id, 'month' => $selectedMonth, 'category' => $selectedCategoryId]) }}"
+                <flux:button href="{{ $isGlobal ? route('stock-mutations.global.circulation.print', ['month' => $selectedMonth, 'category' => $selectedCategoryId]) : route('stock-mutations.circulation.print', ['warehouse' => $warehouse->id, 'month' => $selectedMonth, 'category' => $selectedCategoryId]) }}"
                     target="_blank" variant="ghost" icon="printer">
                     Cetak Matriks
                 </flux:button>
 
-                @can('stock_mutations:create')
-                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
-                        Mutasi Manual
-                    </flux:button>
-                @endcan
+                @if (!$isGlobal)
+                    @can('stock_mutations:create')
+                        <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
+                            Mutasi Manual
+                        </flux:button>
+                    @endcan
+                @endif
             </div>
         </div>
     </flux:card>
@@ -93,27 +108,31 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
-                    {{-- Auto-save status indicator --}}
-                    <div wire:loading wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
-                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
-                        <span>Menyimpan...</span>
-                    </div>
-                    <div wire:loading.remove wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-                        <flux:icon.check class="w-3.5 h-3.5" />
-                        <span>Tersimpan otomatis</span>
-                    </div>
+                    @if (!$isGlobal)
+                        {{-- Auto-save status indicator --}}
+                        <div wire:loading wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                            <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                            <span>Menyimpan...</span>
+                        </div>
+                        <div wire:loading.remove wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                            <flux:icon.check class="w-3.5 h-3.5" />
+                            <span>Tersimpan otomatis</span>
+                        </div>
+                    @endif
 
                     <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari nama / kode..." icon="magnifying-glass" size="sm" class="w-48 lg:w-64" />
 
-                    @can('stock_mutations:create')
-                        <flux:button wire:click="fillAllWithSystemStock" size="sm" variant="outline" icon="document-duplicate">
-                            Samakan dgn Sistem
-                        </flux:button>
+                    @if (!$isGlobal)
+                        @can('stock_mutations:create')
+                            <flux:button wire:click="fillAllWithSystemStock" size="sm" variant="outline" icon="document-duplicate">
+                                Samakan dgn Sistem
+                            </flux:button>
 
-                        <flux:button wire:click="saveDailyOpname" wire:loading.attr="disabled" size="sm" variant="primary" icon="check">
-                            Simpan Data Harian
-                        </flux:button>
-                    @endcan
+                            <flux:button wire:click="saveDailyOpname" wire:loading.attr="disabled" size="sm" variant="primary" icon="check">
+                                Simpan Data Harian
+                            </flux:button>
+                        @endcan
+                    @endif
                 </div>
             </div>
 
@@ -149,46 +168,58 @@
                                     {{ number_format($r['stok_awal']) }}
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    <div class="w-28 mx-auto">
-                                        <x-stepper
-                                            wire:key="in-{{ $item->id }}-{{ $selectedDate }}"
-                                            id="daily-in-{{ $item->id }}"
-                                            wire:model.live.debounce.300ms="dailyIn.{{ $item->id }}"
-                                            min="0"
-                                            variant="inside"
-                                            placeholder=""
-                                            input-class="text-center font-bold text-emerald-600 dark:text-emerald-400"
-                                        />
-                                    </div>
+                                    @if ($isGlobal)
+                                        <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $r['masuk'] > 0 ? number_format($r['masuk']) : '' }}</span>
+                                    @else
+                                        <div class="w-28 mx-auto">
+                                            <x-stepper
+                                                wire:key="in-{{ $item->id }}-{{ $selectedDate }}"
+                                                id="daily-in-{{ $item->id }}"
+                                                wire:model.live.debounce.300ms="dailyIn.{{ $item->id }}"
+                                                min="0"
+                                                variant="inside"
+                                                placeholder=""
+                                                input-class="text-center font-bold text-emerald-600 dark:text-emerald-400"
+                                            />
+                                        </div>
+                                    @endif
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    <div class="w-28 mx-auto">
-                                        <x-stepper
-                                            wire:key="out-{{ $item->id }}-{{ $selectedDate }}"
-                                            id="daily-out-{{ $item->id }}"
-                                            wire:model.live.debounce.300ms="dailyOut.{{ $item->id }}"
-                                            min="0"
-                                            variant="inside"
-                                            placeholder=""
-                                            input-class="text-center font-bold text-blue-600 dark:text-blue-400"
-                                        />
-                                    </div>
+                                    @if ($isGlobal)
+                                        <span class="font-bold text-blue-600 dark:text-blue-400">{{ $r['keluar'] > 0 ? number_format($r['keluar']) : '' }}</span>
+                                    @else
+                                        <div class="w-28 mx-auto">
+                                            <x-stepper
+                                                wire:key="out-{{ $item->id }}-{{ $selectedDate }}"
+                                                id="daily-out-{{ $item->id }}"
+                                                wire:model.live.debounce.300ms="dailyOut.{{ $item->id }}"
+                                                min="0"
+                                                variant="inside"
+                                                placeholder=""
+                                                input-class="text-center font-bold text-blue-600 dark:text-blue-400"
+                                            />
+                                        </div>
+                                    @endif
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center font-bold text-teal-700 dark:text-teal-400">
                                     {{ number_format($book) }}
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    <div class="w-32 mx-auto">
-                                        <x-stepper
-                                            wire:key="actual-{{ $item->id }}-{{ $selectedDate }}"
-                                            id="daily-actual-{{ $item->id }}"
-                                            wire:model.live.debounce.300ms="dailyOpnames.{{ $item->id }}"
-                                            min="0"
-                                            variant="inside"
-                                            placeholder=""
-                                            input-class="text-center font-bold text-purple-700 dark:text-purple-400"
-                                        />
-                                    </div>
+                                    @if ($isGlobal)
+                                        <span class="font-bold text-purple-700 dark:text-purple-400">{{ $actual !== null ? number_format($actual) : '' }}</span>
+                                    @else
+                                        <div class="w-32 mx-auto">
+                                            <x-stepper
+                                                wire:key="actual-{{ $item->id }}-{{ $selectedDate }}"
+                                                id="daily-actual-{{ $item->id }}"
+                                                wire:model.live.debounce.300ms="dailyOpnames.{{ $item->id }}"
+                                                min="0"
+                                                variant="inside"
+                                                placeholder=""
+                                                input-class="text-center font-bold text-purple-700 dark:text-purple-400"
+                                            />
+                                        </div>
+                                    @endif
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
                                     @if ($diff === null)
@@ -206,12 +237,16 @@
                                     @endif
                                 </flux:table.cell>
                                 <flux:table.cell>
-                                    <flux:input type="text"
-                                        wire:key="notes-{{ $item->id }}-{{ $selectedDate }}"
-                                        wire:model.blur="dailyNotes.{{ $item->id }}"
-                                        placeholder=""
-                                        size="sm"
-                                        class="w-full !rounded-xl" />
+                                    @if ($isGlobal)
+                                        <span class="text-xs text-zinc-500">Gabungan semua gudang</span>
+                                    @else
+                                        <flux:input type="text"
+                                            wire:key="notes-{{ $item->id }}-{{ $selectedDate }}"
+                                            wire:model.blur="dailyNotes.{{ $item->id }}"
+                                            placeholder=""
+                                            size="sm"
+                                            class="w-full !rounded-xl" />
+                                    @endif
                                 </flux:table.cell>
                             </flux:table.row>
                         @empty
@@ -317,14 +352,18 @@
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
-                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
-                        <span>Menyimpan...</span>
-                    </div>
-                    <div wire:loading.remove wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-                        <flux:icon.check class="w-3.5 h-3.5" />
-                        <span>Tersimpan otomatis</span>
-                    </div>
+                    @if ($isGlobal)
+                        <flux:badge color="emerald" size="sm" icon="globe-alt">Mode Global (Gabungan Semua Gudang)</flux:badge>
+                    @else
+                        <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                            <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                            <span>Menyimpan...</span>
+                        </div>
+                        <div wire:loading.remove wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                            <flux:icon.check class="w-3.5 h-3.5" />
+                            <span>Tersimpan otomatis</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -351,7 +390,7 @@
                                 </td>
                                 @foreach ($items as $item)
                                     <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
-                                        @can('stock_mutations:create')
+                                        @if (!$isGlobal && auth()->user()?->can('stock_mutations:create'))
                                             <input type="number" step="1"
                                                 wire:key="init-{{ $selectedMonth }}-{{ $item->id }}"
                                                 value="{{ (int) ($initialStocks[$item->id] ?? 0) }}"
@@ -359,7 +398,7 @@
                                                 class="w-full text-center py-0.5 text-[11px] font-bold rounded border border-transparent hover:border-amber-400/50 focus:border-amber-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-amber-900 dark:text-amber-300" />
                                         @else
                                             {{ number_format($initialStocks[$item->id] ?? 0) }}
-                                        @endcan
+                                        @endif
                                     </td>
                                 @endforeach
                             </tr>
@@ -376,16 +415,19 @@
                                     @foreach ($items as $item)
                                         <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
                                             @if ($monthlyMode === 'matrix_opname')
-                                                @php
-                                                    $act = $dailyActual[$day][$item->id] ?? null;
-                                                    $diff = $dailyDiff[$day][$item->id] ?? null;
-                                                @endphp
-                                                <input type="number" step="any"
-                                                    wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
-                                                    value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
-                                                    x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
-                                                    placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @php $act = $dailyActual[$day][$item->id] ?? null; @endphp
+                                                @if ($isGlobal)
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $act !== null ? number_format($act) : '' }}
+                                                    </span>
+                                                @else
+                                                    <input type="number" step="any"
+                                                        wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
+                                                        value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
+                                                        x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        placeholder=""
+                                                        class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @endif
                                             @elseif ($monthlyMode === 'matrix_book')
                                                 @php $b = $dailyBook[$day][$item->id] ?? 0; @endphp
                                                 <span class="font-medium text-zinc-900 dark:text-zinc-100">
@@ -397,19 +439,33 @@
                                                     {{ $d > 0 ? '+' . number_format($d) : number_format($d) }}
                                                 </span>
                                             @elseif ($monthlyMode === 'matrix_in')
-                                                <input type="number" step="any"
-                                                    wire:key="cell-in-{{ $day }}-{{ $item->id }}"
-                                                    value="{{ $matrixInInputs["{$day}_{$item->id}"] ?? '' }}"
-                                                    x-on:change="$wire.saveSingleMatrixIn('{{ $day }}_{{ $item->id }}', $el.value)"
-                                                    placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @if ($isGlobal)
+                                                    @php $inVal = $dailyIn[$day][$item->id] ?? 0; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $inVal > 0 ? number_format($inVal) : '' }}
+                                                    </span>
+                                                @else
+                                                    <input type="number" step="any"
+                                                        wire:key="cell-in-{{ $day }}-{{ $item->id }}"
+                                                        value="{{ $matrixInInputs["{$day}_{$item->id}"] ?? '' }}"
+                                                        x-on:change="$wire.saveSingleMatrixIn('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        placeholder=""
+                                                        class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @endif
                                             @elseif ($monthlyMode === 'matrix_out')
-                                                <input type="number" step="any"
-                                                    wire:key="cell-out-{{ $day }}-{{ $item->id }}"
-                                                    value="{{ $matrixOutInputs["{$day}_{$item->id}"] ?? '' }}"
-                                                    x-on:change="$wire.saveSingleMatrixOut('{{ $day }}_{{ $item->id }}', $el.value)"
-                                                    placeholder=""
-                                                    class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @if ($isGlobal)
+                                                    @php $outVal = $dailyOut[$day][$item->id] ?? 0; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $outVal > 0 ? number_format($outVal) : '' }}
+                                                    </span>
+                                                @else
+                                                    <input type="number" step="any"
+                                                        wire:key="cell-out-{{ $day }}-{{ $item->id }}"
+                                                        value="{{ $matrixOutInputs["{$day}_{$item->id}"] ?? '' }}"
+                                                        x-on:change="$wire.saveSingleMatrixOut('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        placeholder=""
+                                                        class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @endif
                                             @endif
                                         </td>
                                     @endforeach
@@ -461,9 +517,11 @@
 
                 <div class="flex items-center gap-2">
                     <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari barang / kode..." icon="magnifying-glass" size="sm" class="w-64" />
-                    <flux:button href="{{ route('stock-mutations.ledger', $warehouse->id) }}" wire:navigate size="sm" variant="outline" icon="arrow-top-right-on-square">
-                        Buka Halaman Penuh
-                    </flux:button>
+                    @if (!$isGlobal)
+                        <flux:button href="{{ route('stock-mutations.ledger', $warehouse->id) }}" wire:navigate size="sm" variant="outline" icon="arrow-top-right-on-square">
+                            Buka Halaman Penuh
+                        </flux:button>
+                    @endif
                 </div>
             </div>
 
@@ -471,6 +529,9 @@
                 <flux:table class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
                     <flux:table.columns>
                         <flux:table.column>Tanggal</flux:table.column>
+                        @if ($isGlobal)
+                            <flux:table.column>Gudang</flux:table.column>
+                        @endif
                         <flux:table.column>Barang</flux:table.column>
                         <flux:table.column>Tipe</flux:table.column>
                         <flux:table.column>Jumlah</flux:table.column>
@@ -483,6 +544,11 @@
                                 <flux:table.cell class="whitespace-nowrap font-mono text-xs">
                                     {{ $mut->mutation_date ? \Carbon\Carbon::parse($mut->mutation_date)->format('d/m/Y') : $mut->created_at->format('d/m/Y') }}
                                 </flux:table.cell>
+                                @if ($isGlobal)
+                                    <flux:table.cell>
+                                        <flux:badge color="zinc" size="sm">{{ $mut->warehouse?->name ?? '-' }}</flux:badge>
+                                    </flux:table.cell>
+                                @endif
                                 <flux:table.cell>
                                     <div class="font-medium text-zinc-900 dark:text-white">{{ $mut->item?->name }}</div>
                                     <div class="text-[11px] text-zinc-400 font-mono">{{ $mut->item?->code }}</div>

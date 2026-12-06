@@ -16,19 +16,31 @@ use App\Traits\SortsReportCategories;
 class PrintCirculation extends Component
 {
     use SortsReportCategories;
-    public Warehouse $warehouse;
+    public ?Warehouse $warehouse = null;
+    public bool $isGlobal = false;
     public string $month;
     public ?int $categoryId = null;
     public string $unit = 'kg';
 
-    public function mount(Warehouse $warehouse)
+    public function mount($warehouse = null)
     {
         abort_unless(
             auth()->user() && auth()->user()->can('stock_mutations:read'),
             403
         );
 
-        $this->warehouse = $warehouse;
+        if ($warehouse === null || $warehouse === 'global') {
+            abort_unless(
+                auth()->user()->can('stock_mutations:read-global'),
+                403
+            );
+            $this->isGlobal = true;
+            $this->warehouse = null;
+        } else {
+            $resolved = $warehouse instanceof Warehouse ? $warehouse : Warehouse::findOrFail($warehouse);
+            $this->warehouse = $resolved;
+            $this->isGlobal = false;
+        }
         $this->month = request()->query('month', Carbon::today()->format('Y-m'));
         $this->categoryId = request()->query('category') ? (int) request()->query('category') : null;
         $this->unit = request()->query('unit', 'kg');
@@ -53,7 +65,11 @@ class PrintCirculation extends Component
         $itemIds = $items->pluck('id')->toArray();
 
         // 1. Initial stocks
-        $initialStocks = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $initialQuery = StockMutation::query();
+        if (!$this->isGlobal) {
+            $initialQuery->where('warehouse_id', $this->warehouse->id);
+        }
+        $initialStocks = $initialQuery
             ->whereIn('item_id', $itemIds)
             ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
@@ -62,7 +78,11 @@ class PrintCirculation extends Component
             ->toArray();
 
         // 2. Monthly mutations
-        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
+        $mutQuery = StockMutation::query();
+        if (!$this->isGlobal) {
+            $mutQuery->where('warehouse_id', $this->warehouse->id);
+        }
+        $mutations = $mutQuery
             ->whereIn('item_id', $itemIds)
             ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
             ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
@@ -81,11 +101,20 @@ class PrintCirculation extends Component
         }
 
         // 3. Monthly opnames
-        $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
-            ->whereIn('item_id', $itemIds)
-            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->get()
-            ->keyBy(fn($o) => (int) $o->date->format('j') . '_' . $o->item_id);
+        if ($this->isGlobal) {
+            $opnames = StockOpname::whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->selectRaw('date, item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('date', 'item_id')
+                ->get()
+                ->keyBy(fn($o) => (int) Carbon::parse($o->date)->format('j') . '_' . $o->item_id);
+        } else {
+            $opnames = StockOpname::where('warehouse_id', $this->warehouse->id)
+                ->whereIn('item_id', $itemIds)
+                ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                ->get()
+                ->keyBy(fn($o) => (int) $o->date->format('j') . '_' . $o->item_id);
+        }
 
         // 4. Running balances
         $runningBalances = [];
@@ -124,7 +153,7 @@ class PrintCirculation extends Component
                 $actual = $op ? ((float) $op->actual_stock * $mult) : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = $book - ($actual ?? 0);
+                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
             }
         }
 
@@ -145,6 +174,7 @@ class PrintCirculation extends Component
             ],
             'monthLabel' => $startOfMonth->translatedFormat('F Y'),
             'unit' => $this->unit,
+            'isGlobal' => $this->isGlobal,
         ]);
     }
 }

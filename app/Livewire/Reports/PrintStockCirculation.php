@@ -44,6 +44,10 @@ class PrintStockCirculation extends Component
         $this->unit = request()->query('unit', $this->unit ?: 'kg');
         
         $user = auth()->user();
+        if ($this->warehouse_id === 'global') {
+            abort_unless($user->can('stock_mutations:read-global'), 403, 'Anda tidak memiliki akses ke stok global semua gudang.');
+        }
+
         if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
             abort_if(
                 $this->warehouse_id && $this->warehouse_id != $user->warehouse_id,
@@ -154,8 +158,14 @@ class PrintStockCirculation extends Component
         $itemIds = $items->pluck('id')->toArray();
         $itemsMapped = $items->keyBy('id');
 
+        $isGlobal = ($this->warehouse_id === 'global');
+
         // 1. Ambil mutasi dalam bulan ini berdasarkan mutation_date (atau created_at jika mutation_date null)
-        $allMutations = StockMutation::where('warehouse_id', $this->warehouse_id)
+        $allMutationsQuery = StockMutation::query();
+        if (!$isGlobal) {
+            $allMutationsQuery->where('warehouse_id', $this->warehouse_id);
+        }
+        $allMutations = $allMutationsQuery
             ->whereIn('item_id', $itemIds)
             ->where(function($q) use ($startOfMonth, $endOfMonth) {
                 $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
@@ -167,7 +177,11 @@ class PrintStockCirculation extends Component
             ->get();
 
         // 2. Ambil saldo kumulatif sebelum tanggal 1 bulan ini (Saldo Awal)
-        $balanceBeforeMonth = StockMutation::where('warehouse_id', $this->warehouse_id)
+        $balanceBeforeQuery = StockMutation::query();
+        if (!$isGlobal) {
+            $balanceBeforeQuery->where('warehouse_id', $this->warehouse_id);
+        }
+        $balanceBeforeMonth = $balanceBeforeQuery
             ->whereIn('item_id', $itemIds)
             ->where(function($q) use ($startOfMonth) {
                 $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
@@ -181,20 +195,25 @@ class PrintStockCirculation extends Component
             ->pluck('balance', 'item_id')
             ->toArray();
 
-        // Cek opname fisik hari ke-1 jika ada
-        $opnamesFirstDay = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->where('date', $startOfMonth->format('Y-m-d'))
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
-
-        // Cek juga fallback opname bulanan lama (month, year)
-        $opnamesMonth = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
-            ->where('month', (int)$this->month)
-            ->where('year', (int)$this->year)
-            ->whereIn('item_id', $itemIds)
-            ->get()
-            ->keyBy('item_id');
+        // Cek juga fallback opname bulanan lama (yang belum punya tanggal harian)
+        if ($isGlobal) {
+            $opnamesMonth = \App\Models\StockOpname::whereNull('date')
+                ->where('month', (int)$this->month)
+                ->where('year', (int)$this->year)
+                ->whereIn('item_id', $itemIds)
+                ->selectRaw('item_id, SUM(actual_stock) as actual_stock')
+                ->groupBy('item_id')
+                ->get()
+                ->keyBy('item_id');
+        } else {
+            $opnamesMonth = \App\Models\StockOpname::where('warehouse_id', $this->warehouse_id)
+                ->whereNull('date')
+                ->where('month', (int)$this->month)
+                ->where('year', (int)$this->year)
+                ->whereIn('item_id', $itemIds)
+                ->get()
+                ->keyBy('item_id');
+        }
 
         $initialStocks = [];
         $runningBalances = [];
@@ -202,9 +221,7 @@ class PrintStockCirculation extends Component
         foreach ($items as $item) {
             $mult = $this->getItemMultiplier($item);
             
-            if ($opnamesFirstDay->has($item->id)) {
-                $initPcs = (float) $opnamesFirstDay[$item->id]->actual_stock;
-            } elseif ($opnamesMonth->has($item->id)) {
+            if ($opnamesMonth->has($item->id) && !isset($balanceBeforeMonth[$item->id])) {
                 $initPcs = (float) $opnamesMonth[$item->id]->actual_stock;
             } else {
                 $initPcs = (float) ($balanceBeforeMonth[$item->id] ?? 0);

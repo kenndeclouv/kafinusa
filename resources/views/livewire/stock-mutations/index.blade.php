@@ -7,6 +7,37 @@
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+        @can('stock_mutations:read-global')
+            <a wire:key="warehouse-global" href="{{ route('stock-mutations.global') }}"
+                wire:navigate class="block">
+                <flux:card
+                    class="h-full border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/5 hover:border-emerald-500 hover:shadow-md relative overflow-hidden group cursor-pointer">
+                    <div
+                        class="absolute top-0 right-0 -mt-6 -mr-6 text-emerald-500/10 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                        <flux:icon.globe-alt class="w-32 h-32" />
+                    </div>
+
+                    <div class="relative z-10 flex flex-col h-full">
+                        <div class="flex items-center gap-4 mb-4">
+                            <div
+                                class="rounded-xl bg-emerald-600 text-white p-3 shadow-md">
+                                <flux:icon.globe-alt class="w-5 h-5" />
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <flux:heading size="lg" class="!font-bold">Global (Semua Gudang)</flux:heading>
+                                    <flux:badge size="sm" color="emerald">Rekap</flux:badge>
+                                </div>
+                                <flux:text class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+                                    Gabungan total stok, mutasi, &amp; selisih seluruh gudang
+                                </flux:text>
+                            </div>
+                        </div>
+                    </div>
+                </flux:card>
+            </a>
+        @endcan
+
         @forelse($this->warehouses as $warehouse)
             <a wire:key="warehouse-{{ $warehouse->id }}" href="{{ route('stock-mutations.show', $warehouse->id) }}"
                 wire:navigate class="block">

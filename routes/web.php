@@ -45,6 +45,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Stock Mutations
     Route::prefix('stock-mutations')->name('stock-mutations.')->group(function () {
         Route::get('/', \App\Livewire\StockMutations\Index::class)->middleware('can:stock_mutations:read')->name('index');
+        Route::get('/global', \App\Livewire\StockMutations\Show::class)->middleware('can:stock_mutations:read-global')->name('global');
+        Route::get('/global/circulation/print', \App\Livewire\StockMutations\PrintCirculation::class)->middleware('can:stock_mutations:read-global')->name('global.circulation.print');
         Route::get('/{warehouse}', \App\Livewire\StockMutations\Show::class)->middleware('can:stock_mutations:read')->name('show');
         Route::get('/{warehouse}/ledger', \App\Livewire\StockMutations\Ledger::class)->middleware('can:stock_mutations:read')->name('ledger');
         Route::get('/{warehouse}/circulation/print', \App\Livewire\StockMutations\PrintCirculation::class)->middleware('can:stock_mutations:read')->name('circulation.print');
