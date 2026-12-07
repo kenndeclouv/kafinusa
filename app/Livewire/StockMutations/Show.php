@@ -6,6 +6,7 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\StockMutation;
 use App\Models\StockOpname;
+use App\Models\StockOpnameConfirmation;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
 use Carbon\Carbon;
@@ -122,6 +123,133 @@ class Show extends Component
     protected function scopeWarehouse($query)
     {
         return $this->isGlobal ? $query : $query->where('warehouse_id', $this->warehouse->id);
+    }
+
+    protected function isDateLockedForUser(string $date): bool
+    {
+        if ($this->isGlobal || !$this->warehouse || !$this->selectedCategoryId || !$date) {
+            return false;
+        }
+
+        if (auth()->user()?->can('stock_mutations:adjustment')) {
+            return false;
+        }
+
+        return StockOpnameConfirmation::where('warehouse_id', $this->warehouse->id)
+            ->where('item_category_id', $this->selectedCategoryId)
+            ->whereDate('date', $date)
+            ->exists();
+    }
+
+    #[Computed]
+    public function dailyConfirmation(): ?StockOpnameConfirmation
+    {
+        if ($this->isGlobal || !$this->warehouse || !$this->selectedCategoryId || !$this->selectedDate) {
+            return null;
+        }
+
+        return StockOpnameConfirmation::where('warehouse_id', $this->warehouse->id)
+            ->where('item_category_id', $this->selectedCategoryId)
+            ->whereDate('date', $this->selectedDate)
+            ->with('confirmedBy')
+            ->first();
+    }
+
+    #[Computed]
+    public function isDailyLocked(): bool
+    {
+        if ($this->isGlobal) {
+            return true;
+        }
+
+        if (auth()->user()?->can('stock_mutations:adjustment')) {
+            return false;
+        }
+
+        return (bool) $this->dailyConfirmation;
+    }
+
+    #[Computed]
+    public function globalDailyStatuses(): array
+    {
+        if (!$this->isGlobal || !$this->selectedCategoryId || !$this->selectedDate) {
+            return [];
+        }
+
+        $warehouses = Warehouse::orderBy('name')->get();
+        $confirmations = StockOpnameConfirmation::where('item_category_id', $this->selectedCategoryId)
+            ->whereDate('date', $this->selectedDate)
+            ->with('confirmedBy')
+            ->get()
+            ->keyBy('warehouse_id');
+
+        return $warehouses->map(function ($wh) use ($confirmations) {
+            $conf = $confirmations->get($wh->id);
+            return [
+                'warehouse' => $wh,
+                'confirmed' => (bool) $conf,
+                'confirmed_at' => $conf?->confirmed_at,
+                'confirmed_by' => $conf?->confirmedBy?->name,
+            ];
+        })->all();
+    }
+
+    public function confirmDailyCount(): void
+    {
+        if ($this->isGlobal || !$this->warehouse || !$this->selectedCategoryId || !$this->selectedDate) {
+            return;
+        }
+
+        Gate::authorize('stock_mutations:create');
+
+        // Pastikan seluruh input di layar tersimpan sebelum dikunci
+        $items = Item::where('item_category_id', $this->selectedCategoryId)->get();
+        foreach ($items as $item) {
+            $this->saveSingleItemDaily($item->id);
+        }
+
+        StockOpnameConfirmation::updateOrCreate(
+            [
+                'warehouse_id' => $this->warehouse->id,
+                'item_category_id' => $this->selectedCategoryId,
+                'date' => $this->selectedDate,
+            ],
+            [
+                'confirmed_by_id' => auth()->id(),
+                'confirmed_at' => now(),
+            ]
+        );
+
+        unset($this->dailyConfirmation, $this->isDailyLocked);
+
+        Flux::modal('confirm-daily-opname-modal')->close();
+        Flux::toast(
+            heading: 'Selesai Hitung',
+            text: "Penghitungan stok tanggal {$this->selectedDate} telah dikonfirmasi selesai & dikunci.",
+            variant: 'success'
+        );
+    }
+
+    public function unlockDailyCount(): void
+    {
+        if ($this->isGlobal || !$this->warehouse || !$this->selectedCategoryId || !$this->selectedDate) {
+            return;
+        }
+
+        Gate::authorize('stock_mutations:adjustment');
+
+        StockOpnameConfirmation::where('warehouse_id', $this->warehouse->id)
+            ->where('item_category_id', $this->selectedCategoryId)
+            ->whereDate('date', $this->selectedDate)
+            ->delete();
+
+        unset($this->dailyConfirmation, $this->isDailyLocked);
+
+        Flux::toast(
+            heading: 'Kunci Dibuka',
+            text: "Penghitungan stok tanggal {$this->selectedDate} dibuka kembali untuk edit.",
+            variant: 'info'
+        );
     }
 
     public function updatedSelectedDate()
@@ -400,6 +528,10 @@ class Show extends Component
     public function fillAllWithSystemStock(): void
     {
         if ($this->isGlobal) return;
+        if ($this->isDailyLocked) {
+            Flux::toast(heading: 'Terkunci', text: 'Data tanggal ini sudah dikonfirmasi selesai hitung.', variant: 'danger');
+            return;
+        }
         Gate::authorize('stock_mutations:create');
 
         $daily = $this->dailyData;
@@ -425,7 +557,7 @@ class Show extends Component
             return;
         }
 
-        if (!$this->selectedDate) {
+        if (!$this->selectedDate || $this->isDateLockedForUser($this->selectedDate)) {
             return;
         }
 
@@ -601,6 +733,10 @@ class Show extends Component
     public function saveDailyOpname(): void
     {
         if ($this->isGlobal) return;
+        if ($this->isDailyLocked) {
+            Flux::toast(heading: 'Terkunci', text: 'Data tanggal ini sudah dikonfirmasi selesai hitung.', variant: 'danger');
+            return;
+        }
         Gate::authorize('stock_mutations:create');
 
         $query = Item::query();
@@ -638,6 +774,10 @@ class Show extends Component
             [$day, $itemId] = explode('_', $key);
             $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
             $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+            if ($this->isDateLockedForUser($targetDate)) {
+                Flux::toast(heading: 'Terkunci', text: "Tanggal {$targetDate} sudah dikonfirmasi selesai hitung.", variant: 'danger');
+                return;
+            }
 
             DB::transaction(function () use ($day, $itemId, $targetDate, $value) {
                 if ($value !== '' && $value !== null) {
@@ -698,6 +838,10 @@ class Show extends Component
             [$day, $itemId] = explode('_', $key);
             $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
             $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+            if ($this->isDateLockedForUser($targetDate)) {
+                Flux::toast(heading: 'Terkunci', text: "Tanggal {$targetDate} sudah dikonfirmasi selesai hitung.", variant: 'danger');
+                return;
+            }
             $desiredIn = ($value !== '' && $value !== null) ? max(0, (int) $value) : 0;
 
             DB::transaction(function () use ($itemId, $targetDate, $desiredIn) {
@@ -770,6 +914,10 @@ class Show extends Component
             [$day, $itemId] = explode('_', $key);
             $startOfMonth = Carbon::parse($this->selectedMonth . '-01');
             $targetDate = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
+            if ($this->isDateLockedForUser($targetDate)) {
+                Flux::toast(heading: 'Terkunci', text: "Tanggal {$targetDate} sudah dikonfirmasi selesai hitung.", variant: 'danger');
+                return;
+            }
             $desiredOut = ($value !== '' && $value !== null) ? max(0, (int) $value) : 0;
 
             DB::transaction(function () use ($itemId, $targetDate, $desiredOut) {

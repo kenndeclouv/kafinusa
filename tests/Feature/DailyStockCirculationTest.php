@@ -449,4 +449,82 @@ class DailyStockCirculationTest extends TestCase
             ->test(\App\Livewire\Reports\StockCirculation::class, ['warehouse_id' => 'global'])
             ->assertForbidden();
     }
+
+    public function test_daily_opname_confirmation_locks_checker_and_shows_status_in_global()
+    {
+        Permission::firstOrCreate(['name' => 'stock_mutations:create']);
+        Permission::firstOrCreate(['name' => 'stock_mutations:adjustment']);
+        Permission::firstOrCreate(['name' => 'stock_mutations:read-global']);
+
+        $checkerRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'checker']);
+        $checkerRole->syncPermissions(['stock_mutations:read', 'stock_mutations:create']);
+
+        $kepalaRole = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'kepala_checker']);
+        $kepalaRole->syncPermissions(['stock_mutations:read', 'stock_mutations:read-global', 'stock_mutations:create', 'stock_mutations:adjustment']);
+
+        $checker = User::factory()->create(['warehouse_id' => $this->warehouse->id, 'name' => 'Budi Checker']);
+        $checker->assignRole($checkerRole);
+
+        $kepala = User::factory()->create(['name' => 'Kepala Gudang']);
+        $kepala->assignRole($kepalaRole);
+
+        $wh2 = Warehouse::create(['name' => 'Gudang Cabang']);
+        $today = Carbon::today()->format('Y-m-d');
+
+        // Checker enters count and clicks Selesai Hitung
+        $comp = Livewire::actingAs($checker)
+            ->test(Show::class, ['warehouse' => $this->warehouse])
+            ->set('selectedCategoryId', $this->category->id)
+            ->set('selectedDate', $today)
+            ->set("dailyIn.{$this->item->id}", 40)
+            ->set("dailyOpnames.{$this->item->id}", 38)
+            ->call('confirmDailyCount')
+            ->assertHasNoErrors();
+
+        $this->assertTrue($comp->get('isDailyLocked'));
+        $this->assertTrue(
+            \App\Models\StockOpnameConfirmation::where('warehouse_id', $this->warehouse->id)
+                ->where('item_category_id', $this->category->id)
+                ->whereDate('date', $today)
+                ->where('confirmed_by_id', $checker->id)
+                ->exists()
+        );
+
+        // Locked checker cannot overwrite dailyIn anymore
+        $comp->set("dailyIn.{$this->item->id}", 999);
+        $this->assertDatabaseHas('stock_mutations', [
+            'warehouse_id' => $this->warehouse->id,
+            'item_id' => $this->item->id,
+            'mutation_date' => $today,
+            'quantity' => 40,
+        ]);
+
+        // Global view shows Gudang Pusat as confirmed and Gudang Cabang as Belum Hitung
+        $global = Livewire::actingAs($kepala)
+            ->test(Show::class)
+            ->set('selectedCategoryId', $this->category->id)
+            ->set('selectedDate', $today)
+            ->assertSee('1 / 2 Gudang Selesai')
+            ->assertSee('Budi Checker')
+            ->assertSee('Belum Hitung');
+
+        $statuses = collect($global->get('globalDailyStatuses'));
+        $this->assertTrue($statuses->firstWhere('warehouse.id', $this->warehouse->id)['confirmed']);
+        $this->assertFalse($statuses->firstWhere('warehouse.id', $wh2->id)['confirmed']);
+
+        // Kepala Checker can unlock
+        Livewire::actingAs($kepala)
+            ->test(Show::class, ['warehouse' => $this->warehouse])
+            ->set('selectedCategoryId', $this->category->id)
+            ->set('selectedDate', $today)
+            ->call('unlockDailyCount')
+            ->assertHasNoErrors();
+
+        $this->assertFalse(
+            \App\Models\StockOpnameConfirmation::where('warehouse_id', $this->warehouse->id)
+                ->where('item_category_id', $this->category->id)
+                ->whereDate('date', $today)
+                ->exists()
+        );
+    }
 }

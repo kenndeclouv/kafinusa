@@ -256,7 +256,11 @@ class Show extends Component
                     'total_calculated_weight' => $totalWeight,
                 ]);
                 
-                // Remove old items and re-insert
+                // Remove old shipment plan items & order items before re-inserting
+                $oldItemIds = $order->orderItems()->pluck('id');
+                if ($oldItemIds->isNotEmpty()) {
+                    \App\Models\ShipmentPlanItem::whereIn('order_item_id', $oldItemIds)->delete();
+                }
                 $order->orderItems()->delete();
             } else {
                 $order = Order::create([
@@ -286,6 +290,8 @@ class Show extends Component
                     'price_type' => $itemData['price_type'] ?? 'umum',
                 ]);
             }
+
+            $this->orderBook->touch();
         });
 
         $this->modal('create-order-modal')->close();
@@ -302,9 +308,17 @@ class Show extends Component
             return;
         }
 
-        $order = Order::findOrFail($id);
-        $order->delete();
-        
+        DB::transaction(function () use ($id) {
+            $order = Order::where('order_book_id', $this->orderBook->id)->findOrFail($id);
+            $orderItemIds = $order->orderItems()->pluck('id');
+            if ($orderItemIds->isNotEmpty()) {
+                \App\Models\ShipmentPlanItem::whereIn('order_item_id', $orderItemIds)->delete();
+                $order->orderItems()->delete();
+            }
+            $order->delete();
+            $this->orderBook->touch();
+        });
+
         Flux::toast(heading: 'Success', text: 'Pesanan berhasil dihapus.', variant: 'success');
     }
 

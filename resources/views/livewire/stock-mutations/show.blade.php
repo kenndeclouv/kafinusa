@@ -90,15 +90,12 @@
 
         <div class="space-y-4">
             {{-- Toolbar Harian --}}
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-2.5">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Tanggal:</span>
-                        <div class="w-40">
-                            <x-date-picker wire:model.live="selectedDate" type="date" variant="ios" :clearable="false" />
-                        </div>
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Tanggal:</span>
+                    <div class="w-36">
+                        <x-date-picker wire:model.live="selectedDate" type="date" variant="ios" :clearable="false" />
                     </div>
-
                     <flux:button wire:click="setQuickDate('today')" size="sm" variant="{{ $selectedDate === now()->format('Y-m-d') ? 'primary' : 'subtle' }}">
                         Hari Ini
                     </flux:button>
@@ -107,7 +104,7 @@
                     </flux:button>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex flex-wrap items-center justify-between xl:justify-end gap-2">
                     @if (!$isGlobal)
                         {{-- Auto-save status indicator --}}
                         <div wire:loading wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
@@ -116,25 +113,92 @@
                         </div>
                         <div wire:loading.remove wire:target="dailyIn,dailyOut,dailyOpnames,dailyNotes,saveDailyOpname" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
                             <flux:icon.check class="w-3.5 h-3.5" />
-                            <span>Tersimpan otomatis</span>
+                            <span>Auto-save</span>
                         </div>
                     @endif
 
-                    <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari nama / kode..." icon="magnifying-glass" size="sm" class="w-48 lg:w-64" />
+                    <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari barang..." icon="magnifying-glass" size="sm" class="w-40 sm:w-52" />
 
                     @if (!$isGlobal)
-                        @can('stock_mutations:create')
-                            <flux:button wire:click="fillAllWithSystemStock" size="sm" variant="outline" icon="document-duplicate">
-                                Samakan dgn Sistem
-                            </flux:button>
+                        @if ($this->dailyConfirmation)
+                            <flux:badge color="blue" size="sm" icon="lock-closed" class="py-1 px-2.5">
+                                Selesai Hitung ({{ $this->dailyConfirmation->confirmed_at?->format('H:i') }})
+                            </flux:badge>
+                            @can('stock_mutations:adjustment')
+                                <flux:button wire:click="unlockDailyCount" size="sm" variant="outline" icon="lock-open">
+                                    Buka Kunci
+                                </flux:button>
+                            @endcan
+                        @endif
 
-                            <flux:button wire:click="saveDailyOpname" wire:loading.attr="disabled" size="sm" variant="primary" icon="check">
-                                Simpan Data Harian
-                            </flux:button>
-                        @endcan
+                        @if (!$this->isDailyLocked)
+                            @can('stock_mutations:create')
+                                <flux:dropdown align="end">
+                                    <flux:button size="sm" variant="outline" icon="ellipsis-horizontal" title="Opsi Lainnya" />
+                                    <flux:menu>
+                                        <flux:menu.item wire:click="fillAllWithSystemStock" icon="document-duplicate">
+                                            Samakan dgn Sistem
+                                        </flux:menu.item>
+                                        <flux:menu.item wire:click="saveDailyOpname" icon="check">
+                                            Simpan Ulang Semua
+                                        </flux:menu.item>
+                                    </flux:menu>
+                                </flux:dropdown>
+
+                                @if (!$this->dailyConfirmation)
+                                    <flux:modal.trigger name="confirm-daily-opname-modal">
+                                        <flux:button size="sm" variant="primary" icon="check-circle"
+                                            class="bg-blue-600 hover:bg-blue-700 border-blue-600">
+                                            Selesai Hitung
+                                        </flux:button>
+                                    </flux:modal.trigger>
+                                @endif
+                            @endcan
+                        @endif
                     @endif
                 </div>
             </div>
+
+            {{-- Status Penghitungan Gudang (Khusus Mode Global) --}}
+            @if ($isGlobal && !empty($this->globalDailyStatuses))
+                @php
+                    $statuses = collect($this->globalDailyStatuses);
+                    $doneCount = $statuses->where('confirmed', true)->count();
+                    $totalWhCount = $statuses->count();
+                @endphp
+                <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300">
+                                Status Selesai Hitung ({{ \Carbon\Carbon::parse($selectedDate)->translatedFormat('d M Y') }})
+                            </span>
+                            <flux:badge size="sm" color="{{ $doneCount === $totalWhCount ? 'emerald' : 'amber' }}">
+                                {{ $doneCount }} / {{ $totalWhCount }} Gudang Selesai
+                            </flux:badge>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($statuses as $st)
+                            @if ($st['confirmed'])
+                                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-xs">
+                                    <flux:icon.check-circle class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <span class="font-semibold text-emerald-900 dark:text-emerald-200">{{ $st['warehouse']->name }}</span>
+                                    <span class="text-emerald-600 dark:text-emerald-400">
+                                        Selesai {{ $st['confirmed_at']?->format('H:i') }}
+                                        @if ($st['confirmed_by']) &bull; {{ $st['confirmed_by'] }} @endif
+                                    </span>
+                                </div>
+                            @else
+                                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-xs">
+                                    <flux:icon.clock class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                                    <span class="font-semibold text-amber-900 dark:text-amber-200">{{ $st['warehouse']->name }}</span>
+                                    <span class="text-amber-600 dark:text-amber-400">Belum Hitung</span>
+                                </div>
+                            @endif
+                        @endforeach
+                    </div>
+                </div>
+            @endif
 
             {{-- Daily Table Standard Flux UI --}}
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
@@ -168,7 +232,7 @@
                                     {{ number_format($r['stok_awal']) }}
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    @if ($isGlobal)
+                                    @if ($isGlobal || $this->isDailyLocked)
                                         <span class="font-bold text-emerald-600 dark:text-emerald-400">{{ $r['masuk'] > 0 ? number_format($r['masuk']) : '' }}</span>
                                     @else
                                         <div class="w-28 mx-auto">
@@ -185,7 +249,7 @@
                                     @endif
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    @if ($isGlobal)
+                                    @if ($isGlobal || $this->isDailyLocked)
                                         <span class="font-bold text-blue-600 dark:text-blue-400">{{ $r['keluar'] > 0 ? number_format($r['keluar']) : '' }}</span>
                                     @else
                                         <div class="w-28 mx-auto">
@@ -205,7 +269,7 @@
                                     {{ number_format($book) }}
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
-                                    @if ($isGlobal)
+                                    @if ($isGlobal || $this->isDailyLocked)
                                         <span class="font-bold text-purple-700 dark:text-purple-400">{{ $actual !== null ? number_format($actual) : '' }}</span>
                                     @else
                                         <div class="w-32 mx-auto">
@@ -239,6 +303,8 @@
                                 <flux:table.cell>
                                     @if ($isGlobal)
                                         <span class="text-xs text-zinc-500">Gabungan semua gudang</span>
+                                    @elseif ($this->isDailyLocked)
+                                        <span class="text-xs text-zinc-500">{{ $r['notes'] }}</span>
                                     @else
                                         <flux:input type="text"
                                             wire:key="notes-{{ $item->id }}-{{ $selectedDate }}"
@@ -669,5 +735,24 @@
                 <flux:button type="submit" variant="primary">Simpan Mutasi</flux:button>
             </div>
         </form>
+    </flux:modal>
+
+    <flux:modal :closable="false" scroll="body" name="confirm-daily-opname-modal" class="md:w-96 !rounded-3xl">
+        <div class="space-y-4">
+            <div>
+                <flux:heading size="lg">Konfirmasi Selesai Hitung?</flux:heading>
+                <flux:subheading class="mt-1">
+                    Penghitungan stok tanggal <strong>{{ \Carbon\Carbon::parse($selectedDate)->translatedFormat('d M Y') }}</strong> untuk kategori ini akan ditandai <strong>Selesai</strong> dan dikunci agar checker tidak mengubah data lagi, serta terlihat di rekap Global.
+                </flux:subheading>
+            </div>
+            <div class="flex flex-col gap-2 pt-2">
+                <flux:button wire:click="confirmDailyCount" variant="primary" class="!rounded-full w-full bg-blue-600 hover:bg-blue-700 border-blue-600">
+                    Ya, Selesai Hitung
+                </flux:button>
+                <flux:modal.close>
+                    <flux:button variant="outline" class="!rounded-full w-full">Batal</flux:button>
+                </flux:modal.close>
+            </div>
+        </div>
     </flux:modal>
 </div>

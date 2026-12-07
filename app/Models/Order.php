@@ -17,6 +17,17 @@ class Order extends Model
         'total_calculated_weight',
     ];
 
+    protected static function booted()
+    {
+        static::deleting(function (Order $order) {
+            $orderItemIds = $order->orderItems()->pluck('id');
+            if ($orderItemIds->isNotEmpty()) {
+                ShipmentPlanItem::whereIn('order_item_id', $orderItemIds)->delete();
+                $order->orderItems()->delete();
+            }
+        });
+    }
+
     public function orderBook()
     {
         return $this->belongsTo(OrderBook::class);

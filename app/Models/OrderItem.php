@@ -18,6 +18,13 @@ class OrderItem extends Model
         'truck_batch_label',
     ];
 
+    protected static function booted()
+    {
+        static::deleting(function (OrderItem $orderItem) {
+            ShipmentPlanItem::where('order_item_id', $orderItem->id)->delete();
+        });
+    }
+
     public function order()
     {
         return $this->belongsTo(Order::class);

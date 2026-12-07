@@ -2,7 +2,9 @@
 
 namespace App\Livewire\StockMutations;
 
+use App\Models\StockOpnameConfirmation;
 use App\Models\Warehouse;
+use Carbon\Carbon;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -31,6 +33,19 @@ class Index extends Component
         }
 
         return $query->get();
+    }
+
+    #[Computed]
+    public function todayConfirmedWarehouseIds(): array
+    {
+        if (!auth()->user()?->can('stock_mutations:read-global')) {
+            return [];
+        }
+
+        return StockOpnameConfirmation::whereDate('date', Carbon::today()->format('Y-m-d'))
+            ->distinct()
+            ->pluck('warehouse_id')
+            ->toArray();
     }
 
     public function render()

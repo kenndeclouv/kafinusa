@@ -48,9 +48,19 @@ class PrintShipments extends Component
             return;
         }
 
+        // Bersihkan item rencana muatan yang order / order_item aslinya sudah terhapus
+        $this->plan->items()->whereDoesntHave('orderItem.order', function ($q) {
+            $q->where('order_book_id', $this->orderBook->id);
+        })->delete();
+        $this->plan->load([
+            'items.orderItem.item.category',
+            'items.orderItem.order.customer',
+            'batches.warehouse',
+        ]);
+
         // Initialize state
         foreach ($this->plan->items as $planItem) {
-            if (!$planItem->orderItem) continue;
+            if (!$planItem->orderItem || !$planItem->orderItem->order) continue;
             $itemId = $planItem->orderItem->item_id;
             $batch = $planItem->batch_number;
 
@@ -315,7 +325,7 @@ class PrintShipments extends Component
 
         foreach ($this->plan->items as $planItem) {
             if ($planItem->quantity <= 0) continue;
-            if (!$planItem->orderItem || !$planItem->orderItem->item) continue;
+            if (!$planItem->orderItem || !$planItem->orderItem->order || !$planItem->orderItem->item) continue;
 
             $item = $planItem->orderItem->item;
             $itemId = $item->id;
@@ -390,7 +400,7 @@ class PrintShipments extends Component
 
         $total = 0;
         foreach ($this->plan->items as $planItem) {
-            if ($planItem->quantity > 0 && $planItem->orderItem && $planItem->orderItem->item) {
+            if ($planItem->quantity > 0 && $planItem->orderItem && $planItem->orderItem->order && $planItem->orderItem->item) {
                 $total += $planItem->quantity * $planItem->orderItem->item->weight;
             }
         }

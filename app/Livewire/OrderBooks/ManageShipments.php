@@ -65,16 +65,25 @@ class ManageShipments extends Component
 
     protected function loadExistingPlan(): void
     {
+        $this->assignments = [];
         $plan = $this->orderBook->shipmentPlan()->with(['items', 'batches'])->first();
 
         if ($plan) {
+            // Hapus item muatan yang order/item aslinya sudah terhapus
+            $plan->items()->whereDoesntHave('orderItem.order', function ($q) {
+                $q->where('order_book_id', $this->orderBook->id);
+            })->delete();
+            $plan->load('items');
+
             $this->totalBatches = $plan->total_batches;
             $plannedItemIds = $plan->items->pluck('order_item_id')->toArray();
 
             // Pre-initialize all items to 0 for all batches to ensure Alpine JS reactivity
             $orders = Order::where('order_book_id', $this->orderBook->id)->with('orderItems')->get();
+            $validOrderItemIds = [];
             foreach ($orders as $order) {
                 foreach ($order->orderItems as $orderItem) {
+                    $validOrderItemIds[] = $orderItem->id;
                     if (!in_array($orderItem->id, $plannedItemIds)) {
                         // New item added after plan was created: default to Batch 1
                         $this->assignments[$orderItem->id][1] = $orderItem->quantity;
@@ -91,7 +100,9 @@ class ManageShipments extends Component
             }
 
             foreach ($plan->items as $planItem) {
-                $this->assignments[$planItem->order_item_id][$planItem->batch_number] = $planItem->quantity;
+                if (in_array($planItem->order_item_id, $validOrderItemIds)) {
+                    $this->assignments[$planItem->order_item_id][$planItem->batch_number] = $planItem->quantity;
+                }
             }
 
             foreach ($plan->batches as $batch) {
@@ -296,7 +307,7 @@ class ManageShipments extends Component
             }
         }
 
-        DB::transaction(function () {
+        DB::transaction(function () use ($orders) {
             $plan = $this->orderBook->shipmentPlan;
             
             if (!$plan) {
@@ -310,9 +321,14 @@ class ManageShipments extends Component
                 $plan->update(['total_batches' => $this->totalBatches]);
             }
 
-            // Simpan semua assignments
+            $existingOrderItemIds = $orders->flatMap->orderItems->pluck('id')->all();
+
+            // Simpan semua assignments hanya untuk orderItem yang masih valid
             $validItemIds = [];
             foreach ($this->assignments as $orderItemId => $batches) {
+                if (!in_array((int) $orderItemId, $existingOrderItemIds)) {
+                    continue;
+                }
                 foreach ($batches as $batchNumber => $qty) {
                     if ($qty > 0) {
                         $planItem = ShipmentPlanItem::updateOrCreate([
