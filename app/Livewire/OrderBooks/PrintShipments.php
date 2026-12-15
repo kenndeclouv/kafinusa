@@ -11,7 +11,10 @@ use App\Models\WarehouseStock;
 use App\Models\StockMutation;
 use App\Models\Warehouse;
 use App\Models\Item;
+use App\Models\ItemCategory;
+use App\Models\PetisRawMaterialEntry;
 use App\Models\PetisSale;
+use App\Models\ShipmentPetisReturn;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -23,6 +26,7 @@ class PrintShipments extends Component
     public ?ShipmentPlan $plan;
 
     public array $returns = [];
+    public array $petisReturns = [];
     public array $checkG = [];
     public array $checkS = [];
     public string $returnDate = '';
@@ -77,6 +81,15 @@ class PrintShipments extends Component
         foreach ($this->returns as $itemId => $batches) {
             foreach ($batches as $batch => $val) {
                 if ($val == 0) $this->returns[$itemId][$batch] = '';
+            }
+        }
+
+        // Initialize Kaleng & Tutup returns (always present for Petis production)
+        $existingPetisReturns = ShipmentPetisReturn::where('shipment_plan_id', $this->plan->id)->get();
+        foreach ($this->petisReturnItems as $petisItem) {
+            for ($b = 1; $b <= $this->totalBatches; $b++) {
+                $record = $existingPetisReturns->first(fn ($r) => $r->item_id == $petisItem->id && $r->batch_number == $b);
+                $this->petisReturns[$petisItem->id][$b] = ($record && $record->quantity > 0) ? $record->quantity : '';
             }
         }
     }
@@ -137,6 +150,36 @@ class PrintShipments extends Component
         }
     }
 
+    public function updatedPetisReturns($value, $key)
+    {
+        $parts = explode('.', $key);
+        if (count($parts) === 2) {
+            $itemId = (int) $parts[0];
+            $batch = (int) $parts[1];
+            $retValue = max(0, (int) ($value ?: 0));
+
+            try {
+                $delta = $this->applyPetisReturnChange($itemId, $batch, $retValue);
+
+                if ($delta !== 0) {
+                    $itemName = $this->petisReturnItems->firstWhere('id', $itemId)?->name ?? 'Bahan Petis';
+                    Flux::toast(
+                        heading: "Retur {$itemName} Disimpan",
+                        text: "Stok Gudang Petis & Bahan Baku Petis " . ($delta > 0 ? "+{$delta}" : "{$delta}") . ".",
+                        variant: 'success'
+                    );
+                }
+            } catch (\Throwable $e) {
+                \Log::error('Gagal memperbarui retur kaleng/tutup: ' . $e->getMessage(), ['trace' => $e->getTraceAsString()]);
+                Flux::toast(
+                    heading: 'Gagal Menyimpan Retur',
+                    text: 'Terjadi kesalahan: ' . $e->getMessage(),
+                    variant: 'danger'
+                );
+            }
+        }
+    }
+
     public function saveAllReturns(): void
     {
         try {
@@ -146,6 +189,13 @@ class PrintShipments extends Component
                     foreach ($batches as $batchNumber => $val) {
                         $retVal = (int) ($val ?: 0);
                         $delta = $this->applyReturnChange((int)$itemId, (int)$batchNumber, $retVal);
+                        $deltas += abs($delta);
+                    }
+                }
+                foreach ($this->petisReturns as $itemId => $batches) {
+                    foreach ($batches as $batchNumber => $val) {
+                        $retVal = max(0, (int) ($val ?: 0));
+                        $delta = $this->applyPetisReturnChange((int)$itemId, (int)$batchNumber, $retVal);
                         $deltas += abs($delta);
                     }
                 }
@@ -209,6 +259,163 @@ class PrintShipments extends Component
 
             return $delta;
         });
+    }
+
+    protected function applyPetisReturnChange(int $itemId, int $batchNumber, int $newRetValue): int
+    {
+        return DB::transaction(function () use ($itemId, $batchNumber, $newRetValue) {
+            $item = $this->petisReturnItems->firstWhere('id', $itemId);
+            if (!$item) {
+                return 0;
+            }
+
+            $petisWarehouse = Warehouse::where('name', 'Gudang Petis')->first();
+            if (!$petisWarehouse) {
+                return 0;
+            }
+
+            $newRetValue = max(0, $newRetValue);
+
+            $record = ShipmentPetisReturn::where('shipment_plan_id', $this->plan->id)
+                ->where('batch_number', $batchNumber)
+                ->where('item_id', $itemId)
+                ->lockForUpdate()
+                ->first();
+
+            $oldRetValue = (int) ($record?->quantity ?? 0);
+            $delta = $newRetValue - $oldRetValue;
+
+            if ($delta === 0) {
+                return 0;
+            }
+
+            $effectiveDate = $this->returnDate ?: ($record?->return_date?->format('Y-m-d') ?? now()->format('Y-m-d'));
+
+            if ($newRetValue > 0) {
+                if ($record) {
+                    $record->update([
+                        'quantity' => $newRetValue,
+                        'return_date' => $effectiveDate,
+                        'user_id' => auth()->id() ?? 1,
+                    ]);
+                } else {
+                    ShipmentPetisReturn::create([
+                        'shipment_plan_id' => $this->plan->id,
+                        'batch_number' => $batchNumber,
+                        'item_id' => $itemId,
+                        'quantity' => $newRetValue,
+                        'return_date' => $effectiveDate,
+                        'user_id' => auth()->id() ?? 1,
+                    ]);
+                }
+            } elseif ($record) {
+                $record->delete();
+            }
+
+            $this->petisReturns[$itemId][$batchNumber] = $newRetValue ?: '';
+
+            $salesmanName = $this->orderBook->employee?->name ?? 'Sales';
+            $marketName = $this->orderBook->market?->name ?? '-';
+
+            // 1. Update WarehouseStock (Gudang Petis) + catat StockMutation
+            $stock = WarehouseStock::firstOrCreate(
+                ['warehouse_id' => $petisWarehouse->id, 'item_id' => $itemId],
+                ['current_stock' => 0, 'physical_stock' => 0]
+            );
+            $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+
+            if ($delta > 0) {
+                $stock->update([
+                    'current_stock' => $stock->current_stock + $delta,
+                    'physical_stock' => $stock->physical_stock + $delta,
+                ]);
+
+                $mutation = new StockMutation([
+                    'item_id' => $itemId,
+                    'warehouse_id' => $petisWarehouse->id,
+                    'user_id' => auth()->id() ?? 1,
+                    'type' => 'in',
+                    'quantity' => $delta,
+                    'mutation_date' => $effectiveDate,
+                    'transaction_category' => 'Retur',
+                    'reference_type' => ShipmentPlan::class,
+                    'reference_id' => $this->plan->id,
+                    'sender_name' => "Sales: {$salesmanName}",
+                    'notes' => "Retur {$item->name} (Bahan Petis) Muatan {$batchNumber} (Pasar {$marketName})",
+                ]);
+                $mutation->created_at = $effectiveDate . ' ' . now()->format('H:i:s');
+                $mutation->save();
+            } else {
+                $absDelta = abs($delta);
+                $stock->update([
+                    'current_stock' => $stock->current_stock - $absDelta,
+                    'physical_stock' => $stock->physical_stock - $absDelta,
+                ]);
+
+                $mutation = new StockMutation([
+                    'item_id' => $itemId,
+                    'warehouse_id' => $petisWarehouse->id,
+                    'user_id' => auth()->id() ?? 1,
+                    'type' => 'out',
+                    'quantity' => $absDelta,
+                    'mutation_date' => $effectiveDate,
+                    'transaction_category' => 'Koreksi Retur',
+                    'reference_type' => ShipmentPlan::class,
+                    'reference_id' => $this->plan->id,
+                    'sender_name' => "Sales: {$salesmanName}",
+                    'notes' => "Koreksi Retur {$item->name} (Bahan Petis) Muatan {$batchNumber} (Pasar {$marketName})",
+                ]);
+                $mutation->created_at = $effectiveDate . ' ' . now()->format('H:i:s');
+                $mutation->save();
+            }
+
+            // 2. Sinkronkan ke PetisRawMaterialEntry (type = purchase) agar langsung muncul di Bahan Baku Petis
+            $entryDate = $record?->return_date?->format('Y-m-d') ?? $effectiveDate;
+            $entry = PetisRawMaterialEntry::where('warehouse_id', $petisWarehouse->id)
+                ->where('item_id', $itemId)
+                ->whereDate('date', $entryDate)
+                ->where('type', PetisRawMaterialEntry::TYPE_PURCHASE)
+                ->lockForUpdate()
+                ->first();
+
+            $newEntryQty = (float) ($entry?->quantity ?? 0) + $delta;
+            if ($newEntryQty > 0) {
+                if ($entry) {
+                    $entry->update([
+                        'quantity' => $newEntryQty,
+                        'user_id' => auth()->id() ?? 1,
+                    ]);
+                } else {
+                    PetisRawMaterialEntry::create([
+                        'warehouse_id' => $petisWarehouse->id,
+                        'item_id' => $itemId,
+                        'date' => $entryDate,
+                        'type' => PetisRawMaterialEntry::TYPE_PURCHASE,
+                        'quantity' => $newEntryQty,
+                        'notes' => "Retur dari Pasar {$marketName} (Muatan {$batchNumber})",
+                        'user_id' => auth()->id() ?? 1,
+                    ]);
+                }
+            } elseif ($entry) {
+                $entry->delete();
+            }
+
+            return $delta;
+        });
+    }
+
+    #[Computed]
+    public function petisReturnItems()
+    {
+        $cat = ItemCategory::where('name', 'Bahan Baku Petis')->first();
+        if (!$cat) {
+            return collect();
+        }
+
+        return Item::where('item_category_id', $cat->id)
+            ->whereIn('name', ['Kaleng', 'Tutup'])
+            ->orderByRaw("CASE name WHEN 'Kaleng' THEN 1 WHEN 'Tutup' THEN 2 ELSE 3 END")
+            ->get();
     }
 
     protected function syncStockAndMutationForReturn(int $itemId, ShipmentBatch $batchObj, int $delta): void

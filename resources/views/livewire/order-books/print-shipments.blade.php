@@ -72,7 +72,7 @@
                 Simpan Retur
             </flux:button>
 
-            <div wire:loading wire:target="returns, saveAllReturns, returnDate" class="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
+            <div wire:loading wire:target="returns, petisReturns, saveAllReturns, returnDate" class="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
                 <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
                 <span>Menyimpan retur & stok...</span>
             </div>
@@ -189,6 +189,25 @@
                                         <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
                                             {{ $muatan > 0 ? $gt : '' }}
                                         </td>
+                                    </tr>
+                                @endforeach
+
+                                {{-- Baris tetap paling bawah: Kaleng & Tutup (Retur untuk Produksi Petis) --}}
+                                @foreach ($this->petisReturnItems as $petisItem)
+                                    <tr wire:key="petis-ret-{{ $petisItem->id }}-{{ $currentBatch }}" style="background: #000; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact;">
+                                        <td style="border: 1px solid #fff; padding: 2px; background: #000; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact;">&nbsp;</td>
+                                        <td style="border: 1px solid #fff; padding: 2px; background: #000; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact;">&nbsp;</td>
+                                        <td style="border: 1px solid #fff; padding: 2px 4px; background: #000; color: #fff; font-weight: 700; text-transform: uppercase; print-color-adjust: exact; -webkit-print-color-adjust: exact;">
+                                            {{ $petisItem->name }}
+                                        </td>
+                                        <td style="border: 1px solid #fff; padding: 2px; background: #000; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact;">&nbsp;</td>
+                                        <td style="border: 1px solid #fff; padding: 0; background: #000; color: #fff; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;">
+                                            <input type="number" wire:model.live.blur="petisReturns.{{ $petisItem->id }}.{{ $currentBatch }}"
+                                                class="w-full text-center border-none p-0 m-0 text-[11px] h-full focus:ring-0 bg-transparent text-white placeholder-zinc-400 print:bg-transparent print:appearance-auto font-bold"
+                                                style="color: #fff; caret-color: #fff;"
+                                                min="0" />
+                                        </td>
+                                        <td style="border: 1px solid #fff; padding: 2px; background: #000; color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact;">&nbsp;</td>
                                     </tr>
                                 @endforeach
                             </tbody>
