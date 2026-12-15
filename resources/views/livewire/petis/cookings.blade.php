@@ -219,7 +219,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-sess-{{ $selectedDay }}-{{ $c->name }}"
-                                    wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.sessions.{{ $c->name }}"
+                                    wire:model.live.blur="grid.{{ $selectedDay }}.sessions.{{ $c->name }}"
                                 />
                             </div>
                         </div>
@@ -267,7 +267,7 @@
                                         placeholder="0"
                                         variant="ios"
                                         wire:key="daily-res-kl-{{ $selectedDay }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.result_kaleng"
+                                        wire:model.live.blur="grid.{{ $selectedDay }}.result_kaleng"
                                     />
                                 </div>
                                 <button type="button" wire:click="adjustResult('result_kaleng', 5)" title="Tambah +5 Kaleng"
@@ -298,7 +298,7 @@
                                         placeholder="0"
                                         variant="ios"
                                         wire:key="daily-res-rf-{{ $selectedDay }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.result_refill"
+                                        wire:model.live.blur="grid.{{ $selectedDay }}.result_refill"
                                     />
                                 </div>
                                 <button type="button" wire:click="adjustResult('result_refill', 5)" title="Tambah +5 Bal"
@@ -321,7 +321,7 @@
                                     placeholder="0.0"
                                     variant="ios"
                                     wire:key="daily-res-sisa-{{ $selectedDay }}"
-                                    wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.result_sisa_kg"
+                                    wire:model.live.blur="grid.{{ $selectedDay }}.result_sisa_kg"
                                 />
                             </div>
                         </div>
@@ -385,7 +385,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-op-kl-{{ $selectedDay }}"
-                                    wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.opname_kaleng"
+                                    wire:model.live.blur="grid.{{ $selectedDay }}.opname_kaleng"
                                 />
                             </div>
 
@@ -416,7 +416,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-op-rf-{{ $selectedDay }}"
-                                    wire:model.live.debounce.500ms="grid.{{ $selectedDay }}.opname_refill"
+                                    wire:model.live.blur="grid.{{ $selectedDay }}.opname_refill"
                                 />
                             </div>
 
@@ -618,7 +618,7 @@
                                     <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                         <input type="number" step="0.5" min="0"
                                             wire:key="tbl-sess-{{ $day }}-{{ $c->name }}"
-                                            wire:model.live.debounce.500ms="grid.{{ $day }}.sessions.{{ $c->name }}"
+                                            wire:model.live.blur="grid.{{ $day }}.sessions.{{ $c->name }}"
                                             class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-amber-900 dark:text-amber-200 placeholder-transparent"
                                             placeholder="" />
                                     </td>
@@ -633,7 +633,7 @@
                                 <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                     <input type="number" min="0"
                                         wire:key="tbl-res-kl-{{ $day }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $day }}.result_kaleng"
+                                        wire:model.live.blur="grid.{{ $day }}.result_kaleng"
                                         class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
@@ -642,7 +642,7 @@
                                 <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                     <input type="number" min="0"
                                         wire:key="tbl-res-rf-{{ $day }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $day }}.result_refill"
+                                        wire:model.live.blur="grid.{{ $day }}.result_refill"
                                         class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
@@ -651,7 +651,7 @@
                                 <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                     <input type="number" step="0.1" min="0"
                                         wire:key="tbl-res-sisa-{{ $day }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $day }}.result_sisa_kg"
+                                        wire:model.live.blur="grid.{{ $day }}.result_sisa_kg"
                                         class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono text-zinc-700 dark:text-zinc-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
@@ -674,7 +674,7 @@
                                 <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                     <input type="number" step="0.5" min="0"
                                         wire:key="tbl-op-kl-{{ $day }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $day }}.opname_kaleng"
+                                        wire:model.live.blur="grid.{{ $day }}.opname_kaleng"
                                         class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
@@ -683,7 +683,7 @@
                                 <td class="p-0.5">
                                     <input type="number" step="0.5" min="0"
                                         wire:key="tbl-op-rf-{{ $day }}"
-                                        wire:model.live.debounce.500ms="grid.{{ $day }}.opname_refill"
+                                        wire:model.live.blur="grid.{{ $day }}.opname_refill"
                                         class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>

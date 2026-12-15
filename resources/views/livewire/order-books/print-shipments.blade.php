@@ -183,7 +183,7 @@
                                         </td>
                                         <td style="border: 1px solid #000; padding: 0; text-align: center;">
                                             @if($muatan > 0)
-                                                <input type="number" wire:model.live.debounce.500ms="returns.{{ $id }}.{{ $currentBatch }}" class="w-full text-center border-none p-0 m-0 text-[11px] h-full focus:ring-0 bg-transparent print:bg-transparent print:appearance-auto" min="0" max="{{ $muatan }}" />
+                                                <input type="number" wire:model.live.blur="returns.{{ $id }}.{{ $currentBatch }}" class="w-full text-center border-none p-0 m-0 text-[11px] h-full focus:ring-0 bg-transparent print:bg-transparent print:appearance-auto" min="0" max="{{ $muatan }}" />
                                             @endif
                                         </td>
                                         <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">

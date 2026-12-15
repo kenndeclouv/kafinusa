@@ -85,7 +85,7 @@ class PrintProduction extends Component
             foreach ($resultItems as $item) {
                 if ($prod) {
                     $res = $prod->results->firstWhere('item_id', $item->id);
-                    $results[$item->id] = $res ? $res->quantity : '';
+                    $results[$item->id] = ($res && $res->quantity > 0) ? ($res->quantity + 0) : '';
                 } else {
                     $results[$item->id] = '';
                 }
@@ -94,7 +94,7 @@ class PrintProduction extends Component
             $this->grid[$team->id] = [
                 'team_name' => $team->name,
                 'raw_item_id' => $prod ? $prod->raw_item_id : null,
-                'raw_quantity' => $prod ? $prod->raw_quantity : '',
+                'raw_quantity' => ($prod && $prod->raw_quantity > 0) ? ($prod->raw_quantity + 0) : '',
                 'results' => $results,
             ];
         }
@@ -126,9 +126,9 @@ class PrintProduction extends Component
         }
 
         return [
-            'L' => $L,
-            'P' => $P,
-            'selisih' => $L - $P,
+            'L' => $L / 1000,
+            'P' => $P / 1000,
+            'selisih' => ($L - $P) / 1000,
         ];
     }
 

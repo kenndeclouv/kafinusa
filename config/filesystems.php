@@ -60,6 +60,17 @@ return [
             'report' => false,
         ],
 
+        'google' => [
+            'driver' => 'google',
+            'clientId' => env('GOOGLE_DRIVE_CLIENT_ID'),
+            'clientSecret' => env('GOOGLE_DRIVE_CLIENT_SECRET'),
+            'refreshToken' => env('GOOGLE_DRIVE_REFRESH_TOKEN'),
+            'serviceAccountJson' => env('GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON'),
+            'folder' => env('GOOGLE_DRIVE_FOLDER', 'ERP-Backups'),
+            'teamDriveId' => env('GOOGLE_DRIVE_TEAM_DRIVE_ID'),
+            'sharedFolderId' => env('GOOGLE_DRIVE_SHARED_FOLDER_ID'),
+        ],
+
     ],
 
     /*

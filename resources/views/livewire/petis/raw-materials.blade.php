@@ -208,7 +208,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-raw-use-{{ $selectedDay }}-{{ $itemId }}"
-                                    wire:model.live.debounce.500ms="grid.usage.{{ $selectedDay }}.{{ $itemId }}"
+                                    wire:model.live.blur="grid.usage.{{ $selectedDay }}.{{ $itemId }}"
                                 />
                             </div>
                         </div>
@@ -226,7 +226,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-raw-pur-{{ $selectedDay }}-{{ $itemId }}"
-                                    wire:model.live.debounce.500ms="grid.purchase.{{ $selectedDay }}.{{ $itemId }}"
+                                    wire:model.live.blur="grid.purchase.{{ $selectedDay }}.{{ $itemId }}"
                                 />
                             </div>
                         </div>
@@ -244,7 +244,7 @@
                                     placeholder="0"
                                     variant="ios"
                                     wire:key="daily-raw-sal-{{ $selectedDay }}-{{ $itemId }}"
-                                    wire:model.live.debounce.500ms="grid.sale.{{ $selectedDay }}.{{ $itemId }}"
+                                    wire:model.live.blur="grid.sale.{{ $selectedDay }}.{{ $itemId }}"
                                 />
                             </div>
                         </div>
@@ -264,7 +264,7 @@
                                     placeholder="Belum opname"
                                     variant="ios"
                                     wire:key="daily-raw-op-{{ $selectedDay }}-{{ $itemId }}"
-                                    wire:model.live.debounce.500ms="grid.opname.{{ $selectedDay }}.{{ $itemId }}"
+                                    wire:model.live.blur="grid.opname.{{ $selectedDay }}.{{ $itemId }}"
                                 />
                             </div>
                             @if ($diff !== null)
@@ -410,7 +410,7 @@
                                     <td class="p-0.5 border-r border-zinc-200 dark:border-white/10 bg-teal-50/50 dark:bg-teal-950/30">
                                         <input type="number" step="0.5" min="0"
                                             wire:key="init-stock-rekap-{{ $item->id }}"
-                                            wire:model.live.debounce.500ms="initial_stocks.{{ $item->id }}"
+                                            wire:model.live.blur="initial_stocks.{{ $item->id }}"
                                             placeholder="0"
                                             title="Saldo Awal Buku: {{ $item->name }}"
                                             class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
@@ -430,7 +430,7 @@
                                     <td class="p-0.5 border-r border-zinc-200 dark:border-white/10 bg-teal-50/50 dark:bg-teal-950/30">
                                         <input type="number" step="0.5" min="0"
                                             wire:key="init-stock-tab-{{ $item->id }}"
-                                            wire:model.live.debounce.500ms="initial_stocks.{{ $item->id }}"
+                                            wire:model.live.blur="initial_stocks.{{ $item->id }}"
                                             placeholder="0"
                                             title="Saldo Awal Buku: {{ $item->name }}"
                                             class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
@@ -463,7 +463,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-pur-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.purchase.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -474,7 +474,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-use-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.usage.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -485,7 +485,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-sal-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.sale.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -503,7 +503,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-op-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.opname.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.opname.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-amber-800 dark:text-amber-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -522,7 +522,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-pur-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.purchase.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -533,7 +533,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-use-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.usage.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
@@ -544,7 +544,7 @@
                                         <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-sal-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.debounce.500ms="grid.sale.{{ $day }}.{{ $item->id }}"
+                                                wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>

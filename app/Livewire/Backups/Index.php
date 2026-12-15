@@ -2,34 +2,40 @@
 
 namespace App\Livewire\Backups;
 
-use Livewire\Component;
-use Livewire\WithPagination;
-use Livewire\WithFileUploads;
-use Livewire\Attributes\Computed;
 use App\Models\MonthlyBackup;
 use App\Services\BackupService;
+use Flux\Flux;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\File;
-use Flux\Flux;
+use Livewire\Attributes\Computed;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 
 class Index extends Component
 {
-    use WithPagination;
     use WithFileUploads;
+    use WithPagination;
 
-    public string $activeTab = 'system'; // 'system' or 'monthly'
+    public string $activeTab = 'monthly'; // 'monthly' or 'system'
 
     // System Backup State
     public string $backupType = 'full'; // 'full' or 'database'
+
+    public bool $uploadToGoogleDrive = true;
+
     public bool $isProcessing = false;
 
     // Restore State
     public ?string $selectedRestoreFile = null;
+
     public string $restorePassword = '';
 
     // Upload & Restore State
     public $uploadedBackup;
+
     public string $uploadRestorePassword = '';
 
     // Delete Backup State
@@ -46,7 +52,7 @@ class Index extends Component
 
     public function switchTab(string $tab): void
     {
-        $this->activeTab = in_array($tab, ['system', 'monthly']) ? $tab : 'system';
+        $this->activeTab = in_array($tab, ['system', 'monthly']) ? $tab : 'monthly';
     }
 
     /**
@@ -56,6 +62,29 @@ class Index extends Component
     public function systemBackups()
     {
         return app(BackupService::class)->listBackups();
+    }
+
+    #[Computed]
+    public function googleDriveConfigured(): bool
+    {
+        return app(BackupService::class)->isGoogleDriveConfigured();
+    }
+
+    /**
+     * Ringkasan konfigurasi jadwal auto-backup & retensi untuk UI.
+     *
+     * @return array{enabled: bool, time: string, timezone: string, retention_days: int, folder: string}
+     */
+    #[Computed]
+    public function backupScheduleSummary(): array
+    {
+        return [
+            'enabled' => (bool) config('backup.schedule.enabled', true),
+            'time' => (string) config('backup.schedule.time', '00:00'),
+            'timezone' => (string) config('backup.schedule.timezone', config('app.timezone', 'Asia/Jakarta')),
+            'retention_days' => (int) config('backup.retention.days', 14),
+            'folder' => (string) config('backup.google_drive.folder', 'ERP-Backups'),
+        ];
     }
 
     /**
@@ -71,19 +100,71 @@ class Index extends Component
             $service = app(BackupService::class);
             $result = $service->createBackup($this->backupType, auth()->user()->name);
 
+            $driveStatusText = '';
+            if ($this->uploadToGoogleDrive && $service->isGoogleDriveConfigured()) {
+                try {
+                    $service->uploadToGoogleDrive($result['path'], $result['filename']);
+                    $driveStatusText = ' & diunggah ke Google Drive';
+                } catch (\Throwable $driveException) {
+                    Log::error('Manual upload to Google Drive failed: '.$driveException->getMessage(), ['exception' => $driveException]);
+                    Flux::toast(
+                        heading: 'Backup Lokal Tersimpan, Upload Drive Gagal',
+                        text: $driveException->getMessage(),
+                        variant: 'warning'
+                    );
+                    $this->modal('create-system-backup-modal')->close();
+
+                    return;
+                }
+            }
+
             $this->modal('create-system-backup-modal')->close();
 
-            $typeLabel = $result['type'] === 'full' ? 'Seluruh Aplikasi (.zip)' : 'Database (.sql)';
             Flux::toast(
                 heading: 'Backup Berhasil Dibuat',
-                text: "File {$result['filename']} ({$result['size_formatted']}) siap diunduh.",
+                text: "File {$result['filename']} ({$result['size_formatted']}) siap diunduh{$driveStatusText}.",
                 variant: 'success'
             );
         } catch (\Throwable $e) {
-            Log::error('Backup creation failed: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Backup creation failed: '.$e->getMessage(), ['exception' => $e]);
             Flux::toast(heading: 'Gagal Membuat Backup', text: $e->getMessage(), variant: 'danger');
         } finally {
             $this->isProcessing = false;
+        }
+    }
+
+    /**
+     * Upload file backup lokal yang sudah ada ke Google Drive secara manual.
+     */
+    public function uploadBackupToDrive(string $filename): void
+    {
+        abort_unless(auth()->user()->can('backups:create'), 403);
+
+        $service = app(BackupService::class);
+
+        if (! $service->isGoogleDriveConfigured()) {
+            Flux::toast(
+                heading: 'Google Drive Belum Aktif',
+                text: 'Aktifkan BACKUP_GDRIVE_ENABLED dan isi token Google Drive di file .env terlebih dahulu.',
+                variant: 'warning'
+            );
+
+            return;
+        }
+
+        try {
+            $safeFilename = basename($filename);
+            $localPath = $service->getBackupDirectory().'/'.$safeFilename;
+            $upload = $service->uploadToGoogleDrive($localPath, $safeFilename);
+
+            Flux::toast(
+                heading: 'Terkirim ke Google Drive',
+                text: "File {$upload['filename']} ({$upload['size_formatted']}) berhasil diunggah ke folder Google Drive.",
+                variant: 'success'
+            );
+        } catch (\Throwable $e) {
+            Log::error('Upload to Google Drive failed: '.$e->getMessage(), ['exception' => $e]);
+            Flux::toast(heading: 'Gagal Upload ke Google Drive', text: $e->getMessage(), variant: 'danger');
         }
     }
 
@@ -113,17 +194,19 @@ class Index extends Component
             'restorePassword.required' => 'Password akun Super Admin wajib diisi.',
         ]);
 
-        if (!Hash::check($this->restorePassword, auth()->user()->password)) {
+        if (! Hash::check($this->restorePassword, auth()->user()->password)) {
             $this->addError('restorePassword', 'Password akun yang Anda masukkan salah.');
+
             return;
         }
 
         $service = app(BackupService::class);
         $safeFilename = basename($this->selectedRestoreFile);
-        $filePath = $service->getBackupDirectory() . '/' . $safeFilename;
+        $filePath = $service->getBackupDirectory().'/'.$safeFilename;
 
-        if (!File::exists($filePath)) {
+        if (! File::exists($filePath)) {
             $this->addError('restorePassword', 'File backup tidak ditemukan di server.');
+
             return;
         }
 
@@ -142,7 +225,7 @@ class Index extends Component
                 variant: 'success'
             );
         } catch (\Throwable $e) {
-            Log::error('Restore failed: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Restore failed: '.$e->getMessage(), ['exception' => $e]);
             Flux::toast(heading: 'Gagal Memulihkan Backup', text: $e->getMessage(), variant: 'danger');
         } finally {
             $this->isProcessing = false;
@@ -178,14 +261,16 @@ class Index extends Component
             'uploadRestorePassword.required' => 'Password akun Super Admin wajib diisi.',
         ]);
 
-        if (!Hash::check($this->uploadRestorePassword, auth()->user()->password)) {
+        if (! Hash::check($this->uploadRestorePassword, auth()->user()->password)) {
             $this->addError('uploadRestorePassword', 'Password akun yang Anda masukkan salah.');
+
             return;
         }
 
         $extension = strtolower($this->uploadedBackup->getClientOriginalExtension());
-        if (!in_array($extension, ['zip', 'sql'])) {
+        if (! in_array($extension, ['zip', 'sql'])) {
             $this->addError('uploadedBackup', 'Format file harus berupa file .zip atau .sql.');
+
             return;
         }
 
@@ -207,7 +292,7 @@ class Index extends Component
                 variant: 'success'
             );
         } catch (\Throwable $e) {
-            Log::error('Upload restore failed: ' . $e->getMessage(), ['exception' => $e]);
+            Log::error('Upload restore failed: '.$e->getMessage(), ['exception' => $e]);
             Flux::toast(heading: 'Gagal Memulihkan Backup', text: $e->getMessage(), variant: 'danger');
         } finally {
             $this->isProcessing = false;
@@ -232,7 +317,7 @@ class Index extends Component
     {
         abort_unless(auth()->user()->can('backups:delete'), 403);
 
-        if (!$this->selectedDeleteFile) {
+        if (! $this->selectedDeleteFile) {
             return;
         }
 
@@ -264,6 +349,7 @@ class Index extends Component
 
         if (MonthlyBackup::where('month', $this->monthToLock)->exists()) {
             Flux::toast(heading: 'Error', text: 'Bulan ini sudah ditutup sebelumnya.', variant: 'danger');
+
             return;
         }
 
@@ -272,8 +358,8 @@ class Index extends Component
             'locked_at' => now(),
         ]);
 
-        \Illuminate\Support\Facades\Cache::forget("is_locked_{$this->monthToLock}");
-        \Illuminate\Support\Facades\Cache::forget('all_locked_months');
+        Cache::forget("is_locked_{$this->monthToLock}");
+        Cache::forget('all_locked_months');
 
         $this->monthToLock = now()->format('Y-m');
         Flux::toast(heading: 'Success', text: 'Tutup buku berhasil dilakukan.', variant: 'success');
@@ -286,8 +372,8 @@ class Index extends Component
 
         $backup = MonthlyBackup::findOrFail($id);
 
-        \Illuminate\Support\Facades\Cache::forget("is_locked_{$backup->month}");
-        \Illuminate\Support\Facades\Cache::forget('all_locked_months');
+        Cache::forget("is_locked_{$backup->month}");
+        Cache::forget('all_locked_months');
 
         $backup->delete();
 

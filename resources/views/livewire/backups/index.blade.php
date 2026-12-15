@@ -2,12 +2,8 @@
     {{-- Header Section --}}
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
-            <div class="flex items-center gap-2 mb-1">
-                <flux:badge size="sm" color="zinc">Sistem & Keamanan</flux:badge>
-                <flux:badge size="sm" color="emerald">Banking-Grade Backup</flux:badge>
-            </div>
             <flux:heading size="xl">Backup & Tutup Buku</flux:heading>
-            <flux:subheading>Cadangkan seluruh sistem aplikasi (database & media storage) serta kelola arsip tutup buku bulanan.</flux:subheading>
+            <flux:subheading>Kelola arsip tutup buku bulanan serta cadangan sistem aplikasi (database & media storage).</flux:subheading>
         </div>
         
         <div class="flex flex-wrap items-center gap-2">
@@ -35,6 +31,12 @@
     {{-- Tabs Navigation --}}
     <div class="mb-6">
         <x-tabs :active="$activeTab">
+            <button type="button" data-tab="monthly" class="x-tabs-btn" @click="select('monthly', $el)" wire:click="switchTab('monthly')">
+                <span class="flex items-center gap-2">
+                    <flux:icon.archive-box class="w-4 h-4" />
+                    <span>Tutup Buku Bulanan (Arsip)</span>
+                </span>
+            </button>
             <button type="button" data-tab="system" class="x-tabs-btn" @click="select('system', $el)" wire:click="switchTab('system')">
                 <span class="flex items-center gap-2">
                     <flux:icon.server-stack class="w-4 h-4" />
@@ -44,24 +46,19 @@
                     </span>
                 </span>
             </button>
-            <button type="button" data-tab="monthly" class="x-tabs-btn" @click="select('monthly', $el)" wire:click="switchTab('monthly')">
-                <span class="flex items-center gap-2">
-                    <flux:icon.archive-box class="w-4 h-4" />
-                    <span>Tutup Buku Bulanan (Arsip)</span>
-                </span>
-            </button>
         </x-tabs>
     </div>
 
     {{-- TAB 1: BACKUP SISTEM & DATABASE --}}
     @if ($activeTab === 'system')
         {{-- Stats Overview --}}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        @php($scheduleInfo = $this->backupScheduleSummary)
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4">
                 <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total File Backup Tersimpan</div>
                 <div class="mt-2 text-2xl font-bold text-zinc-900 dark:text-white flex items-baseline gap-2">
                     {{ count($this->systemBackups) }}
-                    <span class="text-xs font-normal text-zinc-500">arsip</span>
+                    <span class="text-xs font-normal text-zinc-500">arsip lokal</span>
                 </div>
             </div>
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4">
@@ -75,10 +72,21 @@
                 </div>
             </div>
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4">
-                <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Cakupan Cadangan Data</div>
-                <div class="mt-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                    <flux:icon.shield-check class="w-4 h-4 shrink-0" />
-                    <span>MySQL Database & Storage Media</span>
+                <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Jadwal Auto Backup</div>
+                <div class="mt-2 text-sm font-semibold {{ $scheduleInfo['enabled'] ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500' }} flex items-center gap-1.5">
+                    <flux:icon.clock class="w-4 h-4 shrink-0" />
+                    <span>
+                        {{ $scheduleInfo['enabled'] ? "Harian {$scheduleInfo['time']} • Hapus > {$scheduleInfo['retention_days']} hari" : 'Jadwal Nonaktif' }}
+                    </span>
+                </div>
+            </div>
+            <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 p-4">
+                <div class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Sinkronisasi Google Drive</div>
+                <div class="mt-2 text-sm font-semibold {{ $this->googleDriveConfigured ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }} flex items-center gap-1.5">
+                    <flux:icon.cloud-arrow-up class="w-4 h-4 shrink-0" />
+                    <span>
+                        {{ $this->googleDriveConfigured ? "Aktif (Folder: {$scheduleInfo['folder']})" : 'Belum Dikonfigurasi (.env)' }}
+                    </span>
                 </div>
             </div>
         </div>
@@ -149,6 +157,12 @@
 
                                 <flux:table.cell class="text-right">
                                     <div class="flex items-center justify-end gap-1.5">
+                                        @if ($this->googleDriveConfigured)
+                                            @can('backups:create')
+                                                <flux:button wire:click="uploadBackupToDrive('{{ $backup['filename'] }}')" wire:loading.attr="disabled" size="sm" variant="ghost" icon="cloud-arrow-up" title="Upload ke Google Drive" />
+                                            @endcan
+                                        @endif
+
                                         <flux:button href="{{ route('backups.download', $backup['filename']) }}" size="sm" variant="filled" icon="arrow-down-tray">
                                             Unduh
                                         </flux:button>
@@ -303,6 +317,16 @@
                         </p>
                     </div>
                 </label>
+
+                @if ($this->googleDriveConfigured)
+                    <div class="flex items-center justify-between gap-3 p-4 rounded-2xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03]">
+                        <div>
+                            <div class="text-sm font-semibold text-zinc-900 dark:text-white">Upload otomatis ke Google Drive</div>
+                            <div class="text-xs text-zinc-500">Langsung kirim salinan ke folder Google Drive setelah selesai.</div>
+                        </div>
+                        <x-switch wire:model="uploadToGoogleDrive" />
+                    </div>
+                @endif
             </div>
 
             <div class="mt-6 flex flex-col gap-2">

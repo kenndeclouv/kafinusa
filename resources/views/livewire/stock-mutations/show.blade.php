@@ -239,7 +239,7 @@
                                             <x-stepper
                                                 wire:key="in-{{ $item->id }}-{{ $selectedDate }}"
                                                 id="daily-in-{{ $item->id }}"
-                                                wire:model.live.debounce.300ms="dailyIn.{{ $item->id }}"
+                                                wire:model.live.blur="dailyIn.{{ $item->id }}"
                                                 min="0"
                                                 variant="inside"
                                                 placeholder=""
@@ -256,7 +256,7 @@
                                             <x-stepper
                                                 wire:key="out-{{ $item->id }}-{{ $selectedDate }}"
                                                 id="daily-out-{{ $item->id }}"
-                                                wire:model.live.debounce.300ms="dailyOut.{{ $item->id }}"
+                                                wire:model.live.blur="dailyOut.{{ $item->id }}"
                                                 min="0"
                                                 variant="inside"
                                                 placeholder=""
@@ -276,7 +276,7 @@
                                             <x-stepper
                                                 wire:key="actual-{{ $item->id }}-{{ $selectedDate }}"
                                                 id="daily-actual-{{ $item->id }}"
-                                                wire:model.live.debounce.300ms="dailyOpnames.{{ $item->id }}"
+                                                wire:model.live.blur="dailyOpnames.{{ $item->id }}"
                                                 min="0"
                                                 variant="inside"
                                                 placeholder=""

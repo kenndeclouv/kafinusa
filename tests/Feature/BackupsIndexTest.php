@@ -2,20 +2,24 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use App\Livewire\Backups\Index;
 use App\Models\User;
 use App\Services\BackupService;
-use Spatie\Permission\Models\Role;
-use Spatie\Permission\Models\Permission;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use App\Livewire\Backups\Index;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
 
 class BackupsIndexTest extends TestCase
 {
     use RefreshDatabase;
 
     protected User $superAdmin;
+
     protected User $regularUser;
 
     protected function setUp(): void
@@ -48,8 +52,10 @@ class BackupsIndexTest extends TestCase
 
         Livewire::test(Index::class)
             ->assertOk()
-            ->assertSee('Cadangkan seluruh sistem aplikasi')
-            ->assertSee('Total File Backup Tersimpan');
+            ->assertSet('activeTab', 'monthly')
+            ->assertSee('Backup & Tutup Buku', false)
+            ->assertSee('Tutup Buku Bulanan (Arsip)')
+            ->assertDontSee('Banking-Grade Backup');
     }
 
     public function test_can_switch_tabs()
@@ -57,10 +63,10 @@ class BackupsIndexTest extends TestCase
         $this->actingAs($this->superAdmin);
 
         Livewire::test(Index::class)
-            ->assertSet('activeTab', 'system')
-            ->call('switchTab', 'monthly')
             ->assertSet('activeTab', 'monthly')
-            ->assertSee('Tutup Buku Bulanan (Arsip)');
+            ->call('switchTab', 'system')
+            ->assertSet('activeTab', 'system')
+            ->assertSee('Total File Backup Tersimpan');
     }
 
     public function test_can_create_system_backup_and_delete_it()
@@ -141,5 +147,62 @@ class BackupsIndexTest extends TestCase
         Livewire::test(Index::class)
             ->call('openRestoreModal', 'some-file.zip')
             ->assertForbidden();
+    }
+
+    public function test_artisan_auto_backup_command_uploads_to_google_drive_and_prunes_old_files()
+    {
+        Storage::fake('google');
+        config()->set('backup.google_drive.enabled', true);
+        config()->set('backup.retention.days', 14);
+        config()->set('backup.retention.min_keep', 1);
+        config()->set('filesystems.disks.google.clientId', 'test-id');
+        config()->set('filesystems.disks.google.clientSecret', 'test-secret');
+        config()->set('filesystems.disks.google.refreshToken', 'test-refresh');
+
+        $tempDir = storage_path('framework/testing/cmd_backups_'.uniqid('', true));
+        File::makeDirectory($tempDir, 0755, true);
+
+        try {
+            $isolatedService = new class($tempDir) extends BackupService
+            {
+                public function __construct(private string $dir) {}
+
+                public function getBackupDirectory(): string
+                {
+                    if (! File::exists($this->dir)) {
+                        File::makeDirectory($this->dir, 0755, true);
+                    }
+
+                    return $this->dir;
+                }
+            };
+            $this->app->instance(BackupService::class, $isolatedService);
+
+            $expiredFilename = 'backup-db-'.now()->subDays(18)->format('Y-m-d_H-i-s').'.sql';
+            File::put($tempDir.'/'.$expiredFilename, '-- old backup');
+            Storage::disk('google')->put($expiredFilename, '-- old backup');
+
+            $this->artisan('app:backup --type=database --upload --prune --user="Auto Test"')
+                ->assertSuccessful();
+
+            $remainingLocal = $isolatedService->listBackups();
+            $this->assertCount(1, $remainingLocal);
+            $newFilename = $remainingLocal->first()['filename'];
+
+            Storage::disk('google')->assertExists($newFilename);
+            Storage::disk('google')->assertMissing($expiredFilename);
+        } finally {
+            File::deleteDirectory($tempDir);
+        }
+    }
+
+    public function test_daily_midnight_backup_schedule_is_registered()
+    {
+        $events = collect(Schedule::events());
+        $backupEvent = $events->first(fn ($event) => str_contains((string) $event->command, 'app:backup'));
+
+        $this->assertNotNull($backupEvent);
+        $this->assertSame('0 0 * * *', $backupEvent->expression);
+        $this->assertSame('Asia/Jakarta', $backupEvent->timezone);
     }
 }
