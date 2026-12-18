@@ -12,14 +12,28 @@
                 <span class="text-[10px] font-medium leading-none">Beranda</span>
             </a>
 
-            <!-- Order Book -->
-            @canany(['order_books:read', 'order_books:read-self'])
-                <a href="{{ route('order-books.index') }}" wire:navigate.hover
-                    class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('order-books.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
-                    <flux:icon.book-open variant="{{ request()->routeIs('order-books.*') ? 'solid' : 'outline' }}"
-                        class="w-6 h-6" />
-                    <span class="text-[10px] font-medium leading-none">Pesanan</span>
-                </a>
+            <!-- Order Book (hidden for checker in primary bar) -->
+            @unless (auth()->user()?->hasRole('checker'))
+                @canany(['order_books:read', 'order_books:read-self'])
+                    <a href="{{ route('order-books.index') }}" wire:navigate.hover
+                        class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('order-books.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
+                        <flux:icon.book-open variant="{{ request()->routeIs('order-books.*') ? 'solid' : 'outline' }}"
+                            class="w-6 h-6" />
+                        <span class="text-[10px] font-medium leading-none">Pesanan</span>
+                    </a>
+                @endcanany
+            @endunless
+
+            <!-- Stok Gudang (primary slot for checker or roles without Pesanan) -->
+            @canany(['stock_mutations:read', 'stock_mutations:read-self'])
+                @if (auth()->user()?->hasRole('checker') || !auth()->user()?->canAny(['order_books:read', 'order_books:read-self']))
+                    <a href="{{ route('stock-mutations.index') }}" wire:navigate.hover
+                        class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('stock-mutations.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
+                        <flux:icon.clipboard-document-list variant="{{ request()->routeIs('stock-mutations.*') ? 'solid' : 'outline' }}"
+                            class="w-6 h-6" />
+                        <span class="text-[10px] font-medium leading-none">Stok</span>
+                    </a>
+                @endif
             @endcanany
 
             <!-- Master Data / Database -->

@@ -313,6 +313,7 @@
     @fluxScripts
 
     <!-- Global Loading Overlay -->
+    @persist('global-loading')
     <dialog x-data="{
         requests: 0,
         startLoading() {
@@ -327,8 +328,18 @@
                 try { this.$el.close(); } catch (e) {}
             }
         }
-    }" x-init="document.addEventListener('livewire:navigating', () => startLoading());
-    document.addEventListener('livewire:navigated', () => stopLoading());
+    }" x-init="document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[wire\\:navigate], a[wire\\:navigate\\.hover]');
+        if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href !== window.location.href) {
+            startLoading();
+        }
+    });
+    document.addEventListener('livewire:navigated', () => {
+        requests = 0;
+        if ($el.isConnected && $el.open) {
+            try { $el.close(); } catch (e) {}
+        }
+    });
     
     Livewire.hook('commit', ({ commit, succeed, fail }) => {
         if (commit.calls.length > 0) {
@@ -351,6 +362,7 @@
             <span class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Mohon Tunggu...</span>
         </div> --}}
     </dialog>
+    @endpersist
 </body>
 
 </html>
