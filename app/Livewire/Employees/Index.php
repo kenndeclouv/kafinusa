@@ -103,7 +103,7 @@ class Index extends Component
         $this->password = '';
         $this->role = '';
 
-        if ($employee->user_id) {
+        if ($employee->user) {
             $this->has_user = true;
             $this->create_user = true;
             $this->email = $employee->user->email;

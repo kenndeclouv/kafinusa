@@ -50,7 +50,7 @@
                                                 @endif
                                             </flux:table.cell>
                                             <flux:table.cell>
-                                                <span class="text-zinc-900 dark:text-white">{{ $sch->market->name }}</span>
+                                                <span class="text-zinc-900 dark:text-white">{{ $sch->market?->name ?? '-' }}</span>
                                             </flux:table.cell>
                                             <flux:table.cell>
                                                 <x-delete-modal action="removeSchedule({{ $sch->id }})" id="delete-schedule-{{ $sch->id }}" requireSlide="true">

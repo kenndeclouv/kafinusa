@@ -117,7 +117,9 @@ class PrintDeliveries extends Component
             }
             $itemTotals[$item->id] += $qty;
 
-            $customers[$order->customer_id] = $order->customer;
+            if ($order->customer) {
+                $customers[$order->customer_id] = $order->customer;
+            }
         }
 
         // Define the desired category order
@@ -193,8 +195,8 @@ class PrintDeliveries extends Component
 
         // Sort customers by category order, then by name
         usort($customers, function ($a, $b) use ($customerCategoryOrder) {
-            $catCodeA = $a->category ? $a->category->code : '';
-            $catCodeB = $b->category ? $b->category->code : '';
+            $catCodeA = $a?->category?->code ?? '';
+            $catCodeB = $b?->category?->code ?? '';
 
             $indexA = array_search($catCodeA, $customerCategoryOrder);
             $indexB = array_search($catCodeB, $customerCategoryOrder);
@@ -203,7 +205,7 @@ class PrintDeliveries extends Component
             $indexB = $indexB === false ? 999 : $indexB;
 
             if ($indexA === $indexB) {
-                return strcmp($a->name, $b->name);
+                return strcmp($a?->name ?? '', $b?->name ?? '');
             }
 
             return $indexA <=> $indexB;

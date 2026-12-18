@@ -48,7 +48,7 @@
                             <flux:table.cell>{{ $employee->phone_number }}</flux:table.cell>
                             <flux:table.cell>{{ $employee->position }}</flux:table.cell>
                             <flux:table.cell>
-                                @if ($employee->user_id)
+                                @if ($employee->user)
                                     <flux:badge color="blue" size="sm" icon="user">{{ $employee->user->name }}
                                     </flux:badge>
                                 @else
