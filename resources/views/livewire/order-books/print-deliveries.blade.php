@@ -212,7 +212,7 @@
                                             @endforeach
                                             <td
                                                 style="border: 1px solid #000; border-bottom: {{ $bottomBorder }}; padding: 1px 2px; text-align: center; font-weight: bold;">
-                                                {{ number_format(($customerWeights[$customer->id] ?? 0) / 1000, 1, ',', '.') }}
+                                                {{ formatQuantity(($customerWeights[$customer->id] ?? 0) / 1000) }}
                                             </td>
                                         </tr>
 
@@ -264,7 +264,7 @@
                                         @endforeach
                                         <td
                                             style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold;">
-                                            {{ number_format(array_sum($customerWeights) / 1000, 1, ',', '.') }}
+                                            {{ formatQuantity(array_sum($customerWeights) / 1000) }}
                                         </td>
                                     </tr>
                                 </tfoot>

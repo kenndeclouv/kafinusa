@@ -10,22 +10,26 @@ if (! function_exists('formatWeight')) {
      */
     function formatWeight($grams)
     {
-        $kg = $grams / 1000;
-        $formatted = (floor($kg) == $kg) ? number_format($kg, 0, ',', '.') : number_format($kg, 2, ',', '.');
+        $kg = round((float) $grams / 1000, 2);
+        $formatted = ($kg == 0) ? '0' : rtrim(rtrim(number_format($kg, 2, ',', '.'), '0'), ',');
         return $formatted . ' Kg';
     }
 }
 
 if (! function_exists('formatQuantity')) {
     /**
-     * Format angka kuantitas agar tidak ada desimal .00 jika bulat,
-     * tapi tetap menampilkan desimal jika ada.
+     * Format angka kuantitas agar tidak ada desimal .00/.0 jika bulat,
+     * tapi tetap menampilkan desimal penting (tanpa nol di belakang koma).
      *
      * @param int|float $value
      * @return string
      */
     function formatQuantity($value)
     {
-        return (floor($value) == $value) ? number_format($value, 0, ',', '.') : number_format($value, 2, ',', '.');
+        $rounded = round((float) $value, 2);
+        if ($rounded == 0) {
+            return '0';
+        }
+        return rtrim(rtrim(number_format($rounded, 2, ',', '.'), '0'), ',');
     }
 }

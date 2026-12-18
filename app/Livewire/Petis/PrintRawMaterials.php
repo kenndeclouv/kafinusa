@@ -113,7 +113,7 @@ class PrintRawMaterials extends Component
             $dayData = [
                 'day' => $day,
                 'date' => $currentDate,
-                'is_sunday' => $startOfMonth->copy()->day($day)->isSunday(),
+                'is_friday' => $startOfMonth->copy()->day($day)->isFriday(),
                 'purchase' => [],
                 'usage'    => [],
                 'sale'     => [],

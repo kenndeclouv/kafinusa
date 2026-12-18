@@ -38,16 +38,10 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <x-tabs :active="$viewMode" @tab-change="$wire.set('viewMode', $event.detail)">
             <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
-                <div class="flex items-center gap-2">
-                    <flux:icon.calendar-days class="w-4 h-4 text-amber-500" />
-                    <span class="font-semibold">Input Harian</span>
-                </div>
+                <span class="font-semibold">Input Harian</span>
             </button>
             <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
-                <div class="flex items-center gap-2">
-                    <flux:icon.table-cells class="w-4 h-4 text-blue-500" />
-                    <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
-                </div>
+                <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
             </button>
         </x-tabs>
 
@@ -105,7 +99,7 @@
     @if ($viewMode === 'daily')
         @php
             $isToday = $selectedDate === \Carbon\Carbon::today()->format('Y-m-d');
-            $isSunday = \Carbon\Carbon::parse($selectedDate)->isSunday();
+            $isFriday = \Carbon\Carbon::parse($selectedDate)->isFriday();
         @endphp
 
         {{-- Date Navigator & Day Strip --}}
@@ -129,11 +123,11 @@
 
                 <div class="flex items-center justify-between sm:justify-end gap-2 text-xs text-zinc-500 pt-2 border-t border-zinc-100 dark:border-white/5 sm:border-t-0 sm:pt-0">
                     <div class="flex items-center gap-1.5">
-                        @if ($isSunday)
-                            <flux:badge color="rose" size="sm">Minggu</flux:badge>
+                        @if ($isFriday)
+                            <flux:badge color="zinc" size="sm">Jumat (Libur)</flux:badge>
                         @endif
                         @if ($isToday)
-                            <flux:badge color="amber" size="sm">Hari Ini</flux:badge>
+                            <flux:badge color="zinc" size="sm">Hari Ini</flux:badge>
                         @else
                             <flux:button size="sm" variant="subtle" wire:click="setToday" class="text-xs">
                                 Ke Hari Ini
@@ -141,8 +135,7 @@
                         @endif
                     </div>
 
-                    <div class="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300 font-medium">
-                        <flux:icon.clock class="w-3.5 h-3.5 text-zinc-400" />
+                    <div class="text-zinc-700 dark:text-zinc-300 font-medium">
                         <span>{{ $selectedDateFormatted }}</span>
                     </div>
                 </div>
@@ -155,25 +148,19 @@
             {{-- CARD 1: SESI JURU MASAK (Kiri / 7 Kolom) --}}
             <div class="lg:col-span-7 bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-5 shadow-xs space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-white/5">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-8 h-8 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                            <flux:icon.fire class="w-4 h-4" />
-                        </div>
-                        <div class="min-w-0">
-                            <flux:heading size="base" class="font-bold truncate">1. Sesi Juru Masak</flux:heading>
-                            <flux:subheading size="xs" class="hidden sm:block">Atur sesi juru masak menggunakan stepper</flux:subheading>
-                        </div>
+                    <div class="min-w-0">
+                        <flux:heading size="base" class="font-bold truncate">1. Sesi Juru Masak</flux:heading>
+                        <flux:subheading size="xs" class="hidden sm:block">Atur sesi juru masak menggunakan stepper</flux:subheading>
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" wire:click="copyYesterdayCookers" title="Salin daftar koki hari kemarin"
-                            class="px-2.5 py-1 text-xs font-medium rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5 transition-colors active:scale-95 cursor-pointer">
-                            <flux:icon.document-duplicate class="w-3.5 h-3.5 text-zinc-400" />
-                            <span class="hidden sm:inline">Salin Kemarin</span>
+                            class="px-2.5 py-1 text-xs font-medium rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors active:scale-95 cursor-pointer">
+                            <span>Salin Kemarin</span>
                         </button>
 
-                        <flux:badge color="amber" size="sm" class="font-mono font-bold shrink-0">
-                            Total: {{ $metrics['total_sessions'] }} Sesi
+                        <flux:badge color="zinc" size="sm" class="font-mono font-bold shrink-0">
+                            Total: {{ formatQuantity($metrics['total_sessions']) }} Sesi
                         </flux:badge>
                     </div>
                 </div>
@@ -187,26 +174,17 @@
                         @endphp
                         <div @class([
                             'p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-3',
-                            'bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-500/40 ring-1 ring-amber-500/20 shadow-xs' => $isActive,
+                            'bg-zinc-100/80 dark:bg-zinc-800/80 border-zinc-400 dark:border-zinc-500 shadow-xs' => $isActive,
                             'bg-zinc-50/60 dark:bg-zinc-800/40 border-zinc-200 dark:border-white/5 hover:border-zinc-300 dark:hover:border-zinc-700' => !$isActive,
                         ])>
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center gap-2 truncate">
-                                    <div @class([
-                                        'w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0',
-                                        'bg-amber-500 text-white shadow-2xs' => $isActive,
-                                        'bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300' => !$isActive,
-                                    ])>
-                                        {{ strtoupper(substr($c->name, 0, 1)) }}
-                                    </div>
-                                    <span class="font-semibold text-xs text-zinc-900 dark:text-white truncate" title="{{ $c->name }}">
-                                        {{ $c->name }}
-                                    </span>
-                                </div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-semibold text-xs text-zinc-900 dark:text-white truncate" title="{{ $c->name }}">
+                                    {{ $c->name }}
+                                </span>
 
                                 @if ($isActive)
-                                    <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400 font-mono shrink-0">
-                                        {{ $sessVal }} Sesi
+                                    <span class="text-[11px] font-bold text-zinc-700 dark:text-zinc-200 font-mono shrink-0">
+                                        {{ formatQuantity($sessVal) }} Sesi
                                     </span>
                                 @endif
                             </div>
@@ -233,34 +211,28 @@
                 {{-- CARD 2: HASIL MASAKAN --}}
                 <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-5 shadow-xs space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                                <flux:icon.cube class="w-4 h-4" />
-                            </div>
-                            <div class="min-w-0">
-                                <flux:heading size="base" class="font-bold truncate">2. Hasil Masakan Jadi</flux:heading>
-                                <flux:subheading size="xs" class="hidden sm:block">Input kemasan jadi dan sisa wajan</flux:subheading>
-                            </div>
+                        <div class="min-w-0">
+                            <flux:heading size="base" class="font-bold truncate">2. Hasil Masakan Jadi</flux:heading>
+                            <flux:subheading size="xs" class="hidden sm:block">Input kemasan jadi dan sisa wajan</flux:subheading>
                         </div>
                     </div>
 
                     {{-- Inputs Hasil --}}
                     <div class="space-y-3">
                         {{-- 1. Petis Kaleng (KI) --}}
-                        <div class="p-3.5 rounded-2xl bg-blue-50/40 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/40 space-y-2">
+                        <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-2">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                                <span class="font-bold text-zinc-800 dark:text-zinc-200">
                                     Petis Kaleng (KI)
                                 </span>
-                                <span class="font-mono text-blue-700 dark:text-blue-400 font-semibold">
-                                    = {{ number_format($metrics['kg_kaleng'], 1, ',', '.') }} Kg
-                                    <span class="text-[10px] text-zinc-400 font-normal">(@ 9.3 kg)</span>
+                                <span class="font-mono text-zinc-700 dark:text-zinc-300 font-semibold">
+                                    = {{ formatQuantity($metrics['kg_kaleng']) }} Kg
+                                    <span class="text-[10px] text-zinc-400 font-normal">(@ 9,3 kg)</span>
                                 </span>
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <div class="flex-1 bg-white dark:bg-zinc-800/90 rounded-xl px-2.5 py-0.5 border border-blue-200/80 dark:border-blue-900/50 shadow-2xs">
+                                <div class="flex-1 bg-white dark:bg-zinc-800/90 rounded-xl px-2.5 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                     <x-stepper
                                         step="1"
                                         min="0"
@@ -271,27 +243,26 @@
                                     />
                                 </div>
                                 <button type="button" wire:click="adjustResult('result_kaleng', 5)" title="Tambah +5 Kaleng"
-                                    class="px-3 h-10 rounded-xl bg-blue-500 hover:bg-blue-600 text-white flex items-center justify-center text-xs font-bold active:scale-95 shadow-2xs shadow-blue-500/20 cursor-pointer shrink-0">
+                                    class="px-3 h-10 rounded-xl bg-zinc-800 hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-white flex items-center justify-center text-xs font-bold active:scale-95 shadow-2xs cursor-pointer shrink-0">
                                     +5
                                 </button>
                             </div>
                         </div>
 
                         {{-- 2. Petis Refill (Rf) --}}
-                        <div class="p-3.5 rounded-2xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40 space-y-2">
+                        <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-2">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                <span class="font-bold text-zinc-800 dark:text-zinc-200">
                                     Petis Refill (Rf) / Bal
                                 </span>
-                                <span class="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                                    = {{ number_format($metrics['kg_refill'], 1, ',', '.') }} Kg
-                                    <span class="text-[10px] text-zinc-400 font-normal">(@ 5.0 kg)</span>
+                                <span class="font-mono text-zinc-700 dark:text-zinc-300 font-semibold">
+                                    = {{ formatQuantity($metrics['kg_refill']) }} Kg
+                                    <span class="text-[10px] text-zinc-400 font-normal">(@ 5 kg)</span>
                                 </span>
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <div class="flex-1 bg-white dark:bg-zinc-800/90 rounded-xl px-2.5 py-0.5 border border-emerald-200/80 dark:border-emerald-900/50 shadow-2xs">
+                                <div class="flex-1 bg-white dark:bg-zinc-800/90 rounded-xl px-2.5 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                     <x-stepper
                                         step="1"
                                         min="0"
@@ -302,7 +273,7 @@
                                     />
                                 </div>
                                 <button type="button" wire:click="adjustResult('result_refill', 5)" title="Tambah +5 Bal"
-                                    class="px-3 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-xs font-bold active:scale-95 shadow-2xs shadow-emerald-500/20 cursor-pointer shrink-0">
+                                    class="px-3 h-10 rounded-xl bg-zinc-800 hover:bg-zinc-700 dark:bg-zinc-700 dark:hover:bg-zinc-600 text-white flex items-center justify-center text-xs font-bold active:scale-95 shadow-2xs cursor-pointer shrink-0">
                                     +5
                                 </button>
                             </div>
@@ -318,7 +289,7 @@
                                 <x-stepper
                                     step="0.1"
                                     min="0"
-                                    placeholder="0.0"
+                                    placeholder="0"
                                     variant="ios"
                                     wire:key="daily-res-sisa-{{ $selectedDay }}"
                                     wire:model.live.blur="grid.{{ $selectedDay }}.result_sisa_kg"
@@ -328,25 +299,25 @@
                     </div>
 
                     {{-- LIVE METRICS & CONVERSION SUMMARY --}}
-                    <div class="p-4 rounded-2xl bg-linear-to-br from-zinc-900 to-zinc-800 text-white dark:from-zinc-800 dark:to-zinc-900 border border-zinc-800 shadow-xs space-y-3">
+                    <div class="p-4 rounded-2xl bg-zinc-900 dark:bg-zinc-800 text-white border border-zinc-800 shadow-xs space-y-3">
                         <div class="flex items-center justify-between text-xs text-zinc-400">
                             <span class="uppercase tracking-wider font-semibold text-[10px]">Performa Produksi Hari Ini</span>
-                            <span class="font-mono text-[11px]">Kl: 9.3kg | Rf: 5.0kg</span>
+                            <span class="font-mono text-[11px]">Kl: 9,3kg | Rf: 5kg</span>
                         </div>
 
                         <div class="grid grid-cols-2 gap-3 pt-1 border-t border-white/10">
                             <div>
                                 <span class="text-[11px] text-zinc-400 block">Total Berat Jadi</span>
-                                <div class="text-xl font-bold font-mono text-emerald-400">
-                                    {{ number_format($metrics['total_kg'], 1, ',', '.') }}
+                                <div class="text-xl font-bold font-mono text-white">
+                                    {{ formatQuantity($metrics['total_kg']) }}
                                     <span class="text-xs font-sans text-zinc-300 font-normal">Kg</span>
                                 </div>
                             </div>
 
                             <div>
                                 <span class="text-[11px] text-zinc-400 block">Rata-rata / Sesi</span>
-                                <div class="text-xl font-bold font-mono text-purple-300">
-                                    {{ number_format($metrics['avg_kg_per_session'], 1, ',', '.') }}
+                                <div class="text-xl font-bold font-mono text-white">
+                                    {{ formatQuantity($metrics['avg_kg_per_session']) }}
                                     <span class="text-xs font-sans text-zinc-300 font-normal">Kg/Sesi</span>
                                 </div>
                             </div>
@@ -357,28 +328,23 @@
                 {{-- CARD 3: OPNAME FISIK GUDANG --}}
                 <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-5 shadow-xs space-y-4">
                     <div class="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-2xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
-                                <flux:icon.clipboard-document-check class="w-4 h-4" />
-                            </div>
-                            <div class="min-w-0">
-                                <flux:heading size="base" class="font-bold truncate">3. Stock Nyata (Opname Gudang)</flux:heading>
-                                <flux:subheading size="xs" class="hidden sm:block">Pengecekan fisik barang jadi di Gudang Petis</flux:subheading>
-                            </div>
+                        <div class="min-w-0">
+                            <flux:heading size="base" class="font-bold truncate">3. Stock Nyata (Opname Gudang)</flux:heading>
+                            <flux:subheading size="xs" class="hidden sm:block">Pengecekan fisik barang jadi di Gudang Petis</flux:subheading>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {{-- Opname Kaleng --}}
-                        <div class="p-3.5 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/40 space-y-2">
+                        <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-2">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-purple-900 dark:text-purple-300">Fisik Kaleng (Kl)</span>
+                                <span class="font-bold text-zinc-800 dark:text-zinc-200">Fisik Kaleng (Kl)</span>
                                 <span class="text-[11px] text-zinc-500">
-                                    Sistem: <strong>{{ number_format($whStocks['kaleng'], 0, ',', '.') }}</strong>
+                                    Sistem: <strong>{{ formatQuantity($whStocks['kaleng']) }}</strong>
                                 </span>
                             </div>
 
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-purple-200 dark:border-purple-800/60 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="0.5"
                                     min="0"
@@ -393,23 +359,23 @@
                                 @php $diffK = $metrics['opname_kaleng'] - $whStocks['kaleng']; @endphp
                                 <div class="text-[11px] text-right font-mono">
                                     Selisih:
-                                    <strong class="{{ $diffK == 0 ? 'text-emerald-600' : ($diffK > 0 ? 'text-blue-600' : 'text-rose-600') }}">
-                                        {{ $diffK > 0 ? "+{$diffK}" : $diffK }} Kl
+                                    <strong class="text-zinc-800 dark:text-zinc-200">
+                                        {{ $diffK > 0 ? '+' . formatQuantity($diffK) : formatQuantity($diffK) }} Kl
                                     </strong>
                                 </div>
                             @endif
                         </div>
 
                         {{-- Opname Refill --}}
-                        <div class="p-3.5 rounded-2xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-900/40 space-y-2">
+                        <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-2">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-bold text-purple-900 dark:text-purple-300">Fisik Refill (Rf)</span>
+                                <span class="font-bold text-zinc-800 dark:text-zinc-200">Fisik Refill (Rf)</span>
                                 <span class="text-[11px] text-zinc-500">
-                                    Sistem: <strong>{{ number_format($whStocks['refill'], 0, ',', '.') }}</strong>
+                                    Sistem: <strong>{{ formatQuantity($whStocks['refill']) }}</strong>
                                 </span>
                             </div>
 
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-purple-200 dark:border-purple-800/60 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="0.5"
                                     min="0"
@@ -424,8 +390,8 @@
                                 @php $diffR = $metrics['opname_refill'] - $whStocks['refill']; @endphp
                                 <div class="text-[11px] text-right font-mono">
                                     Selisih:
-                                    <strong class="{{ $diffR == 0 ? 'text-emerald-600' : ($diffR > 0 ? 'text-blue-600' : 'text-rose-600') }}">
-                                        {{ $diffR > 0 ? "+{$diffR}" : $diffR }} Bal
+                                    <strong class="text-zinc-800 dark:text-zinc-200">
+                                        {{ $diffR > 0 ? '+' . formatQuantity($diffR) : formatQuantity($diffR) }} Bal
                                     </strong>
                                 </div>
                             @endif
@@ -451,7 +417,7 @@
                     </div>
                 </div>
                 <div class="mt-2 text-2xl font-bold font-mono text-zinc-900 dark:text-white">
-                    {{ number_format($grandTotalSessions, 0, ',', '.') }}
+                    {{ formatQuantity($grandTotalSessions) }}
                     <span class="text-xs font-sans font-normal text-zinc-500">Mskn</span>
                 </div>
                 <div class="mt-1 text-[11px] text-zinc-500">
@@ -476,7 +442,7 @@
                     </div>
                 </div>
                 <div class="mt-1 text-[11px] text-zinc-500">
-                    Sisa adonan: {{ number_format($grandTotalSisaKg, 1, ',', '.') }} Kg
+                    Sisa adonan: {{ formatQuantity($grandTotalSisaKg) }} Kg
                 </div>
             </div>
 
@@ -488,7 +454,7 @@
                     </div>
                 </div>
                 <div class="mt-2 text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
-                    {{ number_format($grandTotalKg, 1, ',', '.') }}
+                    {{ formatQuantity($grandTotalKg) }}
                     <span class="text-xs font-sans font-normal text-zinc-500">Kg</span>
                 </div>
                 <div class="mt-1 text-[11px] text-zinc-500">
@@ -504,7 +470,7 @@
                     </div>
                 </div>
                 <div class="mt-2 text-2xl font-bold font-mono text-purple-700 dark:text-purple-400">
-                    {{ number_format($overallAvg, 1, ',', '.') }}
+                    {{ formatQuantity($overallAvg) }}
                     <span class="text-xs font-sans font-normal text-zinc-500">Kg/Mskn</span>
                 </div>
                 <div class="mt-1 text-[11px] text-zinc-500">
@@ -589,7 +555,7 @@
                     <tbody class="divide-y divide-zinc-200 dark:divide-white/10 font-mono text-[11px]">
                         @foreach ($grid as $day => $row)
                             @php
-                                $rowBg = $row['is_sunday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
+                                $rowBg = $row['is_friday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
 
                                 // Real-time row calculations
                                 $rowDaySessions = 0;
@@ -608,7 +574,7 @@
                                 {{-- Kolom TGL Sticky --}}
                                 <td class="px-3 py-1 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
                                     <button type="button" wire:click="selectDay({{ $day }})" title="Buka Input Harian Tanggal {{ $day }}"
-                                        class="cursor-pointer {{ $row['is_sunday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
+                                        class="cursor-pointer {{ $row['is_friday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
                                         {{ $day }}
                                     </button>
                                 </td>
@@ -626,7 +592,7 @@
 
                                 {{-- Total Sesi (Computed Live) --}}
                                 <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 font-bold text-amber-900 dark:text-amber-400 bg-amber-50/40 dark:bg-amber-950/20">
-                                    {{ $rowDaySessions > 0 ? number_format($rowDaySessions, 0, ',', '.') : '' }}
+                                    {{ $rowDaySessions > 0 ? formatQuantity($rowDaySessions) : '' }}
                                 </td>
 
                                 {{-- Input Hasil Jadi: Kaleng --}}
@@ -658,16 +624,16 @@
 
                                 {{-- Konversi (Computed Live) --}}
                                 <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-400">
-                                    {{ $rowKgKl > 0 ? number_format($rowKgKl, 1, ',', '.') : '' }}
+                                    {{ $rowKgKl > 0 ? formatQuantity($rowKgKl) : '' }}
                                 </td>
                                 <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-400">
-                                    {{ $rowKgRf > 0 ? number_format($rowKgRf, 1, ',', '.') : '' }}
+                                    {{ $rowKgRf > 0 ? formatQuantity($rowKgRf) : '' }}
                                 </td>
                                 <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50/20">
-                                    {{ $rowTotalKg > 0 ? number_format($rowTotalKg, 1, ',', '.') : '' }}
+                                    {{ $rowTotalKg > 0 ? formatQuantity($rowTotalKg) : '' }}
                                 </td>
                                 <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 {{ $rowAvg > 0 ? 'text-purple-700 dark:text-purple-400 font-bold' : 'text-zinc-400' }}">
-                                    {{ $rowAvg > 0 ? number_format($rowAvg, 1, ',', '.') : '' }}
+                                    {{ $rowAvg > 0 ? formatQuantity($rowAvg) : '' }}
                                 </td>
 
                                 {{-- Input Opname Fisik: Kaleng --}}
@@ -700,12 +666,12 @@
 
                             @foreach ($cookers as $c)
                                 <td class="px-1 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-amber-900 dark:text-amber-400">
-                                    {{ number_format($totalCookerSessions[$c->name] ?? 0, 0, ',', '.') }}
+                                    {{ formatQuantity($totalCookerSessions[$c->name] ?? 0) }}
                                 </td>
                             @endforeach
 
                             <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-amber-900 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40">
-                                {{ number_format($grandTotalSessions, 0, ',', '.') }}
+                                {{ formatQuantity($grandTotalSessions) }}
                             </td>
 
                             <td class="px-1 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-blue-800 dark:text-blue-400">
@@ -715,20 +681,20 @@
                                 {{ number_format($grandTotalRefill, 0, ',', '.') }}
                             </td>
                             <td class="px-1 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300">
-                                {{ number_format($grandTotalSisaKg, 1, ',', '.') }}
+                                {{ formatQuantity($grandTotalSisaKg) }}
                             </td>
 
                             <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400">
-                                {{ number_format($grandTotalKaleng * \App\Models\PetisProduction::WEIGHT_KALENG_KG, 1, ',', '.') }}
+                                {{ formatQuantity($grandTotalKaleng * \App\Models\PetisProduction::WEIGHT_KALENG_KG) }}
                             </td>
                             <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400">
-                                {{ number_format($grandTotalRefill * \App\Models\PetisProduction::WEIGHT_REFILL_KG, 1, ',', '.') }}
+                                {{ formatQuantity($grandTotalRefill * \App\Models\PetisProduction::WEIGHT_REFILL_KG) }}
                             </td>
                             <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-900 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 font-bold">
-                                {{ number_format($grandTotalKg, 1, ',', '.') }}
+                                {{ formatQuantity($grandTotalKg) }}
                             </td>
                             <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-purple-900 dark:text-purple-300 bg-purple-100/50 dark:bg-purple-900/30">
-                                {{ number_format($overallAvg, 1, ',', '.') }}
+                                {{ formatQuantity($overallAvg) }}
                             </td>
 
                             <td class="px-1 py-2 text-center border-r border-zinc-200 dark:border-white/10"></td>

@@ -457,7 +457,7 @@ class RawMaterials extends Component
                 'day' => $day,
                 'date' => $currentDate,
                 'formatted_date' => $startOfMonth->copy()->day($day)->translatedFormat('d M'),
-                'is_sunday' => $startOfMonth->copy()->day($day)->isSunday(),
+                'is_friday' => $startOfMonth->copy()->day($day)->isFriday(),
                 'purchase' => [],
                 'usage'    => [],
                 'sale'     => [],

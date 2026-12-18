@@ -270,7 +270,7 @@
                                 </flux:table.cell>
                                 <flux:table.cell class="text-center">
                                     @if ($isGlobal || $this->isDailyLocked)
-                                        <span class="font-bold text-purple-700 dark:text-purple-400">{{ $actual !== null ? number_format($actual) : '' }}</span>
+                                        <span class="font-bold text-purple-700 dark:text-purple-400">{{ $actual !== null ? formatQuantity($actual) : '' }}</span>
                                     @else
                                         <div class="w-32 mx-auto">
                                             <x-stepper
@@ -292,11 +292,11 @@
                                         <flux:badge size="sm" color="emerald" class="rounded-full font-bold">0</flux:badge>
                                     @elseif ($diff < 0)
                                         <flux:badge size="sm" color="rose" class="rounded-full font-bold">
-                                             {{ number_format($diff) }}
+                                             {{ formatQuantity($diff) }}
                                         </flux:badge>
                                     @else
                                         <flux:badge size="sm" color="amber" class="rounded-full font-bold">
-                                            +{{ number_format($diff) }}
+                                            +{{ formatQuantity($diff) }}
                                         </flux:badge>
                                     @endif
                                 </flux:table.cell>
@@ -346,14 +346,14 @@
                     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
                         <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Total Stok Nyata</span>
                         <div class="text-xl font-bold text-purple-700 dark:text-purple-400 mt-1">
-                            {{ number_format($summary['total_actual'] ?? 0) }}
+                            {{ formatQuantity($summary['total_actual'] ?? 0) }}
                         </div>
                     </div>
                     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
                         <span class="text-xs text-zinc-500 uppercase tracking-wider font-semibold">Total Selisih</span>
                         @php $sDiff = $summary['total_diff'] ?? 0; @endphp
                         <div class="text-xl font-bold mt-1 {{ $sDiff < 0 ? 'text-rose-600' : ($sDiff > 0 ? 'text-amber-600' : 'text-emerald-600') }}">
-                            {{ $sDiff > 0 ? '+' : '' }}{{ number_format($sDiff) }}
+                            {{ $sDiff > 0 ? '+' : '' }}{{ formatQuantity($sDiff) }}
                         </div>
                     </div>
                     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 p-4">
@@ -484,7 +484,7 @@
                                                 @php $act = $dailyActual[$day][$item->id] ?? null; @endphp
                                                 @if ($isGlobal)
                                                     <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                        {{ $act !== null ? number_format($act) : '' }}
+                                                        {{ $act !== null ? formatQuantity($act) : '' }}
                                                     </span>
                                                 @else
                                                     <input type="number" step="any"
@@ -500,9 +500,9 @@
                                                     {{ number_format($b) }}
                                                 </span>
                                             @elseif ($monthlyMode === 'matrix_diff')
-                                                @php $d = $dailyDiff[$day][$item->id] ?? 0; @endphp
+                                                @php $d = $dailyDiff[$day][$item->id] ?? null; @endphp
                                                 <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                    {{ $d > 0 ? '+' . number_format($d) : number_format($d) }}
+                                                    {{ $d === null ? '-' : ($d > 0 ? '+' . formatQuantity($d) : formatQuantity($d)) }}
                                                 </span>
                                             @elseif ($monthlyMode === 'matrix_in')
                                                 @if ($isGlobal)

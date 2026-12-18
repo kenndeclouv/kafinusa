@@ -91,9 +91,11 @@
                                 <td
                                     class="px-4 py-3 font-medium text-zinc-900 dark:text-white border-r border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800/50">
                                     <div class="flex items-center gap-2">
-                                        <flux:avatar :src="$row['employee']->avatarUrl()" :name="$row['employee']->name"
-                                            :initials="$row['employee']->initials()" size="xs" />
-                                        {{ $row['employee']->name }}
+                                        @if($row['employee'])
+                                            <flux:avatar :src="$row['employee']->avatarUrl()" :name="$row['employee']->name"
+                                                :initials="$row['employee']->initials()" size="xs" />
+                                        @endif
+                                        {{ $row['employee']?->name ?? '-' }}
                                     </div>
                                 </td>
 

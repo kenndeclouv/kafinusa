@@ -139,7 +139,7 @@
                         @foreach ($this->reportData as $row)
                             <tr>
                                 <td style="border: 1px solid #000; padding: 1px 4px; font-weight: 500;">
-                                    {{ $row['employee']->name }}
+                                    {{ $row['employee']?->name ?? '-' }}
                                 </td>
 
                                 @foreach ($this->categories as $category)

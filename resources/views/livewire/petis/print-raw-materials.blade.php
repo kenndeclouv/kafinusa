@@ -127,7 +127,7 @@
                             @endfor
                             @foreach ($items as $item)
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; font-weight: bold;">
-                                    {{ number_format($initialStocks[$item->id] ?? 0, 0, ',', '.') }}
+                                    {{ formatQuantity($initialStocks[$item->id] ?? 0) }}
                                 </td>
                             @endforeach
                             @for ($s = 0; $s < 2; $s++)
@@ -144,32 +144,32 @@
                                 {{-- Beli --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['purchase'][$item->id] ?? 0; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? number_format($v, 0, ',', '.') : '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? formatQuantity($v) : '-' }}</td>
                                 @endforeach
                                 {{-- Pakai --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['usage'][$item->id] ?? 0; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? number_format($v, 0, ',', '.') : '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? formatQuantity($v) : '-' }}</td>
                                 @endforeach
                                 {{-- Jual --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['sale'][$item->id] ?? 0; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? number_format($v, 0, ',', '.') : '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v > 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v > 0 ? formatQuantity($v) : '-' }}</td>
                                 @endforeach
                                 {{-- Buku --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['book_stock'][$item->id] ?? 0; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold;">{{ number_format($v, 0, ',', '.') }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold;">{{ formatQuantity($v) }}</td>
                                 @endforeach
                                 {{-- Opname --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['opname'][$item->id]; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v !== null ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v !== null ? number_format($v, 0, ',', '.') : '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v !== null ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v !== null ? formatQuantity($v) : '-' }}</td>
                                 @endforeach
                                 {{-- Selisih --}}
                                 @foreach ($items as $item)
                                     @php $v = $d['diff'][$item->id]; @endphp
-                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v !== null && $v != 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v !== null ? number_format($v, 0, ',', '.') : '-' }}</td>
+                                    <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; {{ $v !== null && $v != 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">{{ $v !== null ? formatQuantity($v) : '-' }}</td>
                                 @endforeach
                             </tr>
                         @endforeach
@@ -179,16 +179,16 @@
                         <tr style="background: #e5e7eb; font-weight: bold; border-top: 2px solid #000;">
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">TOTAL</td>
                             @foreach ($items as $item)
-                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($totals['purchase'][$item->id] ?? 0, 0, ',', '.') }}</td>
+                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($totals['purchase'][$item->id] ?? 0) }}</td>
                             @endforeach
                             @foreach ($items as $item)
-                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($totals['usage'][$item->id] ?? 0, 0, ',', '.') }}</td>
+                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($totals['usage'][$item->id] ?? 0) }}</td>
                             @endforeach
                             @foreach ($items as $item)
-                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($totals['sale'][$item->id] ?? 0, 0, ',', '.') }}</td>
+                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($totals['sale'][$item->id] ?? 0) }}</td>
                             @endforeach
                             @foreach ($items as $item)
-                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ number_format($finalStocks[$item->id] ?? 0, 0, ',', '.') }}</td>
+                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ formatQuantity($finalStocks[$item->id] ?? 0) }}</td>
                             @endforeach
                             @for ($s = 0; $s < 2; $s++)
                                 @foreach ($items as $item)

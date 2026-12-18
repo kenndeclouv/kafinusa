@@ -103,7 +103,9 @@ class Show extends Component
                 foreach ($order->orderItems as $orderItem) {
                     if (!$orderItem->item) continue;
                     $priceTypeKey = $orderItem->price_type ?? 'umum';
-                    $itemPrice = data_get($orderItem->item, "prices.{$priceTypeKey}", 0);
+                    $itemPrice = ($orderItem->price > 0)
+                        ? (float) $orderItem->price
+                        : data_get($orderItem->item, "prices.{$priceTypeKey}", 0);
                     if ($itemPrice == 0) {
                         $itemPrice = data_get($orderItem->item, 'prices.umum', 0);
                     }

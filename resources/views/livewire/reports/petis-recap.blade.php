@@ -126,11 +126,11 @@
                         {{-- Loop Hari --}}
                         @foreach ($days as $d)
                             @php
-                                $rowBg = $d['is_sunday'] ? 'bg-rose-50/40 dark:bg-rose-950/15' : 'hover:bg-zinc-50 dark:hover:bg-white/5';
+                                $rowBg = $d['is_friday'] ? 'bg-rose-50/40 dark:bg-rose-950/15' : 'hover:bg-zinc-50 dark:hover:bg-white/5';
                             @endphp
                             <tr class="{{ $rowBg }}">
                                 <td class="px-3 py-1.5 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
-                                    <span class="{{ $d['is_sunday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }}">
+                                    <span class="{{ $d['is_friday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }}">
                                         {{ $d['day'] }}
                                     </span>
                                 </td>
@@ -170,13 +170,13 @@
                                     {{ $d['diff_refill'] !== null && $d['diff_refill'] != 0 ? number_format($d['diff_refill'], 0, ',', '.') : '' }}
                                 </td>
                                 <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-400">
-                                    {{ $d['diff_kaleng_kg'] !== null && $d['diff_kaleng_kg'] != 0 ? number_format($d['diff_kaleng_kg'], 1, ',', '.') : '' }}
+                                    {{ $d['diff_kaleng_kg'] !== null && $d['diff_kaleng_kg'] != 0 ? formatQuantity($d['diff_kaleng_kg']) : '' }}
                                 </td>
                                 <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-400">
-                                    {{ $d['diff_refill_kg'] !== null && $d['diff_refill_kg'] != 0 ? number_format($d['diff_refill_kg'], 1, ',', '.') : '' }}
+                                    {{ $d['diff_refill_kg'] !== null && $d['diff_refill_kg'] != 0 ? formatQuantity($d['diff_refill_kg']) : '' }}
                                 </td>
                                 <td class="px-2 py-1.5 text-center {{ $d['total_diff_kg'] !== null && $d['total_diff_kg'] != 0 ? 'text-rose-600 dark:text-rose-400 font-bold bg-rose-50/30' : 'text-zinc-400' }}">
-                                    {{ $d['total_diff_kg'] !== null && $d['total_diff_kg'] != 0 ? number_format($d['total_diff_kg'], 1, ',', '.') : '' }}
+                                    {{ $d['total_diff_kg'] !== null && $d['total_diff_kg'] != 0 ? formatQuantity($d['total_diff_kg']) : '' }}
                                 </td>
                             </tr>
                         @endforeach
@@ -257,14 +257,14 @@
                         @for ($day = 1; $day <= $daysInMonth; $day++)
                             @php
                                 $cDate = $startOfMonth->copy()->day($day)->format('Y-m-d');
-                                $isSun = $startOfMonth->copy()->day($day)->isSunday();
-                                $daySales = $allSales->where('date', $cDate);
+                                $isFri = $startOfMonth->copy()->day($day)->isFriday();
+                                $daySales = $allSales->filter(fn($s) => $s->date && $s->date->format('Y-m-d') === $cDate);
                                 $daySoldKl = 0;
                                 $daySoldRf = 0;
                             @endphp
-                            <tr class="{{ $isSun ? 'bg-rose-50/40 dark:bg-rose-950/15' : 'hover:bg-zinc-50 dark:hover:bg-white/5' }}">
+                            <tr class="{{ $isFri ? 'bg-rose-50/40 dark:bg-rose-950/15' : 'hover:bg-zinc-50 dark:hover:bg-white/5' }}">
                                 <td class="px-3 py-1.5 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
-                                    <span class="{{ $isSun ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }}">
+                                    <span class="{{ $isFri ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }}">
                                         {{ $day }}
                                     </span>
                                 </td>

@@ -36,16 +36,10 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <x-tabs :active="$viewMode" @tab-change="$wire.set('viewMode', $event.detail)">
             <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
-                <div class="flex items-center gap-2">
-                    <flux:icon.calendar-days class="w-4 h-4 text-amber-500" />
-                    <span class="font-semibold">Input Harian</span>
-                </div>
+                <span class="font-semibold">Input Harian</span>
             </button>
             <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
-                <div class="flex items-center gap-2">
-                    <flux:icon.table-cells class="w-4 h-4 text-blue-500" />
-                    <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
-                </div>
+                <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
             </button>
         </x-tabs>
     </div>
@@ -65,7 +59,7 @@
     @if ($viewMode === 'daily')
         @php
             $isToday = $selectedDate === \Carbon\Carbon::today()->format('Y-m-d');
-            $isSunday = \Carbon\Carbon::parse($selectedDate)->isSunday();
+            $isFriday = \Carbon\Carbon::parse($selectedDate)->isFriday();
             $dayData = $days[$selectedDay] ?? null;
         @endphp
 
@@ -90,11 +84,11 @@
 
                 <div class="flex items-center justify-between sm:justify-end gap-2 text-xs text-zinc-500 pt-2 border-t border-zinc-100 dark:border-white/5 sm:border-t-0 sm:pt-0">
                     <div class="flex items-center gap-1.5">
-                        @if ($isSunday)
-                            <flux:badge color="rose" size="sm">Minggu</flux:badge>
+                        @if ($isFriday)
+                            <flux:badge color="zinc" size="sm">Jumat (Libur)</flux:badge>
                         @endif
                         @if ($isToday)
-                            <flux:badge color="amber" size="sm">Hari Ini</flux:badge>
+                            <flux:badge color="zinc" size="sm">Hari Ini</flux:badge>
                         @else
                             <flux:button size="sm" variant="subtle" wire:click="setToday" class="text-xs">
                                 Ke Hari Ini
@@ -102,8 +96,7 @@
                         @endif
                     </div>
 
-                    <div class="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300 font-medium">
-                        <flux:icon.clock class="w-3.5 h-3.5 text-zinc-400" />
+                    <div class="text-zinc-700 dark:text-zinc-300 font-medium">
                         <span>{{ $selectedDateFormatted }}</span>
                     </div>
                 </div>
@@ -112,18 +105,13 @@
 
         {{-- Banner Sesi Masak Hari Ini (Koneksi Dapur & Bahan Baku) --}}
         @if ($todayCookingSessions > 0)
-            <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-300 dark:border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-7 h-7 rounded-xl bg-amber-500 text-white flex items-center justify-center font-bold shrink-0">
-                        <flux:icon.fire class="w-4 h-4" />
-                    </div>
-                    <div>
-                        <span class="font-bold text-amber-950 dark:text-amber-200">Aktivitas Dapur Masak Hari Ini:</span>
-                        <span class="text-amber-900 dark:text-amber-300 ml-1">Tercatat <strong>{{ $todayCookingSessions }} Sesi Masakan</strong> petis pada tanggal ini.</span>
-                    </div>
+            <div class="p-3.5 rounded-2xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-xs">
+                <div>
+                    <span class="font-bold text-zinc-900 dark:text-white">Aktivitas Dapur Masak Hari Ini:</span>
+                    <span class="text-zinc-600 dark:text-zinc-300 ml-1">Tercatat <strong>{{ formatQuantity($todayCookingSessions) }} Sesi Masakan</strong> petis pada tanggal ini.</span>
                 </div>
-                <a href="{{ route('petis.cookings.index') }}" wire:navigate class="text-xs font-semibold text-amber-700 dark:text-amber-300 hover:underline flex items-center gap-1 shrink-0 self-end sm:self-auto">
-                    Lihat Masakan <flux:icon.arrow-right class="w-3.5 h-3.5" />
+                <a href="{{ route('petis.cookings.index') }}" wire:navigate class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:underline shrink-0 self-end sm:self-auto">
+                    Lihat Masakan &rarr;
                 </a>
             </div>
         @endif
@@ -132,32 +120,20 @@
         <div class="overflow-x-auto max-w-full pb-1 -mx-1 px-1 no-scrollbar">
             <x-tabs :active="$dailyTab" @tab-change="$wire.set('dailyTab', $event.detail)" class="min-w-max">
                 <button type="button" class="x-tabs-btn" data-tab="usage" @click="select('usage', $el)">
-                    <div class="flex items-center gap-1.5 text-xs sm:text-sm">
-                        <flux:icon.fire class="w-3.5 h-3.5 text-purple-500" />
-                        <span class="sm:hidden">Pemakaian</span>
-                        <span class="hidden sm:inline">Pemakaian Masak</span>
-                    </div>
+                    <span class="text-xs sm:text-sm sm:hidden">Pemakaian</span>
+                    <span class="text-xs sm:text-sm hidden sm:inline">Pemakaian Masak</span>
                 </button>
                 <button type="button" class="x-tabs-btn" data-tab="purchase" @click="select('purchase', $el)">
-                    <div class="flex items-center gap-1.5 text-xs sm:text-sm">
-                        <flux:icon.truck class="w-3.5 h-3.5 text-emerald-500" />
-                        <span class="sm:hidden">Pembelian</span>
-                        <span class="hidden sm:inline">Pembelian Masuk</span>
-                    </div>
+                    <span class="text-xs sm:text-sm sm:hidden">Pembelian</span>
+                    <span class="text-xs sm:text-sm hidden sm:inline">Pembelian Masuk</span>
                 </button>
                 <button type="button" class="x-tabs-btn" data-tab="sale" @click="select('sale', $el)">
-                    <div class="flex items-center gap-1.5 text-xs sm:text-sm">
-                        <flux:icon.arrow-up-right class="w-3.5 h-3.5 text-blue-500" />
-                        <span class="sm:hidden">Penjualan</span>
-                        <span class="hidden sm:inline">Penjualan Keluar</span>
-                    </div>
+                    <span class="text-xs sm:text-sm sm:hidden">Penjualan</span>
+                    <span class="text-xs sm:text-sm hidden sm:inline">Penjualan Keluar</span>
                 </button>
                 <button type="button" class="x-tabs-btn" data-tab="opname" @click="select('opname', $el)">
-                    <div class="flex items-center gap-1.5 text-xs sm:text-sm">
-                        <flux:icon.clipboard-document-check class="w-3.5 h-3.5 text-amber-500" />
-                        <span class="sm:hidden">Opname & Selisih</span>
-                        <span class="hidden sm:inline">Opname Fisik & Selisih</span>
-                    </div>
+                    <span class="text-xs sm:text-sm sm:hidden">Opname & Selisih</span>
+                    <span class="text-xs sm:text-sm hidden sm:inline">Opname Fisik & Selisih</span>
                 </button>
             </x-tabs>
         </div>
@@ -175,33 +151,28 @@
                 <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-4 shadow-xs space-y-3 transition-all hover:border-zinc-300 dark:hover:border-zinc-700">
                     {{-- Header Bahan --}}
                     <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-9 h-9 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center font-bold text-xs shadow-2xs border border-zinc-200/50 dark:border-white/5 shrink-0">
-                                {{ strtoupper(substr($item->name, 0, 2)) }}
-                            </div>
-                            <div class="min-w-0">
-                                <span class="font-bold text-sm text-zinc-900 dark:text-white block leading-tight truncate">{{ $item->name }}</span>
-                                <span class="text-[11px] text-zinc-400 font-mono truncate block">Kode: {{ $item->code ?? '-' }} &bull; Satuan: {{ $item->unit }}</span>
-                            </div>
+                        <div class="min-w-0">
+                            <span class="font-bold text-sm text-zinc-900 dark:text-white block leading-tight truncate">{{ $item->name }}</span>
+                            <span class="text-[11px] text-zinc-400 font-mono truncate block">Kode: {{ $item->code ?? '-' }} &bull; Satuan: {{ $item->unit }}</span>
                         </div>
 
                         {{-- Badge Stok --}}
                         <div class="text-right shrink-0">
-                            <span class="text-[10px] text-zinc-400 uppercase tracking-wider block">S. Awal: {{ number_format($initialStocks[$itemId] ?? 0, 1, ',', '.') }} {{ $item->unit }}</span>
+                            <span class="text-[10px] text-zinc-400 uppercase tracking-wider block">S. Awal: {{ formatQuantity($initialStocks[$itemId] ?? 0) }} {{ $item->unit }}</span>
                             <span class="text-xs font-mono font-bold text-zinc-800 dark:text-zinc-200">
-                                Gudang: {{ number_format($currentStock, 1, ',', '.') }} {{ $item->unit }}
+                                Gudang: {{ formatQuantity($currentStock) }} {{ $item->unit }}
                             </span>
                         </div>
                     </div>
 
                     {{-- Input Sesuai Tab Aksi Harian --}}
                     @if ($dailyTab === 'usage')
-                        <div class="p-3 rounded-2xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/70 dark:border-purple-900/40 space-y-1.5">
+                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-purple-950 dark:text-purple-300">Pemakaian Masak</span>
+                                <span class="font-semibold text-zinc-800 dark:text-zinc-200">Pemakaian Masak</span>
                                 <span class="text-[11px] text-zinc-400">Satuan: {{ $item->unit }}</span>
                             </div>
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-purple-200/80 dark:border-purple-900/50 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="1"
                                     min="0"
@@ -214,12 +185,12 @@
                         </div>
 
                     @elseif ($dailyTab === 'purchase')
-                        <div class="p-3 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40 space-y-1.5">
+                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-emerald-950 dark:text-emerald-300">Pembelian / Kiriman Masuk</span>
+                                <span class="font-semibold text-zinc-800 dark:text-zinc-200">Pembelian / Kiriman Masuk</span>
                                 <span class="text-[11px] text-zinc-400">Satuan: {{ $item->unit }}</span>
                             </div>
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-emerald-200/80 dark:border-emerald-900/50 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="1"
                                     min="0"
@@ -232,12 +203,12 @@
                         </div>
 
                     @elseif ($dailyTab === 'sale')
-                        <div class="p-3 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/40 space-y-1.5">
+                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-blue-950 dark:text-blue-300">Penjualan Bahan Keluar</span>
+                                <span class="font-semibold text-zinc-800 dark:text-zinc-200">Penjualan Bahan Keluar</span>
                                 <span class="text-[11px] text-zinc-400">Satuan: {{ $item->unit }}</span>
                             </div>
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-blue-200/80 dark:border-blue-900/50 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="1"
                                     min="0"
@@ -250,14 +221,14 @@
                         </div>
 
                     @elseif ($dailyTab === 'opname')
-                        <div class="p-3 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/40 space-y-2">
+                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-white/10 space-y-2">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="font-semibold text-amber-950 dark:text-amber-300">Stok Opname (Fisik)</span>
+                                <span class="font-semibold text-zinc-800 dark:text-zinc-200">Stok Opname (Fisik)</span>
                                 <span class="text-[11px] text-zinc-500 font-mono">
-                                    Stok Buku: <strong>{{ number_format($bookStock, 1, ',', '.') }}</strong>
+                                    Stok Buku: <strong>{{ formatQuantity($bookStock) }}</strong>
                                 </span>
                             </div>
-                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-amber-200/80 dark:border-amber-900/50 shadow-2xs">
+                            <div class="bg-white dark:bg-zinc-800/90 rounded-xl px-2 py-0.5 border border-zinc-200 dark:border-white/10 shadow-2xs">
                                 <x-stepper
                                     step="1"
                                     min="0"
@@ -268,15 +239,10 @@
                                 />
                             </div>
                             @if ($diff !== null)
-                                <div class="flex items-center justify-between text-xs pt-1 border-t border-amber-200/60 dark:border-amber-900/30">
+                                <div class="flex items-center justify-between text-xs pt-1 border-t border-zinc-200 dark:border-white/10">
                                     <span class="text-zinc-500 text-[11px]">Selisih (Buku - Fisik):</span>
-                                    <span @class([
-                                        'font-mono font-bold text-xs',
-                                        'text-emerald-600 dark:text-emerald-400' => $diff == 0,
-                                        'text-rose-600 dark:text-rose-400' => $diff > 0,
-                                        'text-blue-600 dark:text-blue-400' => $diff < 0,
-                                    ])>
-                                        {{ $diff > 0 ? "Kurang {$diff}" : ($diff < 0 ? "Surplus +" . abs($diff) : '0') }} {{ $item->unit }}
+                                    <span class="font-mono font-bold text-xs text-zinc-800 dark:text-zinc-200">
+                                        {{ $diff > 0 ? 'Kurang ' . formatQuantity($diff) : ($diff < 0 ? 'Surplus +' . formatQuantity(abs($diff)) : '0') }} {{ $item->unit }}
                                         ({{ $diff == 0 ? 'Sesuai' : ($diff > 0 ? 'Fisik Kurang' : 'Surplus Fisik') }})
                                     </span>
                                 </div>
@@ -447,12 +413,12 @@
                         {{-- Baris Tanggal 1 .. 31 --}}
                         @foreach ($days as $day => $dData)
                             @php
-                                $rowBg = $dData['is_sunday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
+                                $rowBg = $dData['is_friday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
                             @endphp
                             <tr class="{{ $rowBg }} transition-colors">
                                 <td class="px-3 py-1 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
                                     <button type="button" wire:click="selectDay({{ $day }})" title="Buka Input Harian Tanggal {{ $day }}"
-                                        class="cursor-pointer {{ $dData['is_sunday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
+                                        class="cursor-pointer {{ $dData['is_friday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
                                         {{ $day }}
                                     </button>
                                 </td>
@@ -494,7 +460,7 @@
                                     {{-- Stok Buku --}}
                                     @foreach ($items as $item)
                                         <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-teal-800 dark:text-teal-300 bg-teal-50/20 font-medium">
-                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? number_format($dData['book_stock'][$item->id], 1, ',', '.') : '' }}
+                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? formatQuantity($dData['book_stock'][$item->id]) : '' }}
                                         </td>
                                     @endforeach
 
@@ -513,7 +479,7 @@
                                     @foreach ($items as $item)
                                         @php $diff = $dData['diff'][$item->id]; @endphp
                                         <td class="px-2 py-1 text-center {{ !$loop->last ? 'border-r border-zinc-200 dark:border-white/10' : '' }} font-bold {{ $diff === null ? 'text-zinc-300' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400')) }}">
-                                            {{ $diff !== null ? ($diff == 0 ? '0' : number_format($diff, 1, ',', '.')) : '-' }}
+                                            {{ $diff !== null ? ($diff == 0 ? '0' : formatQuantity($diff)) : '-' }}
                                         </td>
                                     @endforeach
 
@@ -553,7 +519,7 @@
                                 @elseif ($activeTab === 'stock')
                                     @foreach ($items as $item)
                                         <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-teal-800 dark:text-teal-300 bg-teal-50/20 font-medium">
-                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? number_format($dData['book_stock'][$item->id], 1, ',', '.') : '' }}
+                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? formatQuantity($dData['book_stock'][$item->id]) : '' }}
                                         </td>
                                     @endforeach
 
@@ -561,7 +527,7 @@
                                     @foreach ($items as $item)
                                         @php $diff = $dData['diff'][$item->id]; @endphp
                                         <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 font-bold {{ $diff === null ? 'text-zinc-300' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400')) }}">
-                                            {{ $diff !== null ? ($diff == 0 ? '0' : number_format($diff, 1, ',', '.')) : '-' }}
+                                            {{ $diff !== null ? ($diff == 0 ? '0' : formatQuantity($diff)) : '-' }}
                                         </td>
                                     @endforeach
                                 @endif
@@ -579,17 +545,17 @@
                             @if ($activeTab === 'rekap')
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400 bg-emerald-50/40">
-                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? number_format($totals['purchase'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? formatQuantity($totals['purchase'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-purple-800 dark:text-purple-400 bg-purple-50/40">
-                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? number_format($totals['usage'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? formatQuantity($totals['usage'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-blue-800 dark:text-blue-400 bg-blue-50/40">
-                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? number_format($totals['sale'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                                 @foreach ($items as $item)
@@ -604,19 +570,19 @@
                             @elseif ($activeTab === 'purchase')
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400 bg-emerald-50/40">
-                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? number_format($totals['purchase'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? formatQuantity($totals['purchase'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                             @elseif ($activeTab === 'usage')
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-purple-800 dark:text-purple-400 bg-purple-50/40">
-                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? number_format($totals['usage'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? formatQuantity($totals['usage'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                             @elseif ($activeTab === 'sale')
                                 @foreach ($items as $item)
                                     <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-blue-800 dark:text-blue-400 bg-blue-50/40">
-                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? number_format($totals['sale'][$item->id], 1, ',', '.') : '-' }}
+                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '-' }}
                                     </td>
                                 @endforeach
                             @elseif ($activeTab === 'stock')
@@ -695,7 +661,7 @@
                                 {{-- STOK BUKU AKHIR --}}
                                 @foreach ($items as $item)
                                     <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-teal-950 dark:text-teal-200 bg-teal-200/60 dark:bg-teal-900/60 font-black text-xs">
-                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? number_format($finalStocks[$item->id], 1, ',', '.') : '0' }}
+                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? formatQuantity($finalStocks[$item->id]) : '0' }}
                                     </td>
                                 @endforeach
                                 @for ($s = 0; $s < 2; $s++)
@@ -706,7 +672,7 @@
                             @elseif ($activeTab === 'stock')
                                 @foreach ($items as $item)
                                     <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-teal-950 dark:text-teal-200 bg-teal-200/60 dark:bg-teal-900/60 font-black text-xs">
-                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? number_format($finalStocks[$item->id], 1, ',', '.') : '0' }}
+                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? formatQuantity($finalStocks[$item->id]) : '0' }}
                                     </td>
                                 @endforeach
                             @else

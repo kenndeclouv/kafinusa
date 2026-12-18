@@ -179,13 +179,13 @@
                                     {{ $d['diff_refill'] !== null ? number_format($d['diff_refill'], 0, ',', '.') : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; color: #4b5563;">
-                                    {{ $d['diff_kaleng_kg'] !== null ? number_format($d['diff_kaleng_kg'], 1, ',', '.') : '-' }}
+                                    {{ $d['diff_kaleng_kg'] !== null ? formatQuantity($d['diff_kaleng_kg']) : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; color: #4b5563;">
-                                    {{ $d['diff_refill_kg'] !== null ? number_format($d['diff_refill_kg'], 1, ',', '.') : '-' }}
+                                    {{ $d['diff_refill_kg'] !== null ? formatQuantity($d['diff_refill_kg']) : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; font-weight: bold; {{ $d['total_diff_kg'] !== null && $d['total_diff_kg'] != 0 ? 'font-weight: bold;' : 'color: #9ca3af;' }}">
-                                    {{ $d['total_diff_kg'] !== null ? number_format($d['total_diff_kg'], 1, ',', '.') : '-' }}
+                                    {{ $d['total_diff_kg'] !== null ? formatQuantity($d['total_diff_kg']) : '-' }}
                                 </td>
                             </tr>
                         @endforeach

@@ -23,16 +23,18 @@
                     </td>
                     @foreach ($this->items as $item)
                         @php
-                            $diff = $data['diff'][$item->id] ?? 0;
-                            $actual = $data['actual'][$item->id] ?? 0;
+                            $diff = $data['diff'][$item->id] ?? null;
+                            $actual = $data['actual'][$item->id] ?? null;
                             $bal = $data['bal'][$item->id] ?? 0;
                             $fmt = fn($v) => rtrim(rtrim(number_format($v, 2, ',', '.'), '0'), ',');
-                            $formattedDiff = abs($diff) < 0.001
-                                ? '0'
-                                : ($diff > 0 ? '+' . $fmt($diff) : $fmt($diff));
+                            $formattedDiff = $diff === null
+                                ? '-'
+                                : (abs($diff) < 0.001
+                                    ? '0'
+                                    : ($diff > 0 ? '+' . $fmt($diff) : $fmt($diff)));
                         @endphp
                         <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 font-medium text-zinc-900 dark:text-zinc-100"
-                            title="Stok Nyata: {{ $fmt($actual) }} | Stok Buku: {{ $fmt($bal) }}">
+                            title="Stok Nyata: {{ $actual !== null ? $fmt($actual) : '-' }} | Stok Buku: {{ $fmt($bal) }}">
                             {{ $formattedDiff }}
                         </td>
                     @endforeach

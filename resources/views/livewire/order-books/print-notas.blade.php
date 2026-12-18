@@ -66,7 +66,9 @@
                         @foreach ($order->orderItems as $index => $item)
                             @php
                                 $priceTypeKey = $item->price_type ?? 'umum';
-                                $harga = data_get($item->item ?? [], "prices.{$priceTypeKey}", 0);
+                                $harga = ($item->price > 0)
+                                    ? (float) $item->price
+                                    : data_get($item->item ?? [], "prices.{$priceTypeKey}", 0);
                                 if ($harga == 0) {
                                     $harga = data_get($item->item ?? [], 'prices.umum', 0);
                                 }

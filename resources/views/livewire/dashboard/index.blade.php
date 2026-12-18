@@ -142,7 +142,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Tren Transaksi (Tonase vs Pesanan)</flux:heading>
                     </div>
-                    <x-chart :series="$this->trendData" type="area" height="260" />
+                    <x-chart wire:key="desk-trend-{{ $timeRange }}" :series="$this->trendData" type="area" height="260" />
                 </div>
 
                 <!-- Top 5 Markets -->
@@ -150,7 +150,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Pasar Teraktif (Jml. Pesanan)</flux:heading>
                     </div>
-                    <x-chart :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="260" />
+                    <x-chart wire:key="desk-markets-{{ $timeRange }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="260" />
                 </div>
 
                 <!-- Top 5 Sales -->
@@ -158,7 +158,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Sales Teratas (Jml. Pesanan)</flux:heading>
                     </div>
-                    <x-chart :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="260" />
+                    <x-chart wire:key="desk-sales-{{ $timeRange }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="260" />
                 </div>
 
                 <!-- Top 5 Items -->
@@ -166,7 +166,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Barang Terlaris (Qty)</flux:heading>
                     </div>
-                    <x-chart :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="260" />
+                    <x-chart wire:key="desk-items-{{ $timeRange }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="260" />
                 </div>
             </div>
         @endcan
@@ -213,8 +213,8 @@
                                     </flux:table.cell>
                                     <flux:table.cell>
                                         <span
-                                            class="font-medium {{ $book->book_date == now()->format('Y-m-d') ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-900 dark:text-white' }}">
-                                            {{ $book->book_date == now()->format('Y-m-d') ? 'Hari Ini' : 'Besok' }}
+                                            class="font-medium {{ $book->book_date?->isToday() ? 'text-rose-600 dark:text-rose-400' : 'text-zinc-900 dark:text-white' }}">
+                                            {{ $book->book_date?->isToday() ? 'Hari Ini' : 'Besok' }}
                                         </span>
                                         <div class="text-xs text-zinc-500">
                                             {{ \Carbon\Carbon::parse($book->book_date)->format('d M Y') }}</div>
@@ -389,8 +389,8 @@
                                     Jadwal
                                 </p>
                                 <p
-                                    class="text-sm font-bold {{ $book->book_date == now()->format('Y-m-d') ? 'text-accent' : 'text-zinc-900 dark:text-white' }}">
-                                    {{ $book->book_date == now()->format('Y-m-d') ? 'Hari Ini' : 'Besok' }}</p>
+                                    class="text-sm font-bold {{ $book->book_date?->isToday() ? 'text-accent' : 'text-zinc-900 dark:text-white' }}">
+                                    {{ $book->book_date?->isToday() ? 'Hari Ini' : 'Besok' }}</p>
                             </div>
                         </div>
 
@@ -501,7 +501,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Tren Transaksi</h3>
                         </div>
-                        <x-chart :series="$this->trendData" type="area" height="220" />
+                        <x-chart wire:key="mob-trend-{{ $timeRange }}" :series="$this->trendData" type="area" height="220" />
                     </div>
 
                     <!-- Top 5 Markets -->
@@ -510,7 +510,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Pasar Teraktif</h3>
                         </div>
-                        <x-chart :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="220" />
+                        <x-chart wire:key="mob-markets-{{ $timeRange }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="220" />
                     </div>
 
                     <!-- Top 5 Sales -->
@@ -519,7 +519,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Sales Teratas</h3>
                         </div>
-                        <x-chart :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="220" />
+                        <x-chart wire:key="mob-sales-{{ $timeRange }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="220" />
                     </div>
 
                     <!-- Top 5 Items -->
@@ -528,7 +528,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Barang Terlaris</h3>
                         </div>
-                        <x-chart :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="220" />
+                        <x-chart wire:key="mob-items-{{ $timeRange }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="220" />
                     </div>
                 </div>
             @endcan

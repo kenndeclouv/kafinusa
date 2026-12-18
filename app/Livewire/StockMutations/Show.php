@@ -403,10 +403,23 @@ class Show extends Component
 
         $itemIds = $items->pluck('id')->toArray();
 
-        // 1. Ambil mutasi masuk & keluar hari ini dari database
+        // 1. Ambil mutasi masuk & keluar hari ini dari database (kecuali penyesuaian opname)
+        $selectedDateStart = Carbon::parse($this->selectedDate)->startOfDay();
+        $selectedDateEnd = Carbon::parse($this->selectedDate)->endOfDay();
+
         $todayMutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
-            ->where('mutation_date', $this->selectedDate)
+            ->where(function ($q) {
+                $q->whereNull('reference_type')
+                  ->orWhere('reference_type', '!=', StockOpname::class);
+            })
+            ->where(function ($q) use ($selectedDateStart, $selectedDateEnd) {
+                $q->where('mutation_date', $this->selectedDate)
+                  ->orWhere(function ($sub) use ($selectedDateStart, $selectedDateEnd) {
+                      $sub->whereNull('mutation_date')
+                          ->whereBetween('created_at', [$selectedDateStart, $selectedDateEnd]);
+                  });
+            })
             ->selectRaw('item_id, type, SUM(quantity) as total_qty')
             ->groupBy('item_id', 'type')
             ->get();
@@ -461,9 +474,16 @@ class Show extends Component
         $itemIds = $items->pluck('id')->toArray();
 
         // 1. Ambil stok awal / saldo kumulatif sebelum hari ini
+        $selectedDateStart = Carbon::parse($this->selectedDate)->startOfDay();
         $stockBefore = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
-            ->where('mutation_date', '<', $this->selectedDate)
+            ->where(function ($q) use ($selectedDateStart) {
+                $q->where('mutation_date', '<', $this->selectedDate)
+                  ->orWhere(function ($sub) use ($selectedDateStart) {
+                      $sub->whereNull('mutation_date')
+                          ->where('created_at', '<', $selectedDateStart);
+                  });
+            })
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
             ->groupBy('item_id')
             ->pluck('balance', 'item_id')
@@ -571,9 +591,16 @@ class Show extends Component
                 $isToday = ($this->selectedDate === Carbon::today()->format('Y-m-d'));
 
                 // 0. Ambil saldo sebelum hari ini
+                $selectedDateStart = Carbon::parse($this->selectedDate)->startOfDay();
                 $prev = (int) (StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $item->id)
-                    ->where('mutation_date', '<', $this->selectedDate)
+                    ->where(function ($q) use ($selectedDateStart) {
+                        $q->where('mutation_date', '<', $this->selectedDate)
+                          ->orWhere(function ($sub) use ($selectedDateStart) {
+                              $sub->whereNull('mutation_date')
+                                  ->where('created_at', '<', $selectedDateStart);
+                          });
+                    })
                     ->selectRaw('SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
                     ->value('balance') ?? 0);
 
@@ -1135,28 +1162,44 @@ class Show extends Component
         // 1. Ambil stok awal bulan ini (saldo sebelum tanggal 1 bulan ini)
         $initialStocks = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
-            ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+            ->where(function ($q) use ($startOfMonth) {
+                $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+                  ->orWhere(function ($sub) use ($startOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->where('created_at', '<', $startOfMonth);
+                  });
+            })
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
             ->groupBy('item_id')
             ->pluck('balance', 'item_id')
             ->toArray();
 
-        // 2. Ambil seluruh mutasi masuk & keluar bulan ini sekaligus (1 query super cepat)
+        // 2. Ambil seluruh mutasi masuk & keluar bulan ini sekaligus (kecuali penyesuaian opname agar tidak double count)
         $mutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $itemIds)
-            ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
-            ->groupBy('item_id', 'mutation_date', 'type')
+            ->where(function ($q) {
+                $q->whereNull('reference_type')
+                  ->orWhere('reference_type', '!=', StockOpname::class);
+            })
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                  ->orWhere(function ($sub) use ($startOfMonth, $endOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->whereBetween('created_at', [$startOfMonth, $endOfMonth]);
+                  });
+            })
+            ->selectRaw('item_id, COALESCE(mutation_date, DATE(created_at)) as effective_date, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'effective_date', 'type')
             ->get();
 
         $matrixIn = [];
         $matrixOut = [];
         foreach ($mutations as $m) {
-            $day = (int) Carbon::parse($m->mutation_date)->format('j');
+            $day = (int) Carbon::parse($m->effective_date)->format('j');
             if ($m->type === 'in') {
-                $matrixIn[$day][$m->item_id] = (int) $m->total_qty;
+                $matrixIn[$day][$m->item_id] = (float) $m->total_qty;
             } elseif ($m->type === 'out') {
-                $matrixOut[$day][$m->item_id] = (int) $m->total_qty;
+                $matrixOut[$day][$m->item_id] = (float) $m->total_qty;
             }
         }
 
@@ -1208,7 +1251,7 @@ class Show extends Component
                 $actual = $op ? (float) $op->actual_stock : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
+                $dailyDiff[$day][$item->id] = $actual !== null ? ($actual - $book) : null;
             }
         }
 

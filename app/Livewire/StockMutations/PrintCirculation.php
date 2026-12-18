@@ -94,9 +94,9 @@ class PrintCirculation extends Component
         foreach ($mutations as $m) {
             $day = (int) Carbon::parse($m->mutation_date)->format('j');
             if ($m->type === 'in') {
-                $matrixIn[$day][$m->item_id] = (int) $m->total_qty;
+                $matrixIn[$day][$m->item_id] = (float) $m->total_qty;
             } elseif ($m->type === 'out') {
-                $matrixOut[$day][$m->item_id] = (int) $m->total_qty;
+                $matrixOut[$day][$m->item_id] = (float) $m->total_qty;
             }
         }
 
@@ -153,7 +153,7 @@ class PrintCirculation extends Component
                 $actual = $op ? ((float) $op->actual_stock * $mult) : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = ($actual ?? 0) - $book;
+                $dailyDiff[$day][$item->id] = $actual !== null ? ($actual - $book) : null;
             }
         }
 

@@ -129,7 +129,7 @@
                                         <th style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 9px; width: 35px;">
                                             <div class="flex flex-col items-center gap-0.5">
                                                 <span>{{ $item->name }}</span>
-                                                <span class="font-normal">{{ ($item->weight ?? 0) / 1000 }} kg</span>
+                                                <span class="font-normal">{{ formatWeight($item->weight ?? 0) }}</span>
                                             </div>
                                         </th>
                                     @endforeach
@@ -155,7 +155,7 @@
                                         <td style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
                                             {{ $row['no'] }}
                                             <div style="font-size: 9px; font-weight: normal; margin-top: 2px;">
-                                                {{ $row['user']->name }}
+                                                {{ $row['user']?->name ?? '-' }}
                                             </div>
                                         </td>
 
@@ -170,7 +170,7 @@
                                         @endforeach
 
                                         <td style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                                            {{ number_format($row['raw_quantity']) }}
+                                            {{ formatQuantity($row['raw_quantity']) }}
                                         </td>
 
                                         <td style="border: 1px solid #000; padding: 1px 4px;">
@@ -193,7 +193,7 @@
                                         </td>
                                     @endforeach
                                     <td style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">
-                                        {{ number_format($totalBahan) }}
+                                        {{ formatQuantity($totalBahan) }}
                                     </td>
                                     <td style="border: 1px solid #000; padding: 1px 4px;"></td>
                                 </tr>

@@ -69,10 +69,36 @@ class Index extends Component
             return [];
         }
 
+        $today = now()->format('Y-m-d');
+        $rangeKey = (string) $this->timeRange;
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
-        return \Illuminate\Support\Facades\Cache::rememberForever('dash_trend_' . $this->timeRange . "_v{$v}", function () {
-            $days = $this->timeRange === 'all' ? 30 : (int)$this->timeRange;
-            if ($days == 1) $days = 7; // Minimal 7 hari untuk melihat tren garis
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_trend_{$rangeKey}_{$today}_v{$v}", function () use ($rangeKey, $today) {
+            if ($rangeKey === 'all') {
+                $minDate = OrderBook::min('book_date');
+                $days = $minDate
+                    ? min(60, max(7, (int) \Carbon\Carbon::parse($minDate)->diffInDays(now()) + 1))
+                    : 30;
+            } elseif ($rangeKey === '1') {
+                $days = 7; // Minimal 7 hari agar grafik garis tren terbaca
+            } else {
+                $days = max(2, (int) $rangeKey);
+            }
+
+            $startDate = now()->subDays($days - 1)->format('Y-m-d');
+            $booksByDate = OrderBook::whereBetween('book_date', [$startDate, $today])
+                ->select('id', 'book_date')
+                ->get()
+                ->groupBy(fn($b) => $b->book_date->format('Y-m-d'));
+
+            $allBookIds = $booksByDate->flatten()->pluck('id');
+            $ordersByBook = $allBookIds->isNotEmpty()
+                ? Order::whereIn('order_book_id', $allBookIds)
+                    ->selectRaw('order_book_id, SUM(total_calculated_weight) as total_weight, COUNT(*) as total_orders')
+                    ->groupBy('order_book_id')
+                    ->get()
+                    ->keyBy('order_book_id')
+                : collect();
 
             $tonnageSeries = [];
             $orderSeries = [];
@@ -80,16 +106,23 @@ class Index extends Component
             for ($i = $days - 1; $i >= 0; $i--) {
                 $date = now()->subDays($i)->format('Y-m-d');
                 $label = now()->subDays($i)->format('d M');
-                
-                $bookIds = OrderBook::whereDate('book_date', $date)->pluck('id');
-                
-                $weight = Order::whereIn('order_book_id', $bookIds)->sum('total_calculated_weight');
-                $ordersCount = Order::whereIn('order_book_id', $bookIds)->count();
-                
-                $tonnageSeries[] = ['label' => $label, 'value' => $weight];
-                $orderSeries[] = ['label' => $label, 'value' => $ordersCount * 50]; // Scaled for visibility in same chart, or keep separate
+
+                $dayBooks = $booksByDate->get($date, collect());
+                $weightGrams = 0;
+                $ordersCount = 0;
+
+                foreach ($dayBooks as $b) {
+                    $agg = $ordersByBook->get($b->id);
+                    if ($agg) {
+                        $weightGrams += (float) $agg->total_weight;
+                        $ordersCount += (int) $agg->total_orders;
+                    }
+                }
+
+                $tonnageSeries[] = ['label' => $label, 'value' => round($weightGrams / 1000, 2)];
+                $orderSeries[] = ['label' => $label, 'value' => $ordersCount * 50];
             }
-            
+
             return [
                 [
                     'label' => 'Tonase (kg)',
@@ -105,20 +138,18 @@ class Index extends Component
         });
     }
 
-    private function getDateRangeQuery($query)
-    {
-        if ($this->timeRange !== 'all') {
-            $days = (int)$this->timeRange;
-            $query->where('created_at', '>=', now()->subDays($days));
-        }
-        return $query;
-    }
-
     private function getBookDateRangeQuery($query)
     {
-        if ($this->timeRange !== 'all') {
-            $days = (int)$this->timeRange;
-            $query->where('book_date', '>=', now()->subDays($days));
+        $rangeKey = (string) $this->timeRange;
+        if ($rangeKey !== 'all') {
+            $days = max(1, (int) $rangeKey);
+            $today = now()->format('Y-m-d');
+            if ($days === 1) {
+                $query->whereDate('book_date', $today);
+            } else {
+                $startDate = now()->subDays($days - 1)->format('Y-m-d');
+                $query->whereBetween('book_date', [$startDate, $today]);
+            }
         }
         return $query;
     }
@@ -130,26 +161,25 @@ class Index extends Component
             return [];
         }
 
+        $today = now()->format('Y-m-d');
+        $rangeKey = (string) $this->timeRange;
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
-        return \Illuminate\Support\Facades\Cache::rememberForever('dash_top_markets_' . $this->timeRange . "_v{$v}", function () {
-            $query = OrderBook::query()->with('market');
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_markets_{$rangeKey}_{$today}_v{$v}", function () {
+            $query = OrderBook::query()->with('market')->withCount('orders');
             $query = $this->getBookDateRangeQuery($query);
-            
+
             $books = $query->get();
             $marketStats = [];
-            
+
             foreach ($books as $book) {
-                $mId = $book->market_id;
                 $mName = $book->market->name ?? 'Unknown';
-                if (!isset($marketStats[$mName])) {
-                    $marketStats[$mName] = 0;
-                }
-                $marketStats[$mName] += Order::where('order_book_id', $book->id)->count();
+                $marketStats[$mName] = ($marketStats[$mName] ?? 0) + (int) $book->orders_count;
             }
 
             arsort($marketStats);
             $top5 = array_slice($marketStats, 0, 5, true);
-            
+
             $data = [];
             foreach ($top5 as $name => $count) {
                 $data[] = ['label' => mb_strimwidth($name, 0, 15, '...'), 'value' => $count];
@@ -165,26 +195,25 @@ class Index extends Component
             return [];
         }
 
+        $today = now()->format('Y-m-d');
+        $rangeKey = (string) $this->timeRange;
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
-        return \Illuminate\Support\Facades\Cache::rememberForever('dash_top_sales_' . $this->timeRange . "_v{$v}", function () {
-            $query = OrderBook::query()->with('employee');
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_sales_{$rangeKey}_{$today}_v{$v}", function () {
+            $query = OrderBook::query()->with('employee')->withCount('orders');
             $query = $this->getBookDateRangeQuery($query);
-            
+
             $books = $query->get();
             $salesStats = [];
-            
+
             foreach ($books as $book) {
-                $eId = $book->employee_id;
                 $eName = $book->employee->name ?? 'Unknown';
-                if (!isset($salesStats[$eName])) {
-                    $salesStats[$eName] = 0;
-                }
-                $salesStats[$eName] += Order::where('order_book_id', $book->id)->count();
+                $salesStats[$eName] = ($salesStats[$eName] ?? 0) + (int) $book->orders_count;
             }
 
             arsort($salesStats);
             $top5 = array_slice($salesStats, 0, 5, true);
-            
+
             $data = [];
             foreach ($top5 as $name => $count) {
                 $data[] = ['label' => mb_strimwidth($name, 0, 15, '...'), 'value' => $count];
@@ -200,17 +229,23 @@ class Index extends Component
             return [];
         }
 
+        $today = now()->format('Y-m-d');
+        $rangeKey = (string) $this->timeRange;
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
-        return \Illuminate\Support\Facades\Cache::rememberForever('dash_top_items_' . $this->timeRange . "_v{$v}", function () {
-            $query = \App\Models\OrderItem::query()->with('item');
-            $query = $this->getDateRangeQuery($query);
-            
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_items_{$rangeKey}_{$today}_v{$v}", function () {
+            $query = \App\Models\OrderItem::query()
+                ->with('item')
+                ->whereHas('order.orderBook', function ($q) {
+                    $this->getBookDateRangeQuery($q);
+                });
+
             $items = $query->selectRaw('item_id, SUM(quantity) as total_qty')
                            ->groupBy('item_id')
                            ->orderByDesc('total_qty')
                            ->limit(5)
                            ->get();
-                           
+
             $data = [];
             foreach ($items as $item) {
                 $name = $item->item->name ?? 'Unknown';

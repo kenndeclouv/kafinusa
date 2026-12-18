@@ -147,7 +147,7 @@ class Circulation extends Component
             if ($prevOpK) {
                 $initialKaleng = (float) $prevOpK->actual_stock;
             } else {
-                $day1OpK = $opnames->where('item_id', $kalengItem->id)->where('date', $startOfMonth->format('Y-m-d'))->first();
+                $day1OpK = $opnames->first(fn($o) => $o->item_id == $kalengItem->id && $o->date && $o->date->format('Y-m-d') === $startOfMonth->format('Y-m-d'));
                 $initialKaleng = $day1OpK ? (float) $day1OpK->actual_stock : 0;
             }
         }
@@ -160,7 +160,7 @@ class Circulation extends Component
             if ($prevOpR) {
                 $initialRefill = (float) $prevOpR->actual_stock;
             } else {
-                $day1OpR = $opnames->where('item_id', $refillItem->id)->where('date', $startOfMonth->format('Y-m-d'))->first();
+                $day1OpR = $opnames->first(fn($o) => $o->item_id == $refillItem->id && $o->date && $o->date->format('Y-m-d') === $startOfMonth->format('Y-m-d'));
                 $initialRefill = $day1OpR ? (float) $day1OpR->actual_stock : 0;
             }
         }
@@ -185,7 +185,7 @@ class Circulation extends Component
             $totalProdRefill += $inRefill;
 
             // Keluar (Penjualan Bersih)
-            $daySales = $sales->where('date', $currentDate);
+            $daySales = $sales->filter(fn($s) => $s->date && $s->date->format('Y-m-d') === $currentDate);
             $outKaleng = 0;
             $outRefill = 0;
             foreach ($daySales as $sale) {
@@ -235,7 +235,7 @@ class Circulation extends Component
             $days[$day] = [
                 'day' => $day,
                 'date' => $currentDate,
-                'is_sunday' => $startOfMonth->copy()->day($day)->isSunday(),
+                'is_friday' => $startOfMonth->copy()->day($day)->isFriday(),
                 'in_kaleng' => $inKaleng,
                 'in_refill' => $inRefill,
                 'out_kaleng' => $outKaleng,

@@ -95,7 +95,9 @@
                                 @php
                                     $estimatedPrice = $order->orderItems->sum(function ($orderItem) {
                                         $priceTypeKey = $orderItem->price_type ?? 'umum';
-                                        $price = data_get($orderItem->item ?? [], "prices.{$priceTypeKey}", 0);
+                                        $price = ($orderItem->price > 0)
+                                            ? (float) $orderItem->price
+                                            : data_get($orderItem->item ?? [], "prices.{$priceTypeKey}", 0);
                                         if ($price == 0) {
                                             $price = data_get($orderItem->item ?? [], 'prices.umum', 0);
                                         }

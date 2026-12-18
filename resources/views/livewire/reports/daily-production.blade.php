@@ -95,8 +95,10 @@
                                                 <div class="flex items-center gap-3">
                                                     <span class="font-bold w-4 text-center">{{ $row['no'] }}</span>
                                                     <div class="flex items-center gap-2">
-                                                        <flux:avatar :src="$row['user']->avatarUrl()" :name="$row['user']->name" :initials="$row['user']->initials()" size="xs" />
-                                                        <span class="text-xs text-zinc-500">{{ $row['user']->name }}</span>
+                                                        @if($row['user'])
+                                                            <flux:avatar :src="$row['user']->avatarUrl()" :name="$row['user']->name" :initials="$row['user']->initials()" size="xs" />
+                                                        @endif
+                                                        <span class="text-xs text-zinc-500">{{ $row['user']?->name ?? '-' }}</span>
                                                     </div>
                                                 </div>
                                             </td>
@@ -112,7 +114,7 @@
                                             @endforeach
 
                                             <td class="px-4 py-3 text-center border-r border-zinc-200 dark:border-white/10 font-bold text-red-600 dark:text-red-400">
-                                                {{ number_format($row['raw_quantity']) }}
+                                                {{ formatQuantity($row['raw_quantity']) }}
                                             </td>
                                             
                                             <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400 text-sm max-w-[200px] truncate" title="{{ $row['notes'] }}">
@@ -135,7 +137,7 @@
                                             </td>
                                         @endforeach
                                         <td class="px-4 py-4 text-center font-bold text-red-600 dark:text-red-400 border-r border-zinc-200 dark:border-white/10 text-[15px]">
-                                            {{ number_format($totalBahan) }}
+                                            {{ formatQuantity($totalBahan) }}
                                         </td>
                                         <td class="px-4 py-4"></td>
                                     </tr>

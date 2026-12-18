@@ -172,15 +172,17 @@ class Ledger extends Component
         $query = StockMutation::query()
             ->where('warehouse_id', $this->warehouse->id)
             ->with(['item', 'user'])
-            ->latest();
+            ->orderByRaw('COALESCE(mutation_date, DATE(created_at)) DESC')
+            ->latest('id');
 
         if ($this->typeFilter) {
             $query->where('type', $this->typeFilter);
         }
 
         if ($this->month && $this->year) {
-            $query->whereMonth('created_at', $this->month)
-                  ->whereYear('created_at', $this->year);
+            $startOfMonth = \Carbon\Carbon::create((int) $this->year, (int) $this->month, 1)->startOfMonth()->format('Y-m-d');
+            $endOfMonth = \Carbon\Carbon::create((int) $this->year, (int) $this->month, 1)->endOfMonth()->format('Y-m-d');
+            $query->whereRaw('COALESCE(mutation_date, DATE(created_at)) BETWEEN ? AND ?', [$startOfMonth, $endOfMonth]);
         }
 
         if ($this->search) {

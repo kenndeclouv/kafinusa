@@ -154,20 +154,20 @@
                                     {{ $d['result_refill'] > 0 ? number_format($d['result_refill'], 0, ',', '.') : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; {{ $d['result_sisa_kg'] > 0 ? '' : 'color: #9ca3af;' }}">
-                                    {{ $d['result_sisa_kg'] > 0 ? number_format($d['result_sisa_kg'], 1, ',', '.') : '-' }}
+                                    {{ $d['result_sisa_kg'] > 0 ? formatQuantity($d['result_sisa_kg']) : '-' }}
                                 </td>
 
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; {{ $d['kg_kaleng'] > 0 ? '' : 'color: #9ca3af;' }}">
-                                    {{ $d['kg_kaleng'] > 0 ? number_format($d['kg_kaleng'], 1, ',', '.') : '-' }}
+                                    {{ $d['kg_kaleng'] > 0 ? formatQuantity($d['kg_kaleng']) : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; {{ $d['kg_refill'] > 0 ? '' : 'color: #9ca3af;' }}">
-                                    {{ $d['kg_refill'] > 0 ? number_format($d['kg_refill'], 1, ',', '.') : '-' }}
+                                    {{ $d['kg_refill'] > 0 ? formatQuantity($d['kg_refill']) : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; font-weight: bold; {{ $d['day_kg'] > 0 ? '' : 'color: #9ca3af;' }}">
-                                    {{ $d['day_kg'] > 0 ? number_format($d['day_kg'], 1, ',', '.') : '-' }}
+                                    {{ $d['day_kg'] > 0 ? formatQuantity($d['day_kg']) : '-' }}
                                 </td>
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; {{ $d['avg_kg_per_session'] > 0 ? '' : 'color: #9ca3af;' }}">
-                                    {{ $d['avg_kg_per_session'] > 0 ? number_format($d['avg_kg_per_session'], 1, ',', '.') : '-' }}
+                                    {{ $d['avg_kg_per_session'] > 0 ? formatQuantity($d['avg_kg_per_session']) : '-' }}
                                 </td>
 
                                 <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; {{ $d['opname_kaleng'] !== null ? 'font-weight: bold;' : 'color: #9ca3af;' }}">
@@ -184,18 +184,18 @@
                         <tr style="background: #e5e7eb; font-weight: bold; border-top: 2px solid #000;">
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">TOTAL</td>
                             @foreach ($cookers as $c)
-                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($totalCookerSessions[$c->name] ?? 0, 0, ',', '.') }}</td>
+                                <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($totalCookerSessions[$c->name] ?? 0) }}</td>
                             @endforeach
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ number_format($grandTotalSessions, 0, ',', '.') }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ formatQuantity($grandTotalSessions) }}</td>
 
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($grandTotalKaleng, 0, ',', '.') }}</td>
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($grandTotalRefill, 0, ',', '.') }}</td>
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($grandTotalSisaKg, 1, ',', '.') }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($grandTotalSisaKg) }}</td>
 
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($grandTotalKaleng * \App\Models\PetisProduction::WEIGHT_KALENG_KG, 1, ',', '.') }}</td>
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($grandTotalRefill * \App\Models\PetisProduction::WEIGHT_REFILL_KG, 1, ',', '.') }}</td>
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ number_format($grandTotalKg, 1, ',', '.') }}</td>
-                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ number_format($overallAvg, 1, ',', '.') }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($grandTotalKaleng * \App\Models\PetisProduction::WEIGHT_KALENG_KG) }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($grandTotalRefill * \App\Models\PetisProduction::WEIGHT_REFILL_KG) }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; background: #d1d5db;">{{ formatQuantity($grandTotalKg) }}</td>
+                            <td style="border: 1px solid #000; padding: 2px 4px; text-align: center;">{{ formatQuantity($overallAvg) }}</td>
 
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; color: #9ca3af;">-</td>
                             <td style="border: 1px solid #000; padding: 2px 4px; text-align: center; color: #9ca3af;">-</td>

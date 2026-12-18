@@ -252,7 +252,7 @@
         if (this.type !== "bar" || !this.svgW) return "";
         const nS     = this.series.length;
         const gap    = this.N > 1 ? this.toX(1) - this.toX(0) : this.chartW;
-        const groupW = gap * 0.72;
+        const groupW = Math.min(gap * 0.72, 96);
         const barW   = groupW / nS;
         const baseY  = this.toY(this.vMin);
         let html = "";
@@ -315,15 +315,38 @@
         upd();
         this._ro = new ResizeObserver(upd);
         this._ro.observe(this.$el);
+
+        this._mo = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                if (m.type === "attributes" && m.attributeName === "data-series") {
+                    try {
+                        this.series = JSON.parse(this.$el.getAttribute("data-series") || "[]");
+                        this.hoverIdx = -1;
+                    } catch (e) {}
+                }
+            }
+        });
+        this._mo.observe(this.$el, { attributes: true, attributeFilter: ["data-series"] });
     },
     destroy() {
         if (this._ro) this._ro.disconnect();
+        if (this._mo) this._mo.disconnect();
     }
 }'
+    {{ $attributes->only(['wire:key']) }}
+    data-series="{{ $seriesJson }}"
     class="relative w-full {{ $attributes->get('class', '') }}">
 
+    {{-- Empty State --}}
+    <template x-if="N === 0">
+        <div class="flex items-center justify-center text-sm text-zinc-400 dark:text-zinc-500"
+            :style="'height:' + height + 'px'">
+            Belum ada data pada periode ini
+        </div>
+    </template>
+
     {{-- ──────────────────────── SVG ──────────────────────────────────── --}}
-    <svg x-ref="svg" class="w-full overflow-visible" :style="'height:' + height + 'px'" @mousemove="onMove($event)"
+    <svg wire:ignore x-ref="svg" x-show="N > 0" class="w-full overflow-visible" :style="'height:' + height + 'px'" @mousemove="onMove($event)"
         @mouseleave="hoverIdx = -1">
 
         {{-- Y-axis grid + labels --}}
@@ -339,10 +362,10 @@
         <g x-effect="$el.innerHTML = barsHtml"></g>
 
         {{-- Hover crosshair --}}
-        <line x-show="hoverIdx >= 0"
-            :x1="hoverIdx >= 0 && ptsFor(series[0])[hoverIdx] ? ptsFor(series[0])[hoverIdx].x.toFixed(1) : 0"
+        <line x-show="hoverIdx >= 0 && series.length > 0"
+            :x1="hoverIdx >= 0 && series.length > 0 && ptsFor(series[0])[hoverIdx] ? ptsFor(series[0])[hoverIdx].x.toFixed(1) : 0"
             :y1="padT"
-            :x2="hoverIdx >= 0 && ptsFor(series[0])[hoverIdx] ? ptsFor(series[0])[hoverIdx].x.toFixed(1) : 0"
+            :x2="hoverIdx >= 0 && series.length > 0 && ptsFor(series[0])[hoverIdx] ? ptsFor(series[0])[hoverIdx].x.toFixed(1) : 0"
             :y2="padT + chartH" stroke="currentColor" stroke-opacity="0.22" stroke-width="1"
             stroke-dasharray="4 3" />
 

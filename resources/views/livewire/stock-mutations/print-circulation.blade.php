@@ -52,7 +52,7 @@
                             <td class="border border-zinc-400 px-1 py-1 text-zinc-400"></td>
                             <td class="border border-zinc-400 px-1 py-1 text-zinc-400"></td>
                             <td class="border border-zinc-400 px-1 py-1 font-bold text-amber-900">
-                                {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                {{ formatQuantity($initialStocks[$item->id] ?? 0) }}
                             </td>
                             <td class="border border-zinc-400 px-1 py-1 text-zinc-400"></td>
                         @endforeach
@@ -71,16 +71,16 @@
                                     $diff = $dailyDiff[$day][$item->id] ?? null;
                                 @endphp
                                 <td class="border border-zinc-400 px-1 py-1 text-emerald-700">
-                                    {{ $in > 0 ? number_format($in) : '' }}
+                                    {{ $in > 0 ? formatQuantity($in) : '' }}
                                 </td>
                                 <td class="border border-zinc-400 px-1 py-1 text-blue-700">
-                                    {{ $out > 0 ? number_format($out) : '' }}
+                                    {{ $out > 0 ? formatQuantity($out) : '' }}
                                 </td>
                                 <td class="border border-zinc-400 px-1 py-1 font-medium text-zinc-900">
-                                    {{ number_format($book) }}
+                                    {{ formatQuantity($book) }}
                                 </td>
                                 <td class="border border-zinc-400 px-1 py-1 font-bold {{ $diff !== null && $diff != 0 ? 'bg-rose-100 text-rose-800' : 'text-purple-800' }}">
-                                    {{ $actual !== null ? number_format($actual) : '' }}
+                                    {{ $actual !== null ? formatQuantity($actual) : '' }}
                                 </td>
                             @endforeach
                         </tr>
@@ -91,13 +91,13 @@
                         <td class="border border-zinc-400 px-1 py-1.5">TOT IN/OUT</td>
                         @foreach ($items as $item)
                             <td class="border border-zinc-400 px-1 py-1.5 text-emerald-800">
-                                {{ ($totals['in'][$item->id] ?? 0) > 0 ? number_format($totals['in'][$item->id]) : '' }}
+                                {{ ($totals['in'][$item->id] ?? 0) > 0 ? formatQuantity($totals['in'][$item->id]) : '' }}
                             </td>
                             <td class="border border-zinc-400 px-1 py-1.5 text-blue-800">
-                                {{ ($totals['out'][$item->id] ?? 0) > 0 ? number_format($totals['out'][$item->id]) : '' }}
+                                {{ ($totals['out'][$item->id] ?? 0) > 0 ? formatQuantity($totals['out'][$item->id]) : '' }}
                             </td>
                             <td class="border border-zinc-400 px-1 py-1.5 font-bold" colspan="2">
-                                Akhir: {{ number_format($totals['ending_book'][$item->id] ?? 0) }}
+                                Akhir: {{ formatQuantity($totals['ending_book'][$item->id] ?? 0) }}
                             </td>
                         @endforeach
                     </tr>

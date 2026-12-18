@@ -358,7 +358,7 @@ class Cookings extends Component
             $this->grid[$day] = [
                 'day' => $day,
                 'date' => $currentDate,
-                'is_sunday' => $startOfMonth->copy()->day($day)->isSunday(),
+                'is_friday' => $startOfMonth->copy()->day($day)->isFriday(),
                 'sessions' => $sessions,
                 'result_kaleng' => $prod && $prod->result_kaleng > 0 ? $prod->result_kaleng : '',
                 'result_refill' => $prod && $prod->result_refill > 0 ? $prod->result_refill : '',
