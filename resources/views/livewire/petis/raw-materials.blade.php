@@ -261,7 +261,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10">
             <div class="flex items-center gap-2">
                 <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider shrink-0">Periode Bulan:</span>
-                <flux:input type="month" wire:model.live="month" size="sm" class="w-40" />
+                <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" class="w-44" />
             </div>
 
             <div class="flex items-center gap-2 text-[11px] sm:text-xs text-zinc-500">

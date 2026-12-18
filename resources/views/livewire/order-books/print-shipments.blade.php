@@ -65,7 +65,7 @@
         <div class="flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2 bg-white dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-white/10 shadow-xs">
                 <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 whitespace-nowrap">Tgl Retur Masuk:</span>
-                <input type="date" wire:model.live="returnDate" class="text-xs bg-transparent border-none p-0 focus:ring-0 text-zinc-800 dark:text-white font-medium cursor-pointer" />
+                <x-date-picker wire:model.live="returnDate" type="date" variant="ios" :clearable="false" class="w-36" />
             </div>
 
             <flux:button wire:click="saveAllReturns" variant="primary" icon="check" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white">

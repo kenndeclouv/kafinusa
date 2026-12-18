@@ -56,7 +56,7 @@
 
             <div class="flex items-center gap-2">
                 <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Bulan:</span>
-                <flux:input type="month" wire:model.live="month" size="sm" class="w-40" />
+                <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" class="w-44" />
             </div>
         </div>
 
@@ -348,7 +348,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-4">
                 <div class="w-full sm:w-1/2">
-                    <flux:input type="date" wire:model.live="sales_date" label="Tanggal Penjualan" required />
+                    <x-date-picker wire:model.live="sales_date" type="date" variant="ios" :clearable="false" label="Tanggal Penjualan" />
                 </div>
 
                 {{-- Tambah salesman custom --}}
@@ -406,7 +406,7 @@
                 </flux:subheading>
             </div>
 
-            <flux:input type="date" wire:model="opname_date" label="Tanggal Opname" required />
+            <x-date-picker wire:model="opname_date" type="date" variant="ios" :clearable="false" label="Tanggal Opname" />
 
             <div class="space-y-3 bg-zinc-50 dark:bg-white/5 p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10">
                 <flux:input type="number" step="0.5" wire:model="actual_kaleng" label="Stok Fisik Kaleng (Kl)" placeholder="0" />

@@ -474,7 +474,7 @@
                             Bulan (YYYY-MM)
                         </span>
                         <div class="flex-1">
-                            <input wire:model="monthToLock" type="month" class="w-full bg-transparent border-0 focus:ring-0 p-0 text-zinc-900 dark:text-white focus:outline-none" />
+                            <x-date-picker wire:model="monthToLock" type="month" variant="ios" :clearable="false" class="w-full" />
                         </div>
                     </label>
                 </div>
