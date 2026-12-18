@@ -64,9 +64,9 @@ GOOGLE_DRIVE_FOLDER=ERP-Backups
 
 1. Buka [Google Cloud Console](https://console.cloud.google.com/) dan buat Project baru (misal: `ERP-Backup`).
 2. Masuk ke **APIs & Services -> Library**, cari **Google Drive API**, lalu klik **Enable**.
-3. Masuk ke **Google Auth Platform / OAuth consent screen**:
-   - Pilih **External**, isi nama aplikasi dan email Anda.
-   - **Penting:** Pada bagian **Audience / Publishing status**, klik **Publish App** (ubah dari *Testing* ke *In production*). Jika dibiarkan *Testing*, `refresh_token` akan otomatis kedaluwarsa setiap 7 hari!
+3. Masuk ke **Google Auth Platform** (menu **Branding** & **Audience**):
+   - Di **Branding**: isi *App name*, *User support email*, *Developer contact email*, lalu isi **Application home page** & **Application privacy policy link** dengan URL aplikasi (misal `https://kafinusa.my.id`) dan tambahkan domain tersebut di **Authorized domains**, lalu **Save**. *(Logo aplikasi opsional, boleh dikosongkan).*
+   - Di **Audience**: pilih **External**, lalu pada bagian *Publishing status* klik **Publish App** (ubah dari *Testing* ke *In production*). Jika dibiarkan *Testing*, `refresh_token` akan otomatis kedaluwarsa setiap 7 hari!
 4. Masuk ke **Clients -> Create Client -> OAuth client ID**:
    - Application type: **Web application**.
    - Pada **Authorized redirect URIs**, tambahkan:
