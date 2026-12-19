@@ -200,6 +200,9 @@
     get xLabels() {
         const n = this.N;
         if (!n || !this.svgW) return [];
+        if (this.type === "bar" && n <= 7) {
+            return this.xData.map((d, i) => ({ label: d[0], x: this.toX(i) }));
+        }
         const maxL = Math.max(2, Math.floor(this.chartW / 75));
         const step = Math.max(1, Math.ceil((n-1) / (maxL-1)));
         const result = [];
@@ -222,8 +225,9 @@
     get xAxisHtml() {
         if (!this.svgW) return "";
         const baseY = this.padT + this.chartH + 20;
+        const fs = (this.type === "bar" && this.chartW < 360) ? 10 : 11;
         return this.xLabels.map(lbl =>
-            "<text x=\"" + lbl.x.toFixed(1) + "\" y=\"" + baseY + "\" text-anchor=\"middle\" fill=\"currentColor\" fill-opacity=\"0.4\" font-size=\"11\" font-family=\"inherit\">" + lbl.label + "</text>"
+            "<text x=\"" + lbl.x.toFixed(1) + "\" y=\"" + baseY + "\" text-anchor=\"middle\" fill=\"currentColor\" fill-opacity=\"0.4\" font-size=\"" + fs + "\" font-family=\"inherit\">" + lbl.label + "</text>"
         ).join("");
     },
 

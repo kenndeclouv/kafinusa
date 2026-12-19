@@ -187,7 +187,7 @@
                                             @endif
                                         </td>
                                         <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
-                                            {{ $muatan > 0 ? $gt : '' }}
+                                            {{ ($isBatchShipped && $muatan > 0) ? $gt : '' }}
                                         </td>
                                     </tr>
                                 @endforeach
