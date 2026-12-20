@@ -67,10 +67,10 @@ class Show extends Component
 
         $existingProductions = Production::with('results')
             ->where('warehouse_id', $this->warehouse->id)
-            ->where('date', $this->date)
+            ->whereDate('date', $this->date)
             ->where('item_category_id', $this->selected_category_id)
-            ->get()
-            ->keyBy('team_name');
+            ->orderBy('id')
+            ->get();
             
         $catName = strtolower(ItemCategory::find($this->selected_category_id)?->name ?? '');
         $defaultRawItemId = null;
@@ -120,34 +120,52 @@ class Show extends Component
         }
 
         \Illuminate\Support\Facades\DB::transaction(function () use ($teamId, $row, $rawQty, $totalResultQty) {
-            if ($rawQty <= 0 && $totalResultQty <= 0) {
-                if ($row['production_id']) {
-                    $prod = Production::find($row['production_id']);
-                    if ($prod) {
-                        $this->deleteProduction($prod);
-                        $this->grid[$teamId]['production_id'] = null;
-                    }
+            // Kunci baris Team sebagai mutex agar dua request blur yang hampir bersamaan
+            // tidak membuat record Production ganda untuk tim & tanggal yang sama.
+            Team::where('id', $teamId)->lockForUpdate()->first();
+
+            $matchingProds = Production::where('warehouse_id', $this->warehouse->id)
+                ->where('item_category_id', $this->selected_category_id)
+                ->where('team_name', $row['team_name'])
+                ->whereDate('date', $this->date)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if (!empty($row['production_id']) && !$matchingProds->contains('id', $row['production_id'])) {
+                $byId = Production::where('id', $row['production_id'])->lockForUpdate()->first();
+                if ($byId) {
+                    $matchingProds->push($byId);
                 }
+            }
+
+            if ($rawQty <= 0 && $totalResultQty <= 0) {
+                foreach ($matchingProds as $existingProd) {
+                    $this->deleteProduction($existingProd);
+                }
+                $this->grid[$teamId]['production_id'] = null;
                 return;
             }
 
-            $prod = null;
             $rawItemId = !empty($row['raw_item_id']) ? $row['raw_item_id'] : null;
 
-            if ($row['production_id']) {
-                $prod = Production::find($row['production_id']);
-                if ($prod) {
-                    $this->reverseMutations($prod);
-                    $prod->update([
-                        'raw_quantity' => $rawQty,
-                        'raw_item_id' => $rawItemId,
-                        'notes' => $this->global_notes,
-                    ]);
-                    $prod->results()->delete();
-                }
+            /** @var Production|null $prod */
+            $prod = $matchingProds->shift();
+
+            // Bersihkan jika ada record Production duplikat dari input paralel sebelumnya
+            foreach ($matchingProds as $duplicate) {
+                $this->deleteProduction($duplicate);
             }
-            
-            if (!$prod) {
+
+            if ($prod) {
+                $this->reverseMutations($prod);
+                $prod->update([
+                    'raw_quantity' => $rawQty,
+                    'raw_item_id' => $rawItemId,
+                    'notes' => $this->global_notes,
+                ]);
+                $prod->results()->delete();
+            } else {
                 $prod = Production::create([
                     'warehouse_id' => $this->warehouse->id,
                     'item_category_id' => $this->selected_category_id,
@@ -158,8 +176,9 @@ class Show extends Component
                     'user_id' => auth()->id(),
                     'notes' => $this->global_notes,
                 ]);
-                $this->grid[$teamId]['production_id'] = $prod->id;
             }
+
+            $this->grid[$teamId]['production_id'] = $prod->id;
 
             foreach ($row['results'] as $itemId => $qty) {
                 if ((float)$qty > 0) {
@@ -169,7 +188,9 @@ class Show extends Component
                     ]);
                 }
             }
-            
+
+            $prod->unsetRelation('stockMutations');
+            $prod->unsetRelation('results');
             $prod->load('results.item');
             $prod->processMutations();
         });
@@ -177,7 +198,9 @@ class Show extends Component
 
     public function reverseMutations(Production $prod)
     {
-        foreach ($prod->stockMutations as $mutation) {
+        $mutations = $prod->stockMutations()->lockForUpdate()->get();
+
+        foreach ($mutations as $mutation) {
             $stock = \App\Models\WarehouseStock::firstOrCreate(
                 ['warehouse_id' => $mutation->warehouse_id, 'item_id' => $mutation->item_id],
                 ['current_stock' => 0, 'physical_stock' => 0]
@@ -185,8 +208,10 @@ class Show extends Component
             $stock = \App\Models\WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
             if ($mutation->type === 'in') {
                 $stock->current_stock -= $mutation->quantity;
+                $stock->physical_stock -= $mutation->quantity;
             } else {
                 $stock->current_stock += $mutation->quantity;
+                $stock->physical_stock += $mutation->quantity;
             }
             $stock->save();
             $mutation->delete();
