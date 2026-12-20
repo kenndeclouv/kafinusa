@@ -449,10 +449,12 @@
                                     </th>
                                 @endforeach
                             </tr>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
                             @if ($monthlyMode === 'matrix_book')
-                                {{-- Baris Stok Awal --}}
+                                {{-- Baris Stok Awal (tidak sticky agar ikut ter-scroll) --}}
                                 <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
-                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-amber-100/80 dark:bg-amber-900/40">
+                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-amber-100/80 dark:bg-amber-900/40">
                                         AWAL
                                     </td>
                                     @foreach ($items as $item)
@@ -471,8 +473,6 @@
                                     @endforeach
                                 </tr>
                             @endif
-                        </thead>
-                        <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
                             @foreach ($days as $day)
                                 <tr wire:key="matrix-row-{{ $monthlyMode }}-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
                                     {{-- Kolom Tanggal Sticky --}}
