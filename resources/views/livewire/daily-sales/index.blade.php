@@ -1,0 +1,50 @@
+<div>
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div>
+            <flux:heading size="xl">Penjualan Harian</flux:heading>
+            <flux:subheading>Pilih gudang untuk mencatat barang keluar (split gudang) per pasar.</flux:subheading>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+        @forelse($this->warehouses as $warehouse)
+            <a wire:key="ds-warehouse-{{ $warehouse->id }}" href="{{ route('daily-sales.show', $warehouse->id) }}"
+                wire:navigate class="block">
+                <flux:card
+                    class="h-full hover:border-accent hover:shadow-md relative overflow-hidden group cursor-pointer">
+                    <div
+                        class="absolute top-0 right-0 -mt-6 -mr-6 text-zinc-100 dark:text-zinc-800/50 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                        <flux:icon.building-office class="w-32 h-32 opacity-50" />
+                    </div>
+
+                    <div class="relative z-10 flex flex-col h-full">
+                        <div class="flex items-center gap-4 mb-4">
+                            <div
+                                class="rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 p-3 shadow-md">
+                                <flux:icon.truck class="w-5 h-5" />
+                            </div>
+                            <div>
+                                <flux:heading size="lg" class="!font-bold">{{ $warehouse->name }}</flux:heading>
+                                <flux:text class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+                                    {{ $warehouse->description ?: 'Gudang operasional' }}</flux:text>
+                            </div>
+                        </div>
+                    </div>
+                </flux:card>
+            </a>
+        @empty
+            <div class="col-span-full py-12 text-center">
+                <div class="flex flex-col items-center justify-center">
+                    <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-4 mb-4">
+                        <flux:icon.building-office class="w-8 h-8 text-zinc-500 dark:text-zinc-400" />
+                    </div>
+                    <flux:heading size="lg">Tidak Ada Akses Gudang</flux:heading>
+                    <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto">
+                        Anda saat ini belum memiliki akses ke gudang mana pun, atau belum ada gudang yang terdaftar di
+                        sistem.
+                    </flux:text>
+                </div>
+            </div>
+        @endforelse
+    </div>
+</div>

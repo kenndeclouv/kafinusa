@@ -22,6 +22,7 @@ class AppReset extends Component
     public array $selectedModules = [
         'order_books',
         'shipments',
+        'daily_sales',
         'stock',
         'productions',
         'petis',
@@ -38,6 +39,10 @@ class AppReset extends Component
             'shipments' => [
                 'label' => 'Rencana & Muatan Pengiriman',
                 'tables' => ['shipment_plan_items', 'shipment_petis_returns', 'shipment_plans', 'shipment_batches'],
+            ],
+            'daily_sales' => [
+                'label' => 'Penjualan Harian (Split Gudang)',
+                'tables' => ['daily_sale_items', 'daily_sales'],
             ],
             'stock' => [
                 'label' => 'Mutasi & Stok Persediaan Gudang',
@@ -111,6 +116,7 @@ class AppReset extends Component
             $total += match ($mod) {
                 'order_books' => $counts['orders'] + $counts['order_books'] + $counts['order_items'],
                 'shipments' => $counts['shipments'] + $counts['shipment_items'],
+                'daily_sales' => $counts['daily_sales'] + $counts['daily_sale_items'],
                 'stock' => $counts['stock_mutations'] + $counts['stock_opnames'],
                 'productions' => $counts['productions'] + $counts['production_results'],
                 'petis' => $counts['petis_productions'] + $counts['petis_sales'] + $counts['petis_opnames'] + $counts['petis_entries'],
@@ -149,6 +155,8 @@ class AppReset extends Component
             'order_books' => isset($existing['order_books']) ? DB::table('order_books')->count() : 0,
             'shipments' => isset($existing['shipment_plans']) ? DB::table('shipment_plans')->count() : 0,
             'shipment_items' => isset($existing['shipment_plan_items']) ? DB::table('shipment_plan_items')->count() : 0,
+            'daily_sales' => isset($existing['daily_sales']) ? DB::table('daily_sales')->count() : 0,
+            'daily_sale_items' => isset($existing['daily_sale_items']) ? DB::table('daily_sale_items')->count() : 0,
             'stock_mutations' => isset($existing['stock_mutations']) ? DB::table('stock_mutations')->count() : 0,
             'stock_opnames' => isset($existing['stock_opnames']) ? DB::table('stock_opnames')->count() : 0,
             'productions' => isset($existing['productions']) ? DB::table('productions')->count() : 0,

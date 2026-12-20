@@ -58,6 +58,13 @@
                 </flux:sidebar.item>
             @endcan
 
+            @can('daily_sales:read')
+                <flux:sidebar.item icon="truck" :href="route('daily-sales.index')"
+                    :current="request()->routeIs('daily-sales.*')" wire:navigate.hover>
+                    {{ __('Penjualan Harian') }}
+                </flux:sidebar.item>
+            @endcan
+
             @canany(['petis_productions:read', 'petis_cookings:read', 'petis_raw_materials:read'])
                 <flux:sidebar.group expandable :expanded="request()->routeIs('petis.*')" icon="fire" :heading="__('Produksi Petis')">
                     @canany(['petis_raw_materials:read', 'petis_productions:read'])

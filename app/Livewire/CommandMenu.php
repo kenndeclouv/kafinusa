@@ -58,6 +58,13 @@ class CommandMenu extends Component
                 'group' => 'Transaksi',
             ],
             [
+                'label' => 'Penjualan Harian',
+                'icon' => 'truck',
+                'route' => 'daily-sales.index',
+                'permission' => 'daily_sales:read',
+                'group' => 'Transaksi',
+            ],
+            [
                 'label' => 'Bahan Baku Petis',
                 'icon' => 'cube',
                 'route' => 'petis.raw-materials.index',

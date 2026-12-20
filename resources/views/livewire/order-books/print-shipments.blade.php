@@ -64,6 +64,15 @@
         {{-- Center: Retur Input & Stock Sync Controls --}}
         <div class="flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2 bg-white dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-white/10 shadow-xs">
+                <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 whitespace-nowrap">Gudang Retur:</span>
+                <select wire:model.live="returnWarehouseId" class="text-xs font-medium bg-transparent border-none focus:ring-0 py-0 pr-6 text-zinc-800 dark:text-zinc-100">
+                    @foreach ($this->availableWarehouses as $whId => $whName)
+                        <option value="{{ $whId }}" class="text-zinc-900 bg-white">{{ $whName }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2 bg-white dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-white/10 shadow-xs">
                 <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 whitespace-nowrap">Tgl Retur Masuk:</span>
                 <x-date-picker wire:model.live="returnDate" type="date" variant="ios" :clearable="false" class="w-36" />
             </div>
@@ -187,7 +196,7 @@
                                             @endif
                                         </td>
                                         <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
-                                            {{ ($isBatchShipped && $muatan > 0) ? $gt : '' }}
+                                            {{ (($isBatchShipped || $orderBook->status !== 'draft' || $ret > 0) && $muatan > 0) ? $gt : '' }}
                                         </td>
                                     </tr>
                                 @endforeach

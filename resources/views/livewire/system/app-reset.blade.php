@@ -37,7 +37,7 @@
                 Cadangkan Sistem (Backup)
             </flux:button>
             <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" :disabled="empty($selectedModules)" class="shadow-sm">
-                Reset {{ count($selectedModules) === 6 ? 'Semua' : count($selectedModules) . ' Fitur' }}
+                Reset {{ count($selectedModules) === 7 ? 'Semua' : count($selectedModules) . ' Fitur' }}
             </flux:button>
         </div>
     </div>
@@ -76,6 +76,7 @@
                         $resetRows = [
                             ['key' => 'order_books', 'icon' => 'shopping-cart', 'title' => 'Buku Order & Pesanan Pelanggan', 'desc' => 'Order Books, Orders, Item Pesanan', 'count' => $this->operationalCounts['orders'] + $this->operationalCounts['order_books'] + $this->operationalCounts['order_items']],
                             ['key' => 'shipments', 'icon' => 'truck', 'title' => 'Rencana & Muatan Pengiriman', 'desc' => 'Shipment Plans, Batches, Item Pengiriman, Retur Petis', 'count' => $this->operationalCounts['shipments'] + $this->operationalCounts['shipment_items']],
+                            ['key' => 'daily_sales', 'icon' => 'shopping-bag', 'title' => 'Penjualan Harian (Split Gudang)', 'desc' => 'Penjualan & Item Barang Keluar per Pasar', 'count' => $this->operationalCounts['daily_sales'] + $this->operationalCounts['daily_sale_items']],
                             ['key' => 'stock', 'icon' => 'arrows-right-left', 'title' => 'Mutasi & Stok Persediaan Gudang', 'desc' => 'Riwayat Mutasi, Opname & Tabel Stok Gudang', 'count' => $this->operationalCounts['stock_mutations'] + $this->operationalCounts['stock_opnames']],
                             ['key' => 'productions', 'icon' => 'wrench-screwdriver', 'title' => 'Produksi Harian Pabrik Tahu', 'desc' => 'Data Produksi & Hasil Cetakan Tahu', 'count' => $this->operationalCounts['productions'] + $this->operationalCounts['production_results']],
                             ['key' => 'petis', 'icon' => 'fire', 'title' => 'Divisi Petis (Produksi & Penjualan)', 'desc' => 'Masakan, Penjualan Petis, Bahan Baku, Stok Awal', 'count' => $this->operationalCounts['petis_productions'] + $this->operationalCounts['petis_sales'] + $this->operationalCounts['petis_opnames'] + $this->operationalCounts['petis_entries']],

@@ -25,11 +25,11 @@
                 @else
                     <flux:badge color="green" size="lg" icon="lock-closed">Selesai</flux:badge>
                 @endif
-                @if(collect($batchStatuses)->contains('pending'))
-                <flux:button wire:click="openBulkShippingModal" variant="primary" icon="check-badge" class="bg-emerald-600 hover:bg-emerald-700 border-emerald-600 flex-1 lg:flex-none">
-                    Kirim Semua
-                </flux:button>
-                @endif
+                @can('daily_sales:read')
+                    <flux:button href="{{ route('daily-sales.index') }}" wire:navigate variant="outline" icon="truck" class="flex-1 lg:flex-none">
+                        Penjualan Harian
+                    </flux:button>
+                @endcan
                 <flux:button wire:click="addBatch" variant="primary" icon="plus" class="flex-1 lg:flex-none">
                     Tambah Muatan
                 </flux:button>
@@ -133,11 +133,10 @@
                 </div>
                 <span class="text-xs text-zinc-500">Maks. 7 ton/truk</span>
 
-                {{-- Batch Settings --}}
-                <div class="flex flex-col gap-2 mt-2 pt-3 border-t border-zinc-200 dark:border-white/10 relative z-20">
-                    @if (($batchStatuses[$b] ?? '') !== 'shipped')
-                        <flux:button wire:click="openShippingModal({{ $b }})" variant="primary" size="sm" icon="truck" class="w-full">Kirim (Potong Stok)</flux:button>
-                    @endif
+                {{-- Info pemotongan stok pindah ke Penjualan Harian --}}
+                <div class="mt-2 pt-3 border-t border-zinc-200 dark:border-white/10 text-[11px] text-zinc-500 flex items-center gap-1.5 relative z-20">
+                    <flux:icon.information-circle class="w-3.5 h-3.5 shrink-0" />
+                    <span>Potong stok via <strong>Penjualan Harian</strong></span>
                 </div>
 
                 {{-- Lock overlay if shipped --}}

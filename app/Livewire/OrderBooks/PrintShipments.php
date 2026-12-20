@@ -30,6 +30,8 @@ class PrintShipments extends Component
     public array $checkG = [];
     public array $checkS = [];
     public string $returnDate = '';
+    public ?int $returnWarehouseId = null;
+    public array $returnWarehouses = [];
 
     public function mount(OrderBook $orderBook)
     {
@@ -40,6 +42,9 @@ class PrintShipments extends Component
 
         $this->orderBook = $orderBook;
         $this->returnDate = now()->format('Y-m-d');
+        $this->returnWarehouseId = Warehouse::whereRaw('LOWER(name) NOT LIKE ?', ['%petis%'])
+            ->orderBy('name')
+            ->value('id');
 
         $this->plan = $orderBook->shipmentPlan()->with([
             'items.orderItem.item.category',
@@ -257,8 +262,8 @@ class PrintShipments extends Component
             // Sync local returns property
             $this->returns[$itemId][$batchNumber] = $newRetValue ?: '';
 
-            // If batch is already shipped, automatically adjust warehouse stock and record mutation
-            if ($batchObj && $batchObj->status === 'shipped') {
+            // Sync warehouse stock & mutation (outgoing stock is now managed via Penjualan Harian)
+            if ($batchObj) {
                 $this->syncStockAndMutationForReturn($itemId, $batchObj, $delta);
             }
 
@@ -448,6 +453,14 @@ class PrintShipments extends Component
             ->get();
     }
 
+    #[Computed]
+    public function availableWarehouses()
+    {
+        return Warehouse::whereRaw('LOWER(name) NOT LIKE ?', ['%petis%'])
+            ->orderBy('name')
+            ->pluck('name', 'id');
+    }
+
     protected function syncStockAndMutationForReturn(int $itemId, ShipmentBatch $batchObj, int $delta): void
     {
         if ($delta === 0) return;
@@ -459,9 +472,13 @@ class PrintShipments extends Component
         $petisWarehouse = Warehouse::where('name', 'Gudang Petis')->first();
         $petisWarehouseId = $petisWarehouse?->id;
 
+        $chosenWarehouseId = !empty($this->returnWarehouses[$itemId])
+            ? (int) $this->returnWarehouses[$itemId]
+            : ($this->returnWarehouseId ? (int) $this->returnWarehouseId : null);
+
         $effectiveWarehouseId = ($isPetis && $petisWarehouseId)
             ? $petisWarehouseId
-            : ($batchObj->warehouse_id ?? Warehouse::first()?->id);
+            : ($chosenWarehouseId ?? $batchObj->warehouse_id ?? Warehouse::first()?->id);
 
         if (!$effectiveWarehouseId) return;
 

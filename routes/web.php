@@ -62,6 +62,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{warehouse}/print/{date}/{category}', \App\Livewire\Productions\PrintProduction::class)->middleware('can:productions:read')->name('print');
     });
 
+    // Daily Sales (Split gudang barang keluar per pasar)
+    Route::prefix('daily-sales')->name('daily-sales.')->group(function () {
+        Route::get('/', \App\Livewire\DailySales\Index::class)->middleware('can:daily_sales:read')->name('index');
+        Route::get('/{warehouse}', \App\Livewire\DailySales\Show::class)->middleware('can:daily_sales:read')->name('show');
+    });
+
     // Produksi Petis
     Route::prefix('petis')->name('petis.')->group(function () {
         Route::get('raw-materials', \App\Livewire\Petis\RawMaterials::class)

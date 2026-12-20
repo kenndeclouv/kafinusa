@@ -28,6 +28,7 @@ class PermissionSeeder extends Seeder
             'stock_mutations',
             'warehouse_stocks',
             'productions',
+            'daily_sales',
             // Modul Khusus Petis
             'petis_productions',
             'petis_cookings',

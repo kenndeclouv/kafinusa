@@ -16,7 +16,9 @@ class Index extends Component
     #[Computed]
     public function warehouses()
     {
-        $query = Warehouse::query()->orderBy('name');
+        $query = Warehouse::query()
+            ->whereRaw('LOWER(name) NOT LIKE ?', ['%petis%'])
+            ->orderBy('name');
 
         if (
             auth()->user()->hasRole('checker') &&
