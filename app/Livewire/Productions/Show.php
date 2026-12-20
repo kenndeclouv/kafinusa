@@ -119,7 +119,10 @@ class Show extends Component
             $totalResultQty += (float)($qty ?: 0);
         }
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($teamId, $row, $rawQty, $totalResultQty) {
+        $lockKey = "prod_save_{$this->warehouse->id}_{$this->selected_category_id}_{$teamId}_{$this->date}";
+
+        \Illuminate\Support\Facades\Cache::lock($lockKey, 10)->block(5, function () use ($teamId, $row, $rawQty, $totalResultQty) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($teamId, $row, $rawQty, $totalResultQty) {
             // Kunci baris Team sebagai mutex agar dua request blur yang hampir bersamaan
             // tidak membuat record Production ganda untuk tim & tanggal yang sama.
             Team::where('id', $teamId)->lockForUpdate()->first();
@@ -193,6 +196,7 @@ class Show extends Component
             $prod->unsetRelation('results');
             $prod->load('results.item');
             $prod->processMutations();
+            });
         });
     }
 

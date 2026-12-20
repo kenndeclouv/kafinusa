@@ -126,7 +126,10 @@ class Show extends Component
         }
 
         try {
-            DB::transaction(function () use ($marketId, $row, $totalQty) {
+            $lockKey = "daily_sale_save_{$this->warehouse->id}_{$this->selected_category_id}_{$marketId}_{$this->date}";
+
+            Cache::lock($lockKey, 10)->block(5, function () use ($marketId, $row, $totalQty) {
+                DB::transaction(function () use ($marketId, $row, $totalQty) {
                 // Mutex baris Market untuk mencegah race condition / duplikat DailySale
                 Market::where('id', $marketId)->lockForUpdate()->first();
 
@@ -197,6 +200,7 @@ class Show extends Component
                 $sale->unsetRelation('items');
                 $sale->load('market');
                 $sale->processMutations();
+                });
             });
 
             Cache::forever('dashboard_cache_version', time());
