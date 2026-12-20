@@ -274,6 +274,47 @@ class AppReset extends Component
                     $tablesToReset = array_merge($tablesToReset, ['failed_jobs', 'jobs', 'job_batches']);
                 }
 
+                // Jika reset modul tertentu saja (bukan termasuk 'stock'), bersihkan juga mutasi yatim
+                // milik modul tersebut dan balikkan dampaknya di warehouse_stocks.
+                $resettingStock = in_array('stock', $this->selectedModules, true);
+                if (!$resettingStock && isset($existingTables['stock_mutations'])) {
+                    $orphanRefTypes = [];
+                    if (in_array('productions', $this->selectedModules, true)) {
+                        $orphanRefTypes[] = \App\Models\Production::class;
+                    }
+                    if (in_array('daily_sales', $this->selectedModules, true)) {
+                        $orphanRefTypes[] = \App\Models\DailySale::class;
+                    }
+                    if (in_array('shipments', $this->selectedModules, true)) {
+                        $orphanRefTypes[] = \App\Models\ShipmentBatch::class;
+                        $orphanRefTypes[] = \App\Models\ShipmentPlan::class;
+                    }
+                    if (in_array('petis', $this->selectedModules, true)) {
+                        $orphanRefTypes[] = \App\Models\PetisProduction::class;
+                    }
+
+                    if (!empty($orphanRefTypes)) {
+                        $orphanMutations = DB::table('stock_mutations')
+                            ->whereIn('reference_type', $orphanRefTypes)
+                            ->get();
+
+                        foreach ($orphanMutations as $m) {
+                            if (isset($existingTables['warehouse_stocks'])) {
+                                $delta = $m->type === 'in' ? -$m->quantity : $m->quantity;
+                                DB::table('warehouse_stocks')
+                                    ->where('warehouse_id', $m->warehouse_id)
+                                    ->where('item_id', $m->item_id)
+                                    ->update([
+                                        'current_stock' => DB::raw("current_stock + ({$delta})"),
+                                        'physical_stock' => DB::raw("physical_stock + ({$delta})"),
+                                    ]);
+                            }
+                        }
+
+                        DB::table('stock_mutations')->whereIn('reference_type', $orphanRefTypes)->delete();
+                    }
+                }
+
                 // Gunakan DELETE cepat (InnoDB DML level) yang kebal dari metadata lock
                 foreach ($tablesToReset as $table) {
                     if (isset($existingTables[$table])) {
