@@ -49,7 +49,7 @@ class AppReset extends Component
                 'tables' => ['stock_mutations', 'stock_opnames', 'warehouse_stocks'],
             ],
             'productions' => [
-                'label' => 'Produksi Harian Pabrik Tahu',
+                'label' => 'Produksi Harian',
                 'tables' => ['production_results', 'productions'],
             ],
             'petis' => [

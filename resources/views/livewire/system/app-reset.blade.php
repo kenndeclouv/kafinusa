@@ -78,7 +78,7 @@
                             ['key' => 'shipments', 'icon' => 'truck', 'title' => 'Rencana & Muatan Pengiriman', 'desc' => 'Shipment Plans, Batches, Item Pengiriman, Retur Petis', 'count' => $this->operationalCounts['shipments'] + $this->operationalCounts['shipment_items']],
                             ['key' => 'daily_sales', 'icon' => 'shopping-bag', 'title' => 'Penjualan Harian (Split Gudang)', 'desc' => 'Penjualan & Item Barang Keluar per Pasar', 'count' => $this->operationalCounts['daily_sales'] + $this->operationalCounts['daily_sale_items']],
                             ['key' => 'stock', 'icon' => 'arrows-right-left', 'title' => 'Mutasi & Stok Persediaan Gudang', 'desc' => 'Riwayat Mutasi, Opname & Tabel Stok Gudang', 'count' => $this->operationalCounts['stock_mutations'] + $this->operationalCounts['stock_opnames']],
-                            ['key' => 'productions', 'icon' => 'wrench-screwdriver', 'title' => 'Produksi Harian Pabrik Tahu', 'desc' => 'Data Produksi & Hasil Cetakan Tahu', 'count' => $this->operationalCounts['productions'] + $this->operationalCounts['production_results']],
+                            ['key' => 'productions', 'icon' => 'wrench-screwdriver', 'title' => 'Produksi Harian', 'desc' => 'Data Produksi & Hasil Produksi Harian', 'count' => $this->operationalCounts['productions'] + $this->operationalCounts['production_results']],
                             ['key' => 'petis', 'icon' => 'fire', 'title' => 'Divisi Petis (Produksi & Penjualan)', 'desc' => 'Masakan, Penjualan Petis, Bahan Baku, Stok Awal', 'count' => $this->operationalCounts['petis_productions'] + $this->operationalCounts['petis_sales'] + $this->operationalCounts['petis_opnames'] + $this->operationalCounts['petis_entries']],
                             ['key' => 'backups', 'icon' => 'archive-box', 'title' => 'Arsip Tutup Buku Bulanan', 'desc' => 'Daftar kunci bulan tutup buku', 'count' => $this->operationalCounts['monthly_backups']],
                         ];
@@ -178,7 +178,7 @@
                             <flux:icon.cube class="w-4 h-4 text-emerald-500" />
                             <div>
                                 <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Master Barang & Kategori</div>
-                                <div class="text-xs text-zinc-500">Daftar produk tahu & kategori produk</div>
+                                <div class="text-xs text-zinc-500">Daftar produk & kategori produk</div>
                             </div>
                         </div>
                         <span class="font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400">
