@@ -36,8 +36,8 @@
             <flux:button href="{{ route('backups.index') }}" wire:navigate variant="filled" icon="archive-box-arrow-down" class="shadow-sm">
                 Cadangkan Sistem (Backup)
             </flux:button>
-            <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" class="shadow-sm">
-                Mulai Reset Aplikasi
+            <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" :disabled="empty($selectedModules)" class="shadow-sm">
+                Reset {{ count($selectedModules) === 6 ? 'Semua' : count($selectedModules) . ' Fitur' }}
             </flux:button>
         </div>
     </div>
@@ -58,88 +58,53 @@
                         </div>
                     </div>
                     <flux:badge color="red" size="sm">
-                        {{ number_format($this->totalOperationalRecords) }} Record Terdeteksi
+                        {{ number_format($this->selectedRecordsCount) }} / {{ number_format($this->totalOperationalRecords) }} Dipilih
                     </flux:badge>
                 </div>
 
+                <div class="flex items-center justify-between mb-3 text-xs">
+                    <span class="text-zinc-500">Klik fitur yang ingin direset:</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" wire:click="selectAllModules" class="text-accent hover:underline font-medium">Pilih Semua</button>
+                        <span class="text-zinc-300 dark:text-zinc-700">•</span>
+                        <button type="button" wire:click="clearModuleSelection" class="text-zinc-500 hover:underline font-medium">Batal Pilih</button>
+                    </div>
+                </div>
+
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.shopping-cart class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Buku Order & Pesanan Pelanggan</div>
-                                <div class="text-xs text-zinc-500">Order Books, Orders, Item Pesanan</div>
-                            </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['orders'] + $this->operationalCounts['order_books'] + $this->operationalCounts['order_items']) }}
-                        </span>
-                    </div>
+                    @php
+                        $resetRows = [
+                            ['key' => 'order_books', 'icon' => 'shopping-cart', 'title' => 'Buku Order & Pesanan Pelanggan', 'desc' => 'Order Books, Orders, Item Pesanan', 'count' => $this->operationalCounts['orders'] + $this->operationalCounts['order_books'] + $this->operationalCounts['order_items']],
+                            ['key' => 'shipments', 'icon' => 'truck', 'title' => 'Rencana & Muatan Pengiriman', 'desc' => 'Shipment Plans, Batches, Item Pengiriman, Retur Petis', 'count' => $this->operationalCounts['shipments'] + $this->operationalCounts['shipment_items']],
+                            ['key' => 'stock', 'icon' => 'arrows-right-left', 'title' => 'Mutasi & Stok Persediaan Gudang', 'desc' => 'Riwayat Mutasi, Opname & Tabel Stok Gudang', 'count' => $this->operationalCounts['stock_mutations'] + $this->operationalCounts['stock_opnames']],
+                            ['key' => 'productions', 'icon' => 'wrench-screwdriver', 'title' => 'Produksi Harian Pabrik Tahu', 'desc' => 'Data Produksi & Hasil Cetakan Tahu', 'count' => $this->operationalCounts['productions'] + $this->operationalCounts['production_results']],
+                            ['key' => 'petis', 'icon' => 'fire', 'title' => 'Divisi Petis (Produksi & Penjualan)', 'desc' => 'Masakan, Penjualan Petis, Bahan Baku, Stok Awal', 'count' => $this->operationalCounts['petis_productions'] + $this->operationalCounts['petis_sales'] + $this->operationalCounts['petis_opnames'] + $this->operationalCounts['petis_entries']],
+                            ['key' => 'backups', 'icon' => 'archive-box', 'title' => 'Arsip Tutup Buku Bulanan', 'desc' => 'Daftar kunci bulan tutup buku', 'count' => $this->operationalCounts['monthly_backups']],
+                        ];
+                    @endphp
 
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.truck class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Rencana & Muatan Pengiriman</div>
-                                <div class="text-xs text-zinc-500">Shipment Plans, Batches, Item Pengiriman</div>
+                    @foreach ($resetRows as $row)
+                        @php $checked = in_array($row['key'], $selectedModules, true); @endphp
+                        <button type="button"
+                            wire:click="toggleModule('{{ $row['key'] }}')"
+                            class="w-full text-left flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer {{ $checked ? 'bg-red-50/60 dark:bg-red-950/20 border-red-300 dark:border-red-800/60' : 'bg-zinc-50 dark:bg-white/[0.03] border-zinc-100 dark:border-white/5 opacity-60 hover:opacity-100' }}">
+                            <div class="flex items-center gap-3">
+                                <div class="w-4 h-4 rounded flex items-center justify-center border shrink-0 {{ $checked ? 'bg-red-600 border-red-600 text-white' : 'border-zinc-400 dark:border-zinc-600 bg-transparent' }}">
+                                    @if ($checked)
+                                        <flux:icon.check class="w-3 h-3" />
+                                    @endif
+                                </div>
+                                <flux:icon :name="$row['icon']" class="w-4 h-4 {{ $checked ? 'text-red-500' : 'text-zinc-500' }}" />
+                                <div>
+                                    <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{{ $row['title'] }}</div>
+                                    <div class="text-xs text-zinc-500">{{ $row['desc'] }}</div>
+                                </div>
                             </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['shipments'] + $this->operationalCounts['shipment_items']) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.arrows-right-left class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Mutasi & Stok Persediaan Gudang</div>
-                                <div class="text-xs text-zinc-500">Riwayat Mutasi & Tabel Stok Gudang (Dikosongkan total)</div>
-                            </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['stock_mutations'] + $this->operationalCounts['stock_opnames']) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.wrench-screwdriver class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Produksi Harian Pabrik Tahu</div>
-                                <div class="text-xs text-zinc-500">Data Produksi & Hasil Cetakan Tahu</div>
-                            </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['productions'] + $this->operationalCounts['production_results']) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.fire class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Divisi Petis (Produksi & Penjualan)</div>
-                                <div class="text-xs text-zinc-500">Masakan, Penjualan Petis, Bahan Baku, Stok Awal</div>
-                            </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['petis_productions'] + $this->operationalCounts['petis_sales'] + $this->operationalCounts['petis_opnames'] + $this->operationalCounts['petis_entries']) }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-zinc-50 dark:bg-white/[0.03] border border-zinc-100 dark:border-white/5">
-                        <div class="flex items-center gap-3">
-                            <flux:icon.archive-box class="w-4 h-4 text-zinc-500" />
-                            <div>
-                                <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Arsip Tutup Buku Bulanan</div>
-                                <div class="text-xs text-zinc-500">Daftar kunci bulan tutup buku</div>
-                            </div>
-                        </div>
-                        <span class="font-mono text-sm font-semibold text-red-600 dark:text-red-400">
-                            {{ number_format($this->operationalCounts['monthly_backups']) }}
-                        </span>
-                    </div>
+                            <span class="font-mono text-sm font-semibold {{ $checked ? 'text-red-600 dark:text-red-400' : 'text-zinc-400' }}">
+                                {{ number_format($row['count']) }}
+                            </span>
+                        </button>
+                    @endforeach
                 </div>
             </div>
 
@@ -266,18 +231,18 @@
                     Konfirmasi Reset Aplikasi
                 </flux:heading>
                 <flux:subheading class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
-                    Tindakan ini akan mengosongkan seluruh data transaksi & operasional secara permanen. Data master pada menu Database tetap dipertahankan.
+                    Tindakan ini akan mengosongkan <strong>{{ count($selectedModules) }} fitur terpilih</strong> secara permanen. Data master pada menu Database dan fitur lain yang tidak dipilih tetap aman.
                 </flux:subheading>
             </div>
 
             <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-xs text-amber-800 dark:text-amber-200">
-                <p class="font-semibold mb-1">Sebelum melanjutkan, perhatikan:</p>
+                <p class="font-semibold mb-1">Fitur yang akan dikosongkan:</p>
                 <ul class="list-disc pl-4 space-y-1">
-                    <li>Semua order book, order, dan mutasi stok akan terhapus.</li>
-                    <li>Tabel stok gudang dan riwayat mutasi akan dikosongkan total.</li>
-                    <li>Sesi login Anda tidak akan terputus.</li>
-                    <li>Sangat disarankan membuat <strong>Cadangan (Backup)</strong> terlebih dahulu melalui menu Backup Sistem.</li>
+                    @foreach ($this->selectedModuleLabels as $label)
+                        <li>{{ $label }}</li>
+                    @endforeach
                 </ul>
+                <p class="mt-2 text-[11px] opacity-90">Sesi login Anda tidak akan terputus. Disarankan membuat <strong>Backup</strong> terlebih dahulu.</p>
             </div>
 
             <div class="space-y-4">

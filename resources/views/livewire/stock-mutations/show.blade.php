@@ -449,25 +449,28 @@
                                     </th>
                                 @endforeach
                             </tr>
-                            {{-- Baris Stok Awal --}}
-                            <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
-                                <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-amber-100/80 dark:bg-amber-900/40">
-                                    AWAL
-                                </td>
-                                @foreach ($items as $item)
-                                    <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
-                                        @if (!$isGlobal && auth()->user()?->can('stock_mutations:create'))
-                                            <input type="number" step="1"
-                                                wire:key="init-{{ $selectedMonth }}-{{ $item->id }}"
-                                                value="{{ (int) ($initialStocks[$item->id] ?? 0) }}"
-                                                x-on:change="$wire.saveSingleMatrixInitial({{ $item->id }}, $el.value)"
-                                                class="w-full text-center py-0.5 text-[11px] font-bold rounded border border-transparent hover:border-amber-400/50 focus:border-amber-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-amber-900 dark:text-amber-300" />
-                                        @else
-                                            {{ number_format($initialStocks[$item->id] ?? 0) }}
-                                        @endif
+                            @if ($monthlyMode === 'matrix_book')
+                                {{-- Baris Stok Awal --}}
+                                <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
+                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-amber-100/80 dark:bg-amber-900/40">
+                                        AWAL
                                     </td>
-                                @endforeach
-                            </tr>
+                                    @foreach ($items as $item)
+                                        <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
+                                            @if (!$isGlobal && auth()->user()?->can('stock_mutations:create'))
+                                                <input type="number" step="1"
+                                                    wire:key="init-{{ $selectedMonth }}-{{ $item->id }}"
+                                                    value="{{ (int) ($initialStocks[$item->id] ?? 0) }}"
+                                                    x-on:change="$wire.saveSingleMatrixInitial({{ $item->id }}, $el.value)"
+                                                    x-on:keydown.enter.prevent="$el.blur()"
+                                                    class="w-full text-center py-0.5 text-[11px] font-bold rounded border border-transparent hover:border-amber-400/50 focus:border-amber-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-amber-900 dark:text-amber-300" />
+                                            @else
+                                                {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                            @endif
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @endif
                         </thead>
                         <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
                             @foreach ($days as $day)
@@ -491,6 +494,7 @@
                                                         wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
                                                         value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
                                                         x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        x-on:keydown.enter.prevent="$el.blur()"
                                                         placeholder=""
                                                         class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                                 @endif
@@ -515,6 +519,7 @@
                                                         wire:key="cell-in-{{ $day }}-{{ $item->id }}"
                                                         value="{{ $matrixInInputs["{$day}_{$item->id}"] ?? '' }}"
                                                         x-on:change="$wire.saveSingleMatrixIn('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        x-on:keydown.enter.prevent="$el.blur()"
                                                         placeholder=""
                                                         class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                                 @endif
@@ -529,6 +534,7 @@
                                                         wire:key="cell-out-{{ $day }}-{{ $item->id }}"
                                                         value="{{ $matrixOutInputs["{$day}_{$item->id}"] ?? '' }}"
                                                         x-on:change="$wire.saveSingleMatrixOut('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                        x-on:keydown.enter.prevent="$el.blur()"
                                                         placeholder=""
                                                         class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                                 @endif

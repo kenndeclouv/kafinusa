@@ -500,70 +500,44 @@ class Cookings extends Component
 
     protected function syncProductionStockMutations($prod, $date, $kaleng, $refill)
     {
-        // 1. Kaleng (KI)
+        $itemsToSync = [];
         if ($this->itemKaleng) {
-            $itemId = $this->itemKaleng->id;
-            $mutation = StockMutation::where([
-                'warehouse_id' => $this->warehouse_id,
-                'item_id' => $itemId,
-                'reference_type' => PetisProduction::class,
-                'reference_id' => $prod->id,
-                'type' => 'in',
-            ])->first();
-
-            $oldQty = $mutation ? (int) $mutation->quantity : 0;
-            $delta = $kaleng - $oldQty;
-
-            if ($delta != 0) {
-                $stock = WarehouseStock::firstOrCreate(
-                    ['warehouse_id' => $this->warehouse_id, 'item_id' => $itemId],
-                    ['current_stock' => 0, 'physical_stock' => 0]
-                );
-                $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
-                $stock->current_stock += $delta;
-                $stock->physical_stock += $delta;
-                $stock->save();
-            }
-
-            if ($kaleng > 0) {
-                if ($mutation) {
-                    $mutation->update([
-                        'quantity' => $kaleng,
-                        'mutation_date' => $date,
-                    ]);
-                } else {
-                    StockMutation::create([
-                        'warehouse_id' => $this->warehouse_id,
-                        'item_id' => $itemId,
-                        'type' => 'in',
-                        'quantity' => $kaleng,
-                        'reference_type' => PetisProduction::class,
-                        'reference_id' => $prod->id,
-                        'user_id' => auth()->id() ?? 1,
-                        'mutation_date' => $date,
-                        'sender_name' => 'Dapur Petis',
-                        'transaction_category' => 'Hasil Masak',
-                        'notes' => 'Hasil masak petis kaleng (KI)',
-                    ]);
-                }
-            } elseif ($mutation) {
-                $mutation->delete();
-            }
+            $itemsToSync[] = [
+                'item' => $this->itemKaleng,
+                'qty' => (int) $kaleng,
+                'notes' => 'Hasil masak petis kaleng (KI)',
+            ];
+        }
+        if ($this->itemRefill) {
+            $itemsToSync[] = [
+                'item' => $this->itemRefill,
+                'qty' => (int) $refill,
+                'notes' => 'Hasil masak petis refill (Rf)',
+            ];
         }
 
-        // 2. Refill (Rf)
-        if ($this->itemRefill) {
-            $itemId = $this->itemRefill->id;
-            $mutation = StockMutation::where([
+        foreach ($itemsToSync as $cfg) {
+            $itemId = $cfg['item']->id;
+            $qty = $cfg['qty'];
+
+            $mutations = StockMutation::where([
                 'warehouse_id' => $this->warehouse_id,
                 'item_id' => $itemId,
                 'reference_type' => PetisProduction::class,
                 'reference_id' => $prod->id,
                 'type' => 'in',
-            ])->first();
+            ])->orderBy('id')->lockForUpdate()->get();
 
+            $mutation = $mutations->shift();
             $oldQty = $mutation ? (int) $mutation->quantity : 0;
-            $delta = $refill - $oldQty;
+
+            // Bersihkan duplikat mutasi jika ada akibat auto-save paralel
+            foreach ($mutations as $dup) {
+                $oldQty += (int) $dup->quantity;
+                $dup->delete();
+            }
+
+            $delta = $qty - $oldQty;
 
             if ($delta != 0) {
                 $stock = WarehouseStock::firstOrCreate(
@@ -576,10 +550,10 @@ class Cookings extends Component
                 $stock->save();
             }
 
-            if ($refill > 0) {
+            if ($qty > 0) {
                 if ($mutation) {
                     $mutation->update([
-                        'quantity' => $refill,
+                        'quantity' => $qty,
                         'mutation_date' => $date,
                     ]);
                 } else {
@@ -587,14 +561,14 @@ class Cookings extends Component
                         'warehouse_id' => $this->warehouse_id,
                         'item_id' => $itemId,
                         'type' => 'in',
-                        'quantity' => $refill,
+                        'quantity' => $qty,
                         'reference_type' => PetisProduction::class,
                         'reference_id' => $prod->id,
                         'user_id' => auth()->id() ?? 1,
                         'mutation_date' => $date,
                         'sender_name' => 'Dapur Petis',
                         'transaction_category' => 'Hasil Masak',
-                        'notes' => 'Hasil masak petis refill (Rf)',
+                        'notes' => $cfg['notes'],
                     ]);
                 }
             } elseif ($mutation) {

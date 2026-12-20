@@ -82,7 +82,8 @@ class StockOpname extends Component
 
         foreach ($items as $item) {
             if ($opnames->has($item->id)) {
-                $this->actualStocks[$item->id] = $opnames[$item->id]->actual_stock / ($item->weight ?? 1); // convert back to raw units for input
+                $weight = ($item->weight > 0) ? (float) $item->weight : 1;
+                $this->actualStocks[$item->id] = $opnames[$item->id]->actual_stock / $weight; // convert back to raw units for input
                 $this->notes[$item->id] = $opnames[$item->id]->notes;
             } else {
                 $this->actualStocks[$item->id] = ''; // empty means not opnamed yet
@@ -109,36 +110,42 @@ class StockOpname extends Component
             ->where('year', $this->year)
             ->first();
             
-        return $op ? ($op->system_stock / ($this->items->firstWhere('id', $itemId)->weight ?? 1)) : 0;
+        $item = $this->items->firstWhere('id', $itemId);
+        $weight = ($item && $item->weight > 0) ? (float) $item->weight : 1;
+
+        return $op ? ($op->system_stock / $weight) : 0;
     }
 
     public function save()
     {
-        $this->authorize('permissions:stock_mutations:create');
+        $this->authorize('stock_mutations:create');
 
         $isCurrentMonth = ($this->month == now()->month && $this->year == now()->year);
+        $opnameDate = Carbon::create($this->year, $this->month, 1)->format('Y-m-d');
 
         try {
-            DB::transaction(function () use ($isCurrentMonth) {
+            DB::transaction(function () use ($isCurrentMonth, $opnameDate) {
                 foreach ($this->items as $item) {
                     if (!isset($this->actualStocks[$item->id]) || $this->actualStocks[$item->id] === '') {
                         continue;
                     }
 
-                    $actual = (float) $this->actualStocks[$item->id] * ($item->weight ?? 1);
+                    $weight = ($item->weight > 0) ? (float) $item->weight : 1;
+                    $rawActual = (float) $this->actualStocks[$item->id];
+                    $actual = $rawActual * $weight;
                     
                     $existingOpname = StockOpnameModel::where([
                         'warehouse_id' => $this->warehouse_id,
                         'item_id' => $item->id,
                         'month' => $this->month,
                         'year' => $this->year,
-                    ])->first();
+                    ])->lockForUpdate()->first();
 
                     $oldActual = $existingOpname ? (float) $existingOpname->actual_stock : 0;
                     $delta = $actual - $oldActual;
 
                     // If no existing opname, we use current system stock to find the initial diff
-                    $sys = $existingOpname ? (float) $existingOpname->system_stock : ($this->getSystemStock($item->id) * ($item->weight ?? 1));
+                    $sys = $existingOpname ? (float) $existingOpname->system_stock : ($this->getSystemStock($item->id) * $weight);
 
                     $opname = StockOpnameModel::updateOrCreate(
                         [
@@ -148,6 +155,7 @@ class StockOpname extends Component
                             'year' => $this->year,
                         ],
                         [
+                            'date' => $opnameDate,
                             'system_stock' => $sys,
                             'actual_stock' => $actual,
                             'difference' => $actual - $sys,
@@ -158,33 +166,29 @@ class StockOpname extends Component
 
                     // Only adjust realtime stock if opname is for CURRENT month and there is a change
                     if ($isCurrentMonth && ($delta != 0 || !$existingOpname)) {
+                        $stock = WarehouseStock::firstOrCreate(
+                            [
+                                'warehouse_id' => $this->warehouse_id,
+                                'item_id' => $item->id,
+                            ],
+                            [
+                                'current_stock' => 0,
+                                'physical_stock' => 0,
+                            ]
+                        );
+                        $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                         
                         // Adjust WarehouseStock by the DELTA (change in actual stock)
                         if ($existingOpname) {
-                            $stock = WarehouseStock::where('warehouse_id', $this->warehouse_id)
-                                ->where('item_id', $item->id)->lockForUpdate()->first();
-                            if ($stock) {
-                                $stock->current_stock += ($delta / ($item->weight ?? 1));
-                                $stock->physical_stock += ($delta / ($item->weight ?? 1));
-                                $stock->save();
-                            }
+                            $deltaPieces = $delta / $weight;
+                            $stock->current_stock += $deltaPieces;
+                            $stock->physical_stock += $deltaPieces;
+                            $stock->save();
                         } else {
-                            // First time creating opname for this month, adjust by actual - sys
-                            $diffPieces = ($actual - $sys) / ($item->weight ?? 1);
-                            $stock = WarehouseStock::firstOrCreate(
-                                [
-                                    'warehouse_id' => $this->warehouse_id,
-                                    'item_id' => $item->id,
-                                ],
-                                [
-                                    'current_stock' => 0,
-                                    'physical_stock' => 0,
-                                ]
-                            );
-                            $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                            // First time creating opname for this month, set to actual stock in piece units
                             $stock->update([
-                                'current_stock' => $this->actualStocks[$item->id],
-                                'physical_stock' => $this->actualStocks[$item->id]
+                                'current_stock' => $rawActual,
+                                'physical_stock' => $rawActual,
                             ]);
                         }
 
@@ -196,17 +200,22 @@ class StockOpname extends Component
                             'warehouse_id' => $this->warehouse_id,
                         ]);
 
-                        $mutation->type = $opname->difference > 0 ? 'in' : 'out';
-                        $mutation->quantity = abs($opname->difference) / ($item->weight ?? 1);
-                        $mutation->mutation_date = Carbon::create($this->year, $this->month, 1)->format('Y-m-d');
-                        $mutation->transaction_category = 'Penyesuaian Opname';
-                        $mutation->notes = 'Stok Awal (Opname): ' . ($this->notes[$item->id] ?? '-');
-                        
-                        if (!$mutation->exists) {
-                            $mutation->user_id = auth()->id();
-                            $mutation->created_at = Carbon::create($this->year, $this->month, 1)->startOfDay();
+                        $diffPieces = abs($opname->difference) / $weight;
+                        if ($diffPieces > 0) {
+                            $mutation->type = $opname->difference > 0 ? 'in' : 'out';
+                            $mutation->quantity = $diffPieces;
+                            $mutation->mutation_date = $opnameDate;
+                            $mutation->transaction_category = 'Penyesuaian Opname';
+                            $mutation->notes = 'Stok Awal (Opname): ' . ($this->notes[$item->id] ?? '-');
+                            
+                            if (!$mutation->exists) {
+                                $mutation->user_id = auth()->id();
+                                $mutation->created_at = Carbon::create($this->year, $this->month, 1)->startOfDay();
+                            }
+                            $mutation->save();
+                        } elseif ($mutation->exists) {
+                            $mutation->delete();
                         }
-                        $mutation->save();
                     }
                 }
             });

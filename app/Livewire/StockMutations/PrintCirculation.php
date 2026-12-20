@@ -64,35 +64,51 @@ class PrintCirculation extends Component
         }
         $itemIds = $items->pluck('id')->toArray();
 
-        // 1. Initial stocks
+        // 1. Initial stocks (konsisten dengan StockMutations/Show.php: seluruh mutasi sebelum tgl 1)
         $initialQuery = StockMutation::query();
         if (!$this->isGlobal) {
             $initialQuery->where('warehouse_id', $this->warehouse->id);
         }
         $initialStocks = $initialQuery
             ->whereIn('item_id', $itemIds)
-            ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+            ->where(function ($q) use ($startOfMonth) {
+                $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+                  ->orWhere(function ($sub) use ($startOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->where('created_at', '<', $startOfMonth);
+                  });
+            })
             ->selectRaw('item_id, SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
             ->groupBy('item_id')
             ->pluck('balance', 'item_id')
             ->toArray();
 
-        // 2. Monthly mutations
+        // 2. Monthly mutations (kecuali penyesuaian opname agar konsisten dengan layar)
         $mutQuery = StockMutation::query();
         if (!$this->isGlobal) {
             $mutQuery->where('warehouse_id', $this->warehouse->id);
         }
         $mutations = $mutQuery
             ->whereIn('item_id', $itemIds)
-            ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
-            ->groupBy('item_id', 'mutation_date', 'type')
+            ->where(function ($q) {
+                $q->whereNull('reference_type')
+                  ->orWhere('reference_type', '!=', StockOpname::class);
+            })
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                  ->orWhere(function ($sub) use ($startOfMonth, $endOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->whereBetween('created_at', [$startOfMonth, $endOfMonth]);
+                  });
+            })
+            ->selectRaw('item_id, COALESCE(mutation_date, DATE(created_at)) as effective_date, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'effective_date', 'type')
             ->get();
 
         $matrixIn = [];
         $matrixOut = [];
         foreach ($mutations as $m) {
-            $day = (int) Carbon::parse($m->mutation_date)->format('j');
+            $day = (int) Carbon::parse($m->effective_date)->format('j');
             if ($m->type === 'in') {
                 $matrixIn[$day][$m->item_id] = (float) $m->total_qty;
             } elseif ($m->type === 'out') {

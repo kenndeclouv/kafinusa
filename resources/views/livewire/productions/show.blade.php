@@ -77,6 +77,7 @@
                                     @foreach($this->result_items as $item)
                                         <td class="px-1 py-1.5">
                                             <input type="number" step="0.01" min="0" wire:key="res-{{ $teamId }}-{{ $item->id }}" wire:model.live.blur="grid.{{ $teamId }}.results.{{ $item->id }}"
+                                                x-on:keydown.enter.prevent="$el.blur()"
                                                 class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-accent focus:ring-1 focus:ring-accent rounded-md transition-all py-1.5 text-[15px]"
                                                 placeholder="" />
                                         </td>

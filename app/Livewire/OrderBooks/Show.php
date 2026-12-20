@@ -238,7 +238,9 @@ class Show extends Component
 
         $this->validate();
 
-        DB::transaction(function () {
+        $blockedReason = null;
+
+        DB::transaction(function () use (&$blockedReason) {
             // Retrieve all selected items to calculate weight
             $itemIds = collect($this->orderItems)->pluck('item_id')->toArray();
             $itemsFromDb = Item::whereIn('id', $itemIds)->get()->keyBy('id');
@@ -252,25 +254,80 @@ class Show extends Component
             }
 
             if ($this->editingOrderId) {
-                $order = Order::findOrFail($this->editingOrderId);
+                $order = Order::where('order_book_id', $this->orderBook->id)->findOrFail($this->editingOrderId);
+                $oldItems = $order->orderItems()->get();
+                $oldItemIds = $oldItems->pluck('id');
+
+                if ($oldItemIds->isNotEmpty()) {
+                    $hasShippedBatch = \App\Models\ShipmentPlanItem::whereIn('order_item_id', $oldItemIds)
+                        ->whereHas('shipmentPlan.batches', function ($q) {
+                            $q->where('status', 'shipped')
+                              ->whereColumn('shipment_batches.batch_number', 'shipment_plan_items.batch_number');
+                        })
+                        ->exists();
+
+                    if ($hasShippedBatch) {
+                        $blockedReason = 'Pesanan ini memiliki muatan yang sudah terkirim dan memotong stok gudang, sehingga tidak dapat diubah.';
+                        return;
+                    }
+                }
+
                 $order->update([
                     'customer_id' => $this->customer_id,
                     'total_calculated_weight' => $totalWeight,
                 ]);
-                
-                // Remove old shipment plan items & order items before re-inserting
-                $oldItemIds = $order->orderItems()->pluck('id');
-                if ($oldItemIds->isNotEmpty()) {
-                    \App\Models\ShipmentPlanItem::whereIn('order_item_id', $oldItemIds)->delete();
+
+                // Update/pertahankan OrderItem yang sama berdasarkan item_id agar rencana muatan & cek G/S tidak hilang
+                $oldItemsByItemId = $oldItems->groupBy('item_id');
+                $keptOrderItemIds = [];
+
+                foreach ($this->orderItems as $itemData) {
+                    $dbItem = $itemsFromDb->get($itemData['item_id']);
+                    $price = 0;
+
+                    if ($dbItem && $dbItem->prices) {
+                        $priceTypeKey = $itemData['price_type'] ?? 'umum';
+                        $price = $dbItem->prices[$priceTypeKey] ?? 0;
+                        if ($price == 0) {
+                            $price = $dbItem->prices['umum'] ?? 0;
+                        }
+                    }
+
+                    $existingOrderItem = $oldItemsByItemId->get($itemData['item_id'])?->shift();
+                    if ($existingOrderItem) {
+                        $existingOrderItem->update([
+                            'quantity' => $itemData['quantity'],
+                            'price' => $price,
+                            'price_type' => $itemData['price_type'] ?? 'umum',
+                        ]);
+                        $keptOrderItemIds[] = $existingOrderItem->id;
+                    } else {
+                        $created = OrderItem::create([
+                            'order_id' => $order->id,
+                            'item_id' => $itemData['item_id'],
+                            'quantity' => $itemData['quantity'],
+                            'price' => $price,
+                            'price_type' => $itemData['price_type'] ?? 'umum',
+                        ]);
+                        $keptOrderItemIds[] = $created->id;
+                    }
                 }
-                $order->orderItems()->delete();
-            } else {
-                $order = Order::create([
-                    'order_book_id' => $this->orderBook->id,
-                    'customer_id' => $this->customer_id,
-                    'total_calculated_weight' => $totalWeight,
-                ]);
+
+                $removedIds = $oldItemIds->diff($keptOrderItemIds);
+                if ($removedIds->isNotEmpty()) {
+                    \App\Models\ShipmentPlanItem::whereIn('order_item_id', $removedIds)->delete();
+                    OrderItem::whereIn('id', $removedIds)->delete();
+                }
+
+                $this->orderBook->touch();
+                return;
             }
+
+            $order = Order::create([
+                'order_book_id' => $this->orderBook->id,
+                'customer_id' => $this->customer_id,
+                'total_calculated_weight' => $totalWeight,
+            ]);
 
             foreach ($this->orderItems as $itemData) {
                 $dbItem = $itemsFromDb->get($itemData['item_id']);
@@ -296,6 +353,11 @@ class Show extends Component
             $this->orderBook->touch();
         });
 
+        if ($blockedReason) {
+            Flux::toast(heading: 'Tidak Dapat Diubah', text: $blockedReason, variant: 'danger');
+            return;
+        }
+
         $this->modal('create-order-modal')->close();
         Flux::toast(heading: 'Success', text: $this->editingOrderId ? 'Pesanan berhasil diperbarui.' : 'Pesanan berhasil ditambahkan.', variant: 'success');
     }
@@ -310,16 +372,35 @@ class Show extends Component
             return;
         }
 
-        DB::transaction(function () use ($id) {
+        $blocked = false;
+
+        DB::transaction(function () use ($id, &$blocked) {
             $order = Order::where('order_book_id', $this->orderBook->id)->findOrFail($id);
             $orderItemIds = $order->orderItems()->pluck('id');
             if ($orderItemIds->isNotEmpty()) {
+                $hasShippedBatch = \App\Models\ShipmentPlanItem::whereIn('order_item_id', $orderItemIds)
+                    ->whereHas('shipmentPlan.batches', function ($q) {
+                        $q->where('status', 'shipped')
+                          ->whereColumn('shipment_batches.batch_number', 'shipment_plan_items.batch_number');
+                    })
+                    ->exists();
+
+                if ($hasShippedBatch) {
+                    $blocked = true;
+                    return;
+                }
+
                 \App\Models\ShipmentPlanItem::whereIn('order_item_id', $orderItemIds)->delete();
                 $order->orderItems()->delete();
             }
             $order->delete();
             $this->orderBook->touch();
         });
+
+        if ($blocked) {
+            Flux::toast(heading: 'Tidak Dapat Dihapus', text: 'Pesanan ini memiliki muatan yang sudah terkirim dan memotong stok gudang.', variant: 'danger');
+            return;
+        }
 
         Flux::toast(heading: 'Success', text: 'Pesanan berhasil dihapus.', variant: 'success');
     }

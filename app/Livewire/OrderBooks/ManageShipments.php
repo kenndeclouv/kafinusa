@@ -78,18 +78,41 @@ class ManageShipments extends Component
             $this->totalBatches = $plan->total_batches;
             $plannedItemIds = $plan->items->pluck('order_item_id')->toArray();
 
-            // Pre-initialize all items to 0 for all batches to ensure Alpine JS reactivity
+            // Tentukan batch default untuk item baru: pilih batch pending pertama,
+            // atau buat batch baru jika semua batch yang ada sudah terkirim (shipped).
+            $defaultBatchForNewItem = 1;
+            $hasNewUnplannedItem = false;
             $orders = Order::where('order_book_id', $this->orderBook->id)->with('orderItems')->get();
+            foreach ($orders as $order) {
+                foreach ($order->orderItems as $orderItem) {
+                    if (!in_array($orderItem->id, $plannedItemIds)) {
+                        $hasNewUnplannedItem = true;
+                        break 2;
+                    }
+                }
+            }
+
+            if ($hasNewUnplannedItem) {
+                $pendingBatch = $plan->batches->where('status', '!=', 'shipped')->sortBy('batch_number')->first();
+                if ($pendingBatch) {
+                    $defaultBatchForNewItem = (int) $pendingBatch->batch_number;
+                } elseif ($plan->batches->where('status', 'shipped')->isNotEmpty()) {
+                    $this->totalBatches = max($this->totalBatches, (int) $plan->batches->max('batch_number')) + 1;
+                    $defaultBatchForNewItem = $this->totalBatches;
+                }
+            }
+
+            // Pre-initialize all items to 0 for all batches to ensure Alpine JS reactivity
             $validOrderItemIds = [];
             foreach ($orders as $order) {
                 foreach ($order->orderItems as $orderItem) {
                     $validOrderItemIds[] = $orderItem->id;
                     if (!in_array($orderItem->id, $plannedItemIds)) {
-                        // New item added after plan was created: default to Batch 1
-                        $this->assignments[$orderItem->id][1] = $orderItem->quantity;
-                        for ($b = 2; $b <= max($this->totalBatches, 5); $b++) {
+                        // New item added after plan was created: assign to pending/new batch
+                        for ($b = 1; $b <= max($this->totalBatches, 5); $b++) {
                             $this->assignments[$orderItem->id][$b] = 0;
                         }
+                        $this->assignments[$orderItem->id][$defaultBatchForNewItem] = $orderItem->quantity;
                     } else {
                         // Item exists in plan: initialize all to 0 first
                         for ($b = 1; $b <= max($this->totalBatches, 5); $b++) {
@@ -198,6 +221,18 @@ class ManageShipments extends Component
     {
         if ($this->totalBatches <= 1) return;
 
+        // Cegah penghapusan / pergeseran nomor batch yang sudah terkirim (shipped)
+        if (($this->batchStatuses[$batchNumber] ?? 'pending') === 'shipped') {
+            Flux::toast(heading: 'Tidak Dapat Dihapus', text: "Muatan {$batchNumber} sudah terkirim dan memotong stok gudang.", variant: 'danger');
+            return;
+        }
+        for ($b = $batchNumber + 1; $b <= $this->totalBatches; $b++) {
+            if (($this->batchStatuses[$b] ?? 'pending') === 'shipped') {
+                Flux::toast(heading: 'Tidak Dapat Dihapus', text: "Tidak dapat menghapus Muatan {$batchNumber} karena Muatan {$b} sudah terkirim.", variant: 'danger');
+                return;
+            }
+        }
+
         // Pindah semua qty dari batch yang dihapus ke batch 1
         foreach ($this->assignments as $orderItemId => $batches) {
             $qty = $batches[$batchNumber] ?? 0;
@@ -284,7 +319,7 @@ class ManageShipments extends Component
         }
     }
 
-    public function save($type = 'summary'): void
+    public function save($type = 'summary'): bool
     {
         // Validasi: total qty per order item harus sama dengan quantity aslinya
         $orders = Order::where('order_book_id', $this->orderBook->id)
@@ -302,7 +337,7 @@ class ManageShipments extends Component
                         text: "Total muatan untuk item {$itemName} (customer: {$customerName}) tidak sama dengan jumlah pesanan ({$orderItem->quantity}). Total saat ini: {$totalAssigned}.",
                         variant: 'danger'
                     );
-                    return;
+                    return false;
                 }
             }
         }
@@ -368,11 +403,18 @@ class ManageShipments extends Component
                 }
             }
             
-            // Hapus batch yang sudah tidak ada
+            // Hapus batch yang sudah tidak ada (kecuali yang sudah shipped!)
             if ($plan) {
-                $plan->batches()->whereNotIn('batch_number', $validBatchNumbers)->delete();
+                $plan->batches()
+                    ->whereNotIn('batch_number', $validBatchNumbers)
+                    ->where('status', '!=', 'shipped')
+                    ->delete();
             }
         });
+
+        if ($type === 'silent') {
+            return true;
+        }
 
         if ($type === 'nota') {
             $this->redirect(route('order-books.shipments.notas', $this->orderBook), navigate: true);
@@ -381,6 +423,8 @@ class ManageShipments extends Component
         } else {
             $this->redirect(route('order-books.shipments.print', $this->orderBook), navigate: true);
         }
+
+        return true;
     }
 
     public function openShippingModal(int $batchNumber): void
@@ -416,23 +460,41 @@ class ManageShipments extends Component
             return;
         }
 
-        // 1. Validasi dulu apakah assignmennya udah di save
-        // Untuk aman, kita save dulu
-        $this->save('silent');
+        // 1. Simpan dulu tanpa redirect; hentikan jika validasi gagal
+        if (!$this->save('silent')) {
+            return;
+        }
 
         // Reload the plan
         $plan = $this->orderBook->shipmentPlan()->with(['items', 'batches'])->first();
-        $batch = $plan->batches->where('batch_number', $batchNumber)->first();
-
-        if (!$batch || $batch->status === 'shipped') {
-            return; // already shipped
+        if (!$plan) {
+            return;
         }
 
-        // Lakukan pemotongan stok
+        $batch = $plan->batches->where('batch_number', $batchNumber)->first();
+        if (!$batch) {
+            return;
+        }
+
+        // Lakukan pemotongan stok (dengan lockForUpdate di dalam transaksi)
         try {
-            DB::transaction(function () use ($plan, $batch, $warehouseId, $date) {
-                $this->processShipmentBatch($plan, $batch, $warehouseId, $date);
+            $processed = DB::transaction(function () use ($plan, $batch, $warehouseId, $date) {
+                $lockedBatch = ShipmentBatch::where('id', $batch->id)->lockForUpdate()->first();
+                if (!$lockedBatch || $lockedBatch->status === 'shipped') {
+                    return false;
+                }
+                $this->processShipmentBatch($plan, $lockedBatch, $warehouseId, $date);
+                return true;
             });
+
+            if (!$processed) {
+                Flux::toast(
+                    heading: 'Sudah Terkirim',
+                    text: "Muatan {$batchNumber} sudah pernah dikirim dan dipotong stok.",
+                    variant: 'warning'
+                );
+                return;
+            }
             
             Flux::modal('shipping-modal')->close();
 
@@ -451,17 +513,35 @@ class ManageShipments extends Component
         }
     }
 
+    protected function isPetisItem(?Item $item): bool
+    {
+        if (!$item) {
+            return false;
+        }
+
+        return strtolower($item->category?->name ?? '') === 'petis';
+    }
+
     protected function processShipmentBatch($plan, $batch, $warehouseId, $date)
     {
         $petisWarehouse = Warehouse::where('name', 'Gudang Petis')->first();
         $petisWarehouseId = $petisWarehouse?->id;
 
-        $petisKalengItem = Item::where('item_category_id', 5)->where('name', 'KI')->first()
-            ?? Item::where('code', 'like', '%032%')->first();
-        $petisRefillItem = Item::where('item_category_id', 5)->where('name', 'Rf')->first()
-            ?? Item::where('code', 'like', '%033%')->first();
+        $petisCategory = \App\Models\ItemCategory::where('name', 'PETIS')
+            ->orWhereRaw('LOWER(name) = ?', ['petis'])
+            ->first();
 
-        $itemsInBatch = $plan->items->where('batch_number', $batch->batch_number);
+        $petisKalengItem = $petisCategory
+            ? Item::where('item_category_id', $petisCategory->id)->where('name', 'KI')->first()
+            : null;
+        $petisKalengItem ??= Item::where('code', 'like', '%032%')->first();
+
+        $petisRefillItem = $petisCategory
+            ? Item::where('item_category_id', $petisCategory->id)->where('name', 'Rf')->first()
+            : null;
+        $petisRefillItem ??= Item::where('code', 'like', '%033%')->first();
+
+        $itemsInBatch = $plan->items()->where('batch_number', $batch->batch_number)->get();
         $groupedItems = [];
         $groupedReturns = [];
 
@@ -498,7 +578,7 @@ class ManageShipments extends Component
             if ($fullQty <= 0) continue;
 
             $item = Item::with('category')->find($itemId);
-            $isPetis = ($item && ($item->item_category_id == 5 || strtolower($item->category?->name ?? '') === 'petis'));
+            $isPetis = $this->isPetisItem($item);
 
             // Jika petis, otomatis potong dari Gudang Petis secara independen
             $effectiveWarehouseId = ($isPetis && $petisWarehouseId) ? $petisWarehouseId : $warehouseId;
@@ -608,7 +688,9 @@ class ManageShipments extends Component
             return;
         }
 
-        $this->save('silent');
+        if (!$this->save('silent')) {
+            return;
+        }
         $plan = $this->orderBook->shipmentPlan()->with(['items', 'batches'])->first();
         if (!$plan) return;
 
@@ -616,7 +698,12 @@ class ManageShipments extends Component
         
         try {
             DB::transaction(function () use ($plan, $warehouseId, $date, &$shippedCount) {
-                foreach ($plan->batches as $batch) {
+                $batches = ShipmentBatch::where('shipment_plan_id', $plan->id)
+                    ->orderBy('batch_number')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($batches as $batch) {
                     $batchDate = $batch->shipment_date ? $batch->shipment_date->format('Y-m-d') : $this->orderBook->book_date->format('Y-m-d');
                     if ($batch->status !== 'shipped' && $batchDate === $this->orderBook->book_date->format('Y-m-d')) {
                         $this->processShipmentBatch($plan, $batch, $warehouseId, $date);

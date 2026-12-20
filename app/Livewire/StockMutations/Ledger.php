@@ -94,34 +94,38 @@ class Ledger extends Component
         
         try {
             \DB::transaction(function () use ($mutation) {
-                // Revert old quantity
-                $stock = \App\Models\WarehouseStock::where('warehouse_id', $mutation->warehouse_id)
-                    ->where('item_id', $mutation->item_id)
+                $lockedMutation = StockMutation::where('id', $mutation->id)->lockForUpdate()->first();
+                if (!$lockedMutation) {
+                    return;
+                }
+
+                // Revert old quantity (current_stock & physical_stock)
+                $stock = \App\Models\WarehouseStock::where('warehouse_id', $lockedMutation->warehouse_id)
+                    ->where('item_id', $lockedMutation->item_id)
                     ->lockForUpdate()
                     ->first();
 
-                if ($stock) {
-                    if ($mutation->type === 'in') {
-                        $stock->current_stock -= $mutation->quantity;
-                    } elseif ($mutation->type === 'out') {
-                        $stock->current_stock += $mutation->quantity;
+                if ($stock && $lockedMutation->type !== 'adjustment') {
+                    if ($lockedMutation->type === 'in') {
+                        $stock->current_stock -= $lockedMutation->quantity;
+                        $stock->physical_stock -= $lockedMutation->quantity;
+                    } elseif ($lockedMutation->type === 'out') {
+                        $stock->current_stock += $lockedMutation->quantity;
+                        $stock->physical_stock += $lockedMutation->quantity;
                     }
-                    // For adjustment, we can't easily revert because adjustment just overrides stock.
-                    // But if it's an adjustment, this simplified CRUD will just let them change the number?
-                    // Actually, if it's an adjustment, the quantity is the absolute value.
-                    // Let's keep it simple: only adjust 'in' and 'out'.
-                    if ($mutation->type !== 'adjustment') {
-                        // Apply new quantity
-                        if ($mutation->type === 'in') {
-                            $stock->current_stock += $this->editQuantity;
-                        } elseif ($mutation->type === 'out') {
-                            $stock->current_stock -= $this->editQuantity;
-                        }
-                        $stock->save();
+
+                    // Apply new quantity
+                    if ($lockedMutation->type === 'in') {
+                        $stock->current_stock += $this->editQuantity;
+                        $stock->physical_stock += $this->editQuantity;
+                    } elseif ($lockedMutation->type === 'out') {
+                        $stock->current_stock -= $this->editQuantity;
+                        $stock->physical_stock -= $this->editQuantity;
                     }
+                    $stock->save();
                 }
 
-                $mutation->update([
+                $lockedMutation->update([
                     'quantity' => $this->editQuantity,
                     'notes' => $this->editNotes,
                 ]);
@@ -143,21 +147,28 @@ class Ledger extends Component
         
         try {
             \DB::transaction(function () use ($mutation) {
-                $stock = \App\Models\WarehouseStock::where('warehouse_id', $mutation->warehouse_id)
-                    ->where('item_id', $mutation->item_id)
+                $lockedMutation = StockMutation::where('id', $mutation->id)->lockForUpdate()->first();
+                if (!$lockedMutation) {
+                    return;
+                }
+
+                $stock = \App\Models\WarehouseStock::where('warehouse_id', $lockedMutation->warehouse_id)
+                    ->where('item_id', $lockedMutation->item_id)
                     ->lockForUpdate()
                     ->first();
 
-                if ($stock && $mutation->type !== 'adjustment') {
-                    if ($mutation->type === 'in') {
-                        $stock->current_stock -= $mutation->quantity;
-                    } elseif ($mutation->type === 'out') {
-                        $stock->current_stock += $mutation->quantity;
+                if ($stock && $lockedMutation->type !== 'adjustment') {
+                    if ($lockedMutation->type === 'in') {
+                        $stock->current_stock -= $lockedMutation->quantity;
+                        $stock->physical_stock -= $lockedMutation->quantity;
+                    } elseif ($lockedMutation->type === 'out') {
+                        $stock->current_stock += $lockedMutation->quantity;
+                        $stock->physical_stock += $lockedMutation->quantity;
                     }
                     $stock->save();
                 }
 
-                $mutation->delete();
+                $lockedMutation->delete();
             });
 
             \Flux::toast(heading: 'Berhasil', text: 'Mutasi stok berhasil dihapus.', variant: 'success');

@@ -222,9 +222,15 @@ class PrintShipments extends Component
     protected function applyReturnChange(int $itemId, int $batchNumber, int $newRetValue): int
     {
         return DB::transaction(function () use ($itemId, $batchNumber, $newRetValue) {
+            // Kunci ShipmentBatch agar blur & klik tombol "Simpan Retur" bersamaan tidak menggandakan delta
+            $batchObj = ShipmentBatch::where('shipment_plan_id', $this->plan->id)
+                ->where('batch_number', $batchNumber)
+                ->lockForUpdate()
+                ->first();
+
             $planItems = $this->plan->items()->whereHas('orderItem', function($q) use ($itemId) {
                 $q->where('item_id', $itemId);
-            })->where('batch_number', $batchNumber)->get();
+            })->where('batch_number', $batchNumber)->lockForUpdate()->get();
 
             $maxMuatan = (int) $planItems->sum('quantity');
             $newRetValue = min(max(0, $newRetValue), $maxMuatan);
@@ -252,7 +258,6 @@ class PrintShipments extends Component
             $this->returns[$itemId][$batchNumber] = $newRetValue ?: '';
 
             // If batch is already shipped, automatically adjust warehouse stock and record mutation
-            $batchObj = $this->plan->batches->where('batch_number', $batchNumber)->first();
             if ($batchObj && $batchObj->status === 'shipped') {
                 $this->syncStockAndMutationForReturn($itemId, $batchObj, $delta);
             }
@@ -283,13 +288,14 @@ class PrintShipments extends Component
                 ->first();
 
             $oldRetValue = (int) ($record?->quantity ?? 0);
+            $oldEntryDate = $record?->return_date?->format('Y-m-d');
             $delta = $newRetValue - $oldRetValue;
 
             if ($delta === 0) {
                 return 0;
             }
 
-            $effectiveDate = $this->returnDate ?: ($record?->return_date?->format('Y-m-d') ?? now()->format('Y-m-d'));
+            $effectiveDate = $this->returnDate ?: ($oldEntryDate ?? now()->format('Y-m-d'));
 
             if ($newRetValue > 0) {
                 if ($record) {
@@ -369,16 +375,40 @@ class PrintShipments extends Component
                 $mutation->save();
             }
 
-            // 2. Sinkronkan ke PetisRawMaterialEntry (type = purchase) agar langsung muncul di Bahan Baku Petis
-            $entryDate = $record?->return_date?->format('Y-m-d') ?? $effectiveDate;
+            // 2. Sinkronkan ke PetisRawMaterialEntry (kurangi di tanggal lama jika tanggal berubah, lalu tambah di tanggal baru)
+            if ($oldEntryDate && $oldEntryDate !== $effectiveDate && $oldRetValue > 0) {
+                $oldEntry = PetisRawMaterialEntry::where('warehouse_id', $petisWarehouse->id)
+                    ->where('item_id', $itemId)
+                    ->whereDate('date', $oldEntryDate)
+                    ->where('type', PetisRawMaterialEntry::TYPE_PURCHASE)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($oldEntry) {
+                    $adjustedOldQty = (float) $oldEntry->quantity - $oldRetValue;
+                    if ($adjustedOldQty > 0) {
+                        $oldEntry->update([
+                            'quantity' => $adjustedOldQty,
+                            'user_id' => auth()->id() ?? 1,
+                        ]);
+                    } else {
+                        $oldEntry->delete();
+                    }
+                }
+
+                $entryDelta = $newRetValue;
+            } else {
+                $entryDelta = $delta;
+            }
+
             $entry = PetisRawMaterialEntry::where('warehouse_id', $petisWarehouse->id)
                 ->where('item_id', $itemId)
-                ->whereDate('date', $entryDate)
+                ->whereDate('date', $effectiveDate)
                 ->where('type', PetisRawMaterialEntry::TYPE_PURCHASE)
                 ->lockForUpdate()
                 ->first();
 
-            $newEntryQty = (float) ($entry?->quantity ?? 0) + $delta;
+            $newEntryQty = (float) ($entry?->quantity ?? 0) + $entryDelta;
             if ($newEntryQty > 0) {
                 if ($entry) {
                     $entry->update([
@@ -389,7 +419,7 @@ class PrintShipments extends Component
                     PetisRawMaterialEntry::create([
                         'warehouse_id' => $petisWarehouse->id,
                         'item_id' => $itemId,
-                        'date' => $entryDate,
+                        'date' => $effectiveDate,
                         'type' => PetisRawMaterialEntry::TYPE_PURCHASE,
                         'quantity' => $newEntryQty,
                         'notes' => "Retur dari Pasar {$marketName} (Muatan {$batchNumber})",
@@ -425,7 +455,7 @@ class PrintShipments extends Component
         $item = Item::with('category')->find($itemId);
         if (!$item) return;
 
-        $isPetis = ($item->item_category_id == 5 || strtolower($item->category?->name ?? '') === 'petis');
+        $isPetis = strtolower($item->category?->name ?? '') === 'petis';
         $petisWarehouse = Warehouse::where('name', 'Gudang Petis')->first();
         $petisWarehouseId = $petisWarehouse?->id;
 
@@ -495,10 +525,19 @@ class PrintShipments extends Component
 
             // Sinkronkan PetisSale jika item adalah petis
             if ($isPetis && $petisWarehouseId) {
-                $petisKalengItem = Item::where('item_category_id', 5)->where('name', 'KI')->first()
-                    ?? Item::where('code', 'like', '%032%')->first();
-                $petisRefillItem = Item::where('item_category_id', 5)->where('name', 'Rf')->first()
-                    ?? Item::where('code', 'like', '%033%')->first();
+                $petisCategory = ItemCategory::where('name', 'PETIS')
+                    ->orWhereRaw('LOWER(name) = ?', ['petis'])
+                    ->first();
+
+                $petisKalengItem = $petisCategory
+                    ? Item::where('item_category_id', $petisCategory->id)->where('name', 'KI')->first()
+                    : null;
+                $petisKalengItem ??= Item::where('code', 'like', '%032%')->first();
+
+                $petisRefillItem = $petisCategory
+                    ? Item::where('item_category_id', $petisCategory->id)->where('name', 'Rf')->first()
+                    : null;
+                $petisRefillItem ??= Item::where('code', 'like', '%033%')->first();
 
                 $petisSale = PetisSale::firstOrNew([
                     'warehouse_id' => $petisWarehouseId,

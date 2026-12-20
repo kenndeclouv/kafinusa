@@ -292,29 +292,51 @@ class RawMaterials extends Component
 
         $startOfMonth = Carbon::parse($this->month . '-01')->startOfMonth();
         $date = $startOfMonth->copy()->day((int) $day)->format('Y-m-d');
-        $qty = (float) ($value ?: 0);
+        $qty = max(0, (float) ($value ?: 0));
 
-        if ($qty > 0) {
-            PetisRawMaterialEntry::updateOrCreate(
-                [
-                    'warehouse_id' => $this->warehouse_id,
-                    'item_id' => $itemId,
-                    'date' => $date,
-                    'type' => $type,
-                ],
-                [
-                    'quantity' => $qty,
-                    'user_id' => auth()->id(),
-                ]
-            );
-        } else {
-            PetisRawMaterialEntry::where([
+        \Illuminate\Support\Facades\DB::transaction(function () use ($type, $itemId, $date, $qty) {
+            $entry = PetisRawMaterialEntry::where([
                 'warehouse_id' => $this->warehouse_id,
                 'item_id' => $itemId,
                 'date' => $date,
                 'type' => $type,
-            ])->delete();
-        }
+            ])->lockForUpdate()->first();
+
+            $oldQty = (float) ($entry?->quantity ?? 0);
+            $delta = $qty - $oldQty;
+
+            if ($qty > 0) {
+                if ($entry) {
+                    $entry->update([
+                        'quantity' => $qty,
+                        'user_id' => auth()->id(),
+                    ]);
+                } else {
+                    PetisRawMaterialEntry::create([
+                        'warehouse_id' => $this->warehouse_id,
+                        'item_id' => $itemId,
+                        'date' => $date,
+                        'type' => $type,
+                        'quantity' => $qty,
+                        'user_id' => auth()->id(),
+                    ]);
+                }
+            } elseif ($entry) {
+                $entry->delete();
+            }
+
+            if ($delta != 0) {
+                $signedDelta = $type === PetisRawMaterialEntry::TYPE_PURCHASE ? $delta : -$delta;
+                $stock = \App\Models\WarehouseStock::firstOrCreate(
+                    ['warehouse_id' => $this->warehouse_id, 'item_id' => $itemId],
+                    ['current_stock' => 0, 'physical_stock' => 0]
+                );
+                $stock = \App\Models\WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+                $stock->current_stock += $signedDelta;
+                $stock->physical_stock += $signedDelta;
+                $stock->save();
+            }
+        });
     }
 
     public function saveOpnameCell($day, $itemId, $value)

@@ -611,14 +611,19 @@ class Show extends Component
                 $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $item->id)
                     ->where('mutation_date', $this->selectedDate)
-                    ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->where(function ($q) {
+                        $q->whereNull('transaction_category')
+                          ->orWhereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks']);
+                    })
                     ->where('type', 'in')
+                    ->lockForUpdate()
                     ->sum('quantity');
 
                 $existingDailyIn = StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $item->id)
                     ->where('mutation_date', $this->selectedDate)
                     ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->lockForUpdate()
                     ->first();
 
                 $targetDailyIn = max(0, $desiredIn - $otherIn);
@@ -651,6 +656,7 @@ class Show extends Component
                     );
                     $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                     $stock->current_stock += $deltaIn;
+                    $stock->physical_stock += $deltaIn;
                     $stock->save();
                 }
 
@@ -661,14 +667,19 @@ class Show extends Component
                 $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $item->id)
                     ->where('mutation_date', $this->selectedDate)
-                    ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->where(function ($q) {
+                        $q->whereNull('transaction_category')
+                          ->orWhereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks']);
+                    })
                     ->where('type', 'out')
+                    ->lockForUpdate()
                     ->sum('quantity');
 
                 $existingDailyOut = StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $item->id)
                     ->where('mutation_date', $this->selectedDate)
                     ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->lockForUpdate()
                     ->first();
 
                 $targetDailyOut = max(0, $desiredOut - $otherOut);
@@ -701,6 +712,7 @@ class Show extends Component
                     );
                     $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                     $stock->current_stock -= $deltaOut;
+                    $stock->physical_stock -= $deltaOut;
                     $stock->save();
                 }
 
@@ -808,24 +820,36 @@ class Show extends Component
 
             DB::transaction(function () use ($day, $itemId, $targetDate, $value) {
                 if ($value !== '' && $value !== null) {
+                    unset($this->monthlyCirculationData);
                     $circData = $this->monthlyCirculationData;
                     $book = (float) ($circData['daily_book'][(int) $day][$itemId] ?? 0);
                     $actual = (float) $value;
                     $diff = $actual - $book;
 
-                    StockOpname::updateOrCreate(
-                        [
-                            'warehouse_id' => $this->warehouse->id,
-                            'item_id' => (int) $itemId,
-                            'date' => $targetDate,
-                        ],
-                        [
+                    $existingOpname = StockOpname::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_id', (int) $itemId)
+                        ->where('date', $targetDate)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($existingOpname) {
+                        $existingOpname->update([
                             'system_stock' => $book,
                             'actual_stock' => $actual,
                             'difference' => $diff,
                             'recorded_by_id' => auth()->id(),
-                        ]
-                    );
+                        ]);
+                    } else {
+                        StockOpname::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => (int) $itemId,
+                            'date' => $targetDate,
+                            'system_stock' => $book,
+                            'actual_stock' => $actual,
+                            'difference' => $diff,
+                            'recorded_by_id' => auth()->id(),
+                        ]);
+                    }
 
                     if ($targetDate === Carbon::today()->format('Y-m-d')) {
                         $stock = WarehouseStock::firstOrCreate(
@@ -875,14 +899,19 @@ class Show extends Component
                 $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', (int) $itemId)
                     ->where('mutation_date', $targetDate)
-                    ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->where(function ($q) {
+                        $q->whereNull('transaction_category')
+                          ->orWhereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks']);
+                    })
                     ->where('type', 'in')
+                    ->lockForUpdate()
                     ->sum('quantity');
 
                 $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', (int) $itemId)
                     ->where('mutation_date', $targetDate)
                     ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                    ->lockForUpdate()
                     ->first();
 
                 $targetDailyIn = max(0, $desiredIn - $otherIn);
@@ -915,6 +944,7 @@ class Show extends Component
                     );
                     $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                     $stock->current_stock += $deltaIn;
+                    $stock->physical_stock += $deltaIn;
                     $stock->save();
                 }
             });
@@ -951,14 +981,19 @@ class Show extends Component
                 $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', (int) $itemId)
                     ->where('mutation_date', $targetDate)
-                    ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->where(function ($q) {
+                        $q->whereNull('transaction_category')
+                          ->orWhereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks']);
+                    })
                     ->where('type', 'out')
+                    ->lockForUpdate()
                     ->sum('quantity');
 
                 $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', (int) $itemId)
                     ->where('mutation_date', $targetDate)
                     ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                    ->lockForUpdate()
                     ->first();
 
                 $targetDailyOut = max(0, $desiredOut - $otherOut);
@@ -991,6 +1026,7 @@ class Show extends Component
                     );
                     $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                     $stock->current_stock -= $deltaOut;
+                    $stock->physical_stock -= $deltaOut;
                     $stock->save();
                 }
             });
@@ -1021,8 +1057,18 @@ class Show extends Component
             DB::transaction(function () use ($itemId, $startOfMonth, $prevDay, $desiredInitial) {
                 $otherBalance = (int) (StockMutation::where('warehouse_id', $this->warehouse->id)
                     ->where('item_id', $itemId)
-                    ->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
-                    ->where('transaction_category', '!=', 'Stok Awal Manual')
+                    ->where(function ($q) use ($startOfMonth) {
+                        $q->where('mutation_date', '<', $startOfMonth->format('Y-m-d'))
+                          ->orWhere(function ($sub) use ($startOfMonth) {
+                              $sub->whereNull('mutation_date')
+                                  ->where('created_at', '<', $startOfMonth);
+                          });
+                    })
+                    ->where(function ($q) {
+                        $q->whereNull('transaction_category')
+                          ->orWhere('transaction_category', '!=', 'Stok Awal Manual');
+                    })
+                    ->lockForUpdate()
                     ->selectRaw('SUM(CASE WHEN type = "in" THEN quantity ELSE -quantity END) as balance')
                     ->value('balance') ?? 0);
 
@@ -1030,6 +1076,7 @@ class Show extends Component
                     ->where('item_id', $itemId)
                     ->where('mutation_date', $prevDay)
                     ->where('transaction_category', 'Stok Awal Manual')
+                    ->lockForUpdate()
                     ->first();
 
                 $prevSigned = $existing ? ($existing->type === 'in' ? (int) $existing->quantity : -(int) $existing->quantity) : 0;
@@ -1064,6 +1111,7 @@ class Show extends Component
                     );
                     $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                     $stock->current_stock += $delta;
+                    $stock->physical_stock += $delta;
                     $stock->save();
                 }
             });
@@ -1113,13 +1161,23 @@ class Show extends Component
 
         $mutations = $this->scopeWarehouse(StockMutation::query())
             ->whereIn('item_id', $items)
-            ->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
-            ->selectRaw('item_id, mutation_date, type, SUM(quantity) as total_qty')
-            ->groupBy('item_id', 'mutation_date', 'type')
+            ->where(function ($q) {
+                $q->whereNull('reference_type')
+                  ->orWhere('reference_type', '!=', StockOpname::class);
+            })
+            ->where(function ($q) use ($startOfMonth, $endOfMonth) {
+                $q->whereBetween('mutation_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')])
+                  ->orWhere(function ($sub) use ($startOfMonth, $endOfMonth) {
+                      $sub->whereNull('mutation_date')
+                          ->whereBetween('created_at', [$startOfMonth, $endOfMonth]);
+                  });
+            })
+            ->selectRaw('item_id, COALESCE(mutation_date, DATE(created_at)) as effective_date, type, SUM(quantity) as total_qty')
+            ->groupBy('item_id', 'effective_date', 'type')
             ->get();
 
         foreach ($mutations as $m) {
-            $day = (int) Carbon::parse($m->mutation_date)->format('j');
+            $day = (int) Carbon::parse($m->effective_date)->format('j');
             $qty = (int) $m->total_qty;
             if ($m->type === 'in' && $qty > 0) {
                 $this->matrixInInputs["{$day}_{$m->item_id}"] = $qty;
@@ -1364,14 +1422,19 @@ class Show extends Component
                     $otherIn = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                         ->where('item_id', (int) $itemId)
                         ->where('mutation_date', $targetDate)
-                        ->whereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                        ->where(function ($q) {
+                            $q->whereNull('transaction_category')
+                              ->orWhereNotIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks']);
+                        })
                         ->where('type', 'in')
+                        ->lockForUpdate()
                         ->sum('quantity');
 
                     $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
                         ->where('item_id', (int) $itemId)
                         ->where('mutation_date', $targetDate)
                         ->whereIn('transaction_category', ['Input Masuk Harian', 'Input Masuk Matriks'])
+                        ->lockForUpdate()
                         ->first();
 
                     $targetDailyIn = max(0, $desiredIn - $otherIn);
@@ -1397,10 +1460,11 @@ class Show extends Component
                         $existing->delete();
                     }
 
-                    if ($targetDate === $today && $deltaIn != 0) {
+                    if ($deltaIn != 0) {
                         $stock = WarehouseStock::firstOrCreate(['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId], ['current_stock' => 0, 'physical_stock' => 0]);
                         $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                         $stock->current_stock += $deltaIn;
+                        $stock->physical_stock += $deltaIn;
                         $stock->save();
                     }
                 }
@@ -1442,14 +1506,19 @@ class Show extends Component
                     $otherOut = (int) StockMutation::where('warehouse_id', $this->warehouse->id)
                         ->where('item_id', (int) $itemId)
                         ->where('mutation_date', $targetDate)
-                        ->whereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                        ->where(function ($q) {
+                            $q->whereNull('transaction_category')
+                              ->orWhereNotIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks']);
+                        })
                         ->where('type', 'out')
+                        ->lockForUpdate()
                         ->sum('quantity');
 
                     $existing = StockMutation::where('warehouse_id', $this->warehouse->id)
                         ->where('item_id', (int) $itemId)
                         ->where('mutation_date', $targetDate)
                         ->whereIn('transaction_category', ['Input Keluar Harian', 'Input Keluar Matriks'])
+                        ->lockForUpdate()
                         ->first();
 
                     $targetDailyOut = max(0, $desiredOut - $otherOut);
@@ -1475,10 +1544,11 @@ class Show extends Component
                         $existing->delete();
                     }
 
-                    if ($targetDate === $today && $deltaOut != 0) {
+                    if ($deltaOut != 0) {
                         $stock = WarehouseStock::firstOrCreate(['warehouse_id' => $this->warehouse->id, 'item_id' => (int) $itemId], ['current_stock' => 0, 'physical_stock' => 0]);
                         $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
                         $stock->current_stock -= $deltaOut;
+                        $stock->physical_stock -= $deltaOut;
                         $stock->save();
                     }
                 }
@@ -1572,17 +1642,33 @@ class Show extends Component
                     'physical_stock' => $newPhysical,
                 ]);
 
-                StockMutation::create([
-                    'warehouse_id' => $this->warehouse->id,
-                    'item_id' => $this->item_id,
-                    'type' => $this->type,
-                    'quantity' => abs($mutationQuantity),
-                    'mutation_date' => $this->mutation_date,
-                    'sender_name' => $this->type === 'in' ? $this->sender_name : null,
-                    'transaction_category' => $this->type === 'out' ? $this->transaction_category : null,
-                    'notes' => $this->notes,
-                    'user_id' => auth()->id(),
-                ]);
+                if ($this->type === 'adjustment') {
+                    if ($mutationQuantity != 0) {
+                        StockMutation::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_id' => $this->item_id,
+                            'type' => $mutationQuantity > 0 ? 'in' : 'out',
+                            'quantity' => abs($mutationQuantity),
+                            'mutation_date' => $this->mutation_date,
+                            'sender_name' => null,
+                            'transaction_category' => 'Penyesuaian Manual',
+                            'notes' => trim('Penyesuaian stok fisik' . ($this->notes ? ': ' . $this->notes : '')),
+                            'user_id' => auth()->id(),
+                        ]);
+                    }
+                } else {
+                    StockMutation::create([
+                        'warehouse_id' => $this->warehouse->id,
+                        'item_id' => $this->item_id,
+                        'type' => $this->type,
+                        'quantity' => abs($mutationQuantity),
+                        'mutation_date' => $this->mutation_date,
+                        'sender_name' => $this->type === 'in' ? $this->sender_name : null,
+                        'transaction_category' => $this->type === 'out' ? $this->transaction_category : null,
+                        'notes' => $this->notes,
+                        'user_id' => auth()->id(),
+                    ]);
+                }
             });
 
             Cache::put('dashboard_cache_version', time());

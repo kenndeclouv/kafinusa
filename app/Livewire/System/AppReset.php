@@ -18,6 +18,110 @@ class AppReset extends Component
     public string $password = '';
     public bool $isResetting = false;
 
+    /** @var array<int, string> */
+    public array $selectedModules = [
+        'order_books',
+        'shipments',
+        'stock',
+        'productions',
+        'petis',
+        'backups',
+    ];
+
+    protected function moduleDefinitions(): array
+    {
+        return [
+            'order_books' => [
+                'label' => 'Buku Order & Pesanan Pelanggan',
+                'tables' => ['order_items', 'orders', 'order_books'],
+            ],
+            'shipments' => [
+                'label' => 'Rencana & Muatan Pengiriman',
+                'tables' => ['shipment_plan_items', 'shipment_petis_returns', 'shipment_plans', 'shipment_batches'],
+            ],
+            'stock' => [
+                'label' => 'Mutasi & Stok Persediaan Gudang',
+                'tables' => ['stock_mutations', 'stock_opnames', 'warehouse_stocks'],
+            ],
+            'productions' => [
+                'label' => 'Produksi Harian Pabrik Tahu',
+                'tables' => ['production_results', 'productions'],
+            ],
+            'petis' => [
+                'label' => 'Divisi Petis (Produksi & Penjualan)',
+                'tables' => [
+                    'petis_production_cookers',
+                    'petis_productions',
+                    'petis_sales',
+                    'petis_opnames',
+                    'petis_raw_material_entries',
+                    'petis_raw_material_initial_stocks',
+                ],
+            ],
+            'backups' => [
+                'label' => 'Arsip Tutup Buku Bulanan',
+                'tables' => ['monthly_backups'],
+            ],
+        ];
+    }
+
+    public function toggleModule(string $module): void
+    {
+        if (!array_key_exists($module, $this->moduleDefinitions())) {
+            return;
+        }
+
+        if (in_array($module, $this->selectedModules, true)) {
+            $this->selectedModules = array_values(array_diff($this->selectedModules, [$module]));
+        } else {
+            $this->selectedModules[] = $module;
+        }
+    }
+
+    public function selectAllModules(): void
+    {
+        $this->selectedModules = array_keys($this->moduleDefinitions());
+    }
+
+    public function clearModuleSelection(): void
+    {
+        $this->selectedModules = [];
+    }
+
+    #[Computed]
+    public function selectedModuleLabels(): array
+    {
+        $defs = $this->moduleDefinitions();
+        $labels = [];
+        foreach ($this->selectedModules as $key) {
+            if (isset($defs[$key])) {
+                $labels[] = $defs[$key]['label'];
+            }
+        }
+        return $labels;
+    }
+
+    #[Computed]
+    public function selectedRecordsCount(): int
+    {
+        $counts = $this->operationalCounts;
+        $total = 0;
+
+        foreach ($this->selectedModules as $mod) {
+            $total += match ($mod) {
+                'order_books' => $counts['orders'] + $counts['order_books'] + $counts['order_items'],
+                'shipments' => $counts['shipments'] + $counts['shipment_items'],
+                'stock' => $counts['stock_mutations'] + $counts['stock_opnames'],
+                'productions' => $counts['productions'] + $counts['production_results'],
+                'petis' => $counts['petis_productions'] + $counts['petis_sales'] + $counts['petis_opnames'] + $counts['petis_entries'],
+                'backups' => $counts['monthly_backups'],
+                default => 0,
+            };
+        }
+
+        return $total;
+    }
+
     public function mount(): void
     {
         abort_unless(
@@ -91,6 +195,15 @@ class AppReset extends Component
             'Hanya Super Admin yang diizinkan mengeksekusi reset aplikasi.'
         );
 
+        if (empty($this->selectedModules)) {
+            Flux::toast(
+                heading: 'Pilih Modul',
+                text: 'Pilih minimal satu fitur/modul yang ingin direset.',
+                variant: 'warning'
+            );
+            return;
+        }
+
         $this->validate([
             'confirmation' => ['required', 'string'],
             'password' => ['required', 'string'],
@@ -137,30 +250,21 @@ class AppReset extends Component
                 // Ambil daftar tabel yang ada sekaligus (menghindari puluhan query schema)
                 $existingTables = $this->getExistingTables();
 
-                // Daftar tabel operasional dan transaksi yang dikosongkan
-                $tablesToReset = [
-                    'order_items',
-                    'orders',
-                    'order_books',
-                    'shipment_plan_items',
-                    'shipment_plans',
-                    'shipment_batches',
-                    'stock_mutations',
-                    'stock_opnames',
-                    'warehouse_stocks',
-                    'production_results',
-                    'productions',
-                    'petis_production_cookers',
-                    'petis_productions',
-                    'petis_sales',
-                    'petis_opnames',
-                    'petis_raw_material_entries',
-                    'petis_raw_material_initial_stocks',
-                    'monthly_backups',
-                    'failed_jobs',
-                    'jobs',
-                    'job_batches',
-                ];
+                // Ambil daftar tabel sesuai modul yang dipilih
+                $defs = $this->moduleDefinitions();
+                $tablesToReset = [];
+                foreach ($this->selectedModules as $mod) {
+                    if (isset($defs[$mod])) {
+                        $tablesToReset = array_merge($tablesToReset, $defs[$mod]['tables']);
+                    }
+                }
+                $tablesToReset = array_values(array_unique($tablesToReset));
+
+                // Jika semua modul dipilih, ikut bersihkan antrean jobs
+                $isFullReset = count(array_intersect(array_keys($defs), $this->selectedModules)) === count($defs);
+                if ($isFullReset) {
+                    $tablesToReset = array_merge($tablesToReset, ['failed_jobs', 'jobs', 'job_batches']);
+                }
 
                 // Gunakan DELETE cepat (InnoDB DML level) yang kebal dari metadata lock
                 foreach ($tablesToReset as $table) {
@@ -178,8 +282,8 @@ class AppReset extends Component
                     }
                 }
 
-                // Reset status piutang pada data pelanggan karena riwayat pesanan sudah dikosongkan
-                if (isset($existingTables['customers']) && Schema::hasColumn('customers', 'has_debt')) {
+                // Reset status piutang hanya jika Buku Order ikut direset
+                if (in_array('order_books', $this->selectedModules, true) && isset($existingTables['customers']) && Schema::hasColumn('customers', 'has_debt')) {
                     DB::table('customers')->update(['has_debt' => 0]);
                 }
             } finally {
@@ -200,13 +304,17 @@ class AppReset extends Component
                 app(\Spatie\Permission\PermissionRegistrar::class)->forgetCachedPermissions();
             }
 
+            $resetSummary = $isFullReset
+                ? 'Seluruh data transaksi dan operasional telah berhasil dikosongkan. Seluruh data master di menu Database tetap aman.'
+                : 'Fitur terpilih (' . implode(', ', $this->selectedModuleLabels) . ') telah berhasil dikosongkan.';
+
             $this->confirmation = '';
             $this->password = '';
             $this->modal('confirm-reset-modal')->close();
 
             Flux::toast(
-                heading: 'Reset Aplikasi Berhasil',
-                text: 'Seluruh data transaksi dan operasional telah berhasil dikosongkan. Seluruh data master di menu Database tetap aman.',
+                heading: 'Reset Berhasil',
+                text: $resetSummary,
                 variant: 'success'
             );
         } catch (\Throwable $e) {

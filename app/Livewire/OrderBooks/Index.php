@@ -232,10 +232,17 @@ class Index extends Component
 
     public function delete($id)
     {
-        $orderBook = OrderBook::findOrFail($id);
+        \Illuminate\Support\Facades\Gate::authorize('order_books:delete');
+
+        $orderBook = OrderBook::with('shipmentPlan.batches')->findOrFail($id);
         
         if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($orderBook->book_date)) {
             Flux::toast(heading: 'Error', text: 'Buku Order bulan ini sudah ditutup (terkunci).', variant: 'danger');
+            return;
+        }
+
+        if ($orderBook->shipmentPlan && $orderBook->shipmentPlan->batches->where('status', 'shipped')->isNotEmpty()) {
+            Flux::toast(heading: 'Tidak Dapat Dihapus', text: 'Buku Order memiliki muatan yang sudah terkirim dan memotong stok gudang.', variant: 'danger');
             return;
         }
 
@@ -246,23 +253,29 @@ class Index extends Component
 
     public function deleteSelected()
     {
+        \Illuminate\Support\Facades\Gate::authorize('order_books:delete');
+
         if (empty($this->selected)) {
             return;
         }
 
-        if (!auth()->user()->can('order_books:bypass-lock')) {
-            $books = OrderBook::whereIn('id', $this->selected)->get();
-            foreach ($books as $book) {
-                if (\App\Models\MonthlyBackup::isLocked($book->book_date)) {
-                    Flux::toast(heading: 'Error', text: 'Beberapa Buku Order sudah ditutup dan tidak dapat dihapus.', variant: 'danger');
-                    return;
-                }
+        $books = OrderBook::with('shipmentPlan.batches')->whereIn('id', $this->selected)->get();
+
+        foreach ($books as $book) {
+            if (!auth()->user()->can('order_books:bypass-lock') && \App\Models\MonthlyBackup::isLocked($book->book_date)) {
+                Flux::toast(heading: 'Error', text: 'Beberapa Buku Order sudah ditutup dan tidak dapat dihapus.', variant: 'danger');
+                return;
+            }
+
+            if ($book->shipmentPlan && $book->shipmentPlan->batches->where('status', 'shipped')->isNotEmpty()) {
+                Flux::toast(heading: 'Tidak Dapat Dihapus', text: 'Beberapa Buku Order memiliki muatan yang sudah terkirim dan memotong stok gudang.', variant: 'danger');
+                return;
             }
         }
 
-        OrderBook::whereIn('id', $this->selected)->delete();
+        OrderBook::whereIn('id', $books->pluck('id'))->delete();
         
-        $count = count($this->selected);
+        $count = $books->count();
         $this->selected = [];
         $this->selectAll = false;
 

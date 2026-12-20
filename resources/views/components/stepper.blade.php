@@ -45,6 +45,7 @@
             <!-- Outside Variant -->
             <div class="flex-1 relative">
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
+                    x-on:keydown.enter.prevent="$el.blur()"
                     {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="block w-full h-10 rounded-xl border border-zinc-200 border-b-zinc-300/80 dark:border-white/10 bg-white dark:bg-white/10 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-300 shadow-sm outline-none focus:border-zinc-400 focus:ring-0 dark:focus:border-zinc-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors
                            [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
@@ -75,6 +76,7 @@
             <!-- iOS Variant -->
             <div class="flex-1 flex items-center justify-between w-full">
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
+                    x-on:keydown.enter.prevent="$el.blur()"
                     {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50 disabled:cursor-not-allowed" />
 
@@ -102,6 +104,7 @@
                 class="flex-1 relative flex items-stretch rounded-xl border border-zinc-200 border-b-zinc-300/80 dark:border-white/10 bg-white dark:bg-white/10 shadow-sm focus-within:border-zinc-400 focus-within:ring-0 dark:focus-within:border-zinc-500 overflow-hidden transition-colors h-10">
 
                 <input id="{{ $inputId }}" x-ref="input" type="number" {{ $disabled ? 'disabled' : '' }}
+                    x-on:keydown.enter.prevent="$el.blur()"
                     {{ $attributes->except(['wire:key', 'id', 'inputClass', 'input-class'])->whereStartsWith(['wire:', 'x-', '@', 'name', 'value', 'min', 'max', 'step', 'placeholder']) }}
                     class="block w-full border-none bg-transparent px-3 py-2 text-sm text-zinc-900 dark:text-zinc-300 outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed
                            [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none {{ $inputClass }}" />
