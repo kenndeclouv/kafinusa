@@ -303,8 +303,15 @@ class Index extends Component
     public function orderBooks()
     {
         $query = OrderBook::with(['market', 'employee', 'shipmentPlan.batches'])
-            ->withCount('orders')
-            ->orderBy($this->sortBy, $this->sortDirection);
+            ->withCount('orders');
+
+        if ($this->sortBy === 'book_date') {
+            $today = now()->toDateString();
+            $query->orderByRaw('CASE WHEN DATE(book_date) = ? THEN 0 ELSE 1 END ASC', [$today])
+                  ->orderBy('book_date', $this->sortDirection);
+        } else {
+            $query->orderBy($this->sortBy, $this->sortDirection);
+        }
 
         if (auth()->user() && auth()->user()->can('order_books:read-self') && !auth()->user()->can('order_books:read')) {
             $query->where('employee_id', auth()->user()->employee->id ?? 0);
