@@ -265,6 +265,17 @@
 </div>
 
 <style>
+    #print-container table {
+        border: 2px solid #000 !important;
+        border-collapse: collapse !important;
+    }
+
+    #print-container table th,
+    #print-container table td {
+        border: 1.5px solid #000 !important;
+        border-color: #000 !important;
+    }
+
     @media print {
         .no-print {
             display: none !important;
