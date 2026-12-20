@@ -302,7 +302,7 @@ class Index extends Component
     #[Computed]
     public function orderBooks()
     {
-        $query = OrderBook::with(['market', 'employee'])
+        $query = OrderBook::with(['market', 'employee', 'shipmentPlan.batches'])
             ->withCount('orders')
             ->orderBy($this->sortBy, $this->sortDirection);
 

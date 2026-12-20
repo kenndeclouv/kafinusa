@@ -206,7 +206,7 @@
                                             </div>
                                             <div>
                                                 <span
-                                                    class="font-medium text-zinc-900 dark:text-white">{{ $book->market->name }}</span>
+                                                    class="font-medium text-zinc-900 dark:text-white">{{ $book->market?->name }}</span>
                                                 <div class="text-xs text-zinc-500">{{ $book->market->code }}</div>
                                             </div>
                                         </div>
@@ -352,7 +352,7 @@
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-[16px] text-zinc-900 dark:text-white leading-none mb-1">
-                                        {{ $book->market->name }}</h4>
+                                        {{ $book->market?->name }}</h4>
                                     <p class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
                                         {{ $book->market->code }}</p>
                                 </div>

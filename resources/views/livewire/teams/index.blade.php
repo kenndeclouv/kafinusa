@@ -55,7 +55,7 @@
                                 <flux:table.cell>
                                     @if($team->warehouse)
                                         <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                                            {{ $team->warehouse->name }}
+                                            {{ $team->warehouse?->name }}
                                         </span>
                                     @else
                                         <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-400">
@@ -128,7 +128,7 @@
                                 <flux:table.cell>
                                     @if($cooker->warehouse)
                                         <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
-                                            {{ $cooker->warehouse->name }}
+                                            {{ $cooker->warehouse?->name }}
                                         </span>
                                     @else
                                         <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-400">

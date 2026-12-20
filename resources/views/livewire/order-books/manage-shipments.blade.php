@@ -3,8 +3,8 @@
         <div>
             <flux:heading size="xl">Atur Pembagian Muatan</flux:heading>
             <flux:subheading>
-                {{ $orderBook->market->name }} &bull; {{ $orderBook->book_date->format('d M Y') }} &bull; Sales:
-                {{ $orderBook->employee->name }}
+                {{ $orderBook->market?->name }} &bull; {{ $orderBook->book_date->format('d M Y') }} &bull; Sales:
+                {{ $orderBook->employee?->name }}
             </flux:subheading>
         </div>
         <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
@@ -54,7 +54,7 @@
                         <div class="flex justify-between items-start mb-2 relative z-10">
                             <div>
                                 <div class="font-bold text-amber-900 dark:text-amber-100">Buku: {{ $incBatch->shipmentPlan->orderBook->book_date->format('d M Y') }}</div>
-                                <div class="text-xs text-amber-700 dark:text-amber-300">Sales: {{ $incBatch->shipmentPlan->orderBook->employee->name ?? '-' }}</div>
+                                <div class="text-xs text-amber-700 dark:text-amber-300">Sales: {{ $incBatch->shipmentPlan->orderBook->employee?->name ?? '-' }}</div>
                             </div>
                             <flux:badge color="warning" size="sm">Muatan {{ $incBatch->batch_number }}</flux:badge>
                         </div>
@@ -138,12 +138,6 @@
                     <flux:icon.information-circle class="w-3.5 h-3.5 shrink-0" />
                     <span>Potong stok via <strong>Penjualan Harian</strong></span>
                 </div>
-
-                {{-- Lock overlay if shipped --}}
-                @if (($batchStatuses[$b] ?? '') === 'shipped')
-                    <div class="absolute inset-0 bg-white/40 dark:bg-black/40 z-10 rounded-2xl pointer-events-none flex items-center justify-center backdrop-blur-[1px]">
-                    </div>
-                @endif
             </div>
         @endfor
     </div>

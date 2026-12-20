@@ -84,7 +84,7 @@
                                     @endforeach
                                     
                                     <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700">
-                                        <x-searchable-select wire:model.live="grid.{{ $teamId }}.raw_item_id" :options="$this->raw_items->mapWithKeys(fn($i) => [$i->id => ($i->category->name ?? '') . ' ' . $i->name])" size="sm" placeholder="Pilih..." />
+                                        <x-searchable-select wire:model.live="grid.{{ $teamId }}.raw_item_id" :options="$this->raw_items->mapWithKeys(fn($i) => [$i->id => ($i->category?->name ?? '') . ' ' . $i->name])" size="sm" placeholder="Pilih..." />
                                     </td>
                                     
                                     <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 bg-accent/5">

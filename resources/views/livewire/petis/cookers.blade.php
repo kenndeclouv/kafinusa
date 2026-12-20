@@ -65,7 +65,7 @@
                         </flux:table.cell>
 
                         <flux:table.cell class="text-zinc-600 dark:text-zinc-400">
-                            {{ $cooker->warehouse->name ?? '-' }}
+                            {{ $cooker->warehouse?->name ?? '-' }}
                         </flux:table.cell>
 
                         <flux:table.cell class="text-center">

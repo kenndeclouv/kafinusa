@@ -1,9 +1,9 @@
 <div>
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
         <div>
-            <flux:heading size="xl">Pelanggan Tidak Beli: {{ $orderBook->market->name }}</flux:heading>
+            <flux:heading size="xl">Pelanggan Tidak Beli: {{ $orderBook->market?->name }}</flux:heading>
             <flux:subheading>
-                Tanggal: {{ $orderBook->book_date->format('d M Y') }} &bull; Sales: {{ $orderBook->employee->name }}
+                Tanggal: {{ $orderBook->book_date->format('d M Y') }} &bull; Sales: {{ $orderBook->employee?->name }}
             </flux:subheading>
         </div>
         <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
@@ -16,7 +16,7 @@
     <div class="space-y-6">
         @if ($this->customersNotBuying->isNotEmpty())
             @php
-                $groupedCustomers = $this->customersNotBuying->groupBy(fn($c) => $c->category->name ?? 'Lain-lain');
+                $groupedCustomers = $this->customersNotBuying->groupBy(fn($c) => $c->category?->name ?? 'Lain-lain');
             @endphp
 
             @foreach ($groupedCustomers as $categoryName => $customers)

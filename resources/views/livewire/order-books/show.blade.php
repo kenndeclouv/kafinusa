@@ -21,9 +21,9 @@
 
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
         <div>
-            <flux:heading size="xl">Isi Buku Order: {{ $orderBook->market->name }}</flux:heading>
+            <flux:heading size="xl">Isi Buku Order: {{ $orderBook->market?->name }}</flux:heading>
             <flux:subheading>
-                Tanggal: {{ $orderBook->book_date->format('d M Y') }} &bull; Sales: {{ $orderBook->employee->name }}
+                Tanggal: {{ $orderBook->book_date->format('d M Y') }} &bull; Sales: {{ $orderBook->employee?->name }}
             </flux:subheading>
         </div>
         <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
@@ -245,7 +245,7 @@
                                 wire:key="item-{{ $index }}">
                                 <div class="flex-1 w-full">
                                     <x-searchable-select wire:model="orderItems.{{ $index }}.item_id"
-                                        :options="$this->items->mapWithKeys(fn($i) => [$i->id => ($i->category->name ?? 'Lain-lain') . ' ' . $i->name])->toArray()" variant="ios" placeholder="Pilih Barang..."
+                                        :options="$this->items->mapWithKeys(fn($i) => [$i->id => ($i->category?->name ?? 'Lain-lain') . ' ' . $i->name])->toArray()" variant="ios" placeholder="Pilih Barang..."
                                         class="[&>button]:!ms-0 [&>button]:!w-full" />
                                 </div>
 

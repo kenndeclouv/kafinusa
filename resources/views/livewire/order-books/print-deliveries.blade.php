@@ -28,7 +28,7 @@
                 }).then(canvas => {
                     el.style.overflow = originalOverflow;
                     let linkDl = document.createElement('a');
-                    linkDl.download = 'pengiriman-barang-{{ Str::slug($orderBook->market->name) }}-{{ $orderBook->book_date->format("dmY") }}.png';
+                    linkDl.download = 'pengiriman-barang-{{ Str::slug($orderBook->market?->name) }}-{{ $orderBook->book_date->format("dmY") }}.png';
                     linkDl.href = canvas.toDataURL('image/png');
                     linkDl.click();
                     this.isDownloading = false;
@@ -95,7 +95,7 @@
                             class="flex items-center justify-between mb-4 border-b-2 border-black pb-2 bg-white text-black print:mb-2 print:pb-1">
                             <div>
                                 <div class="text-sm font-semibold tracking-widest uppercase">PASAR :
-                                    {{ $orderBook->market->name }}</div>
+                                    {{ $orderBook->market?->name }}</div>
                             </div>
                             <h1 class="text-xl font-bold uppercase tracking-widest italic text-center flex-1">
                                 Daftar Pengiriman Barang Pasar
@@ -154,7 +154,7 @@
                                     @endphp
                                     @foreach ($customers as $index => $customer)
                                         @php
-                                            $catName = $customer->category ? $customer->category->name : 'TANPA KATEGORI';
+                                            $catName = $customer->category ? $customer->category?->name : 'TANPA KATEGORI';
                                             $customerCount++;
                                             $globalCustomerCount++;
                                             $isFifth = ($customerCount % 5 === 0);
@@ -166,7 +166,7 @@
                                                 $isLastInCategory = true;
                                             } else {
                                                 $nextCustomer = $customers->get($index + 1);
-                                                $nextCatName = $nextCustomer ? ($nextCustomer->category ? $nextCustomer->category->name : 'TANPA KATEGORI') : null;
+                                                $nextCatName = $nextCustomer ? ($nextCustomer->category ? $nextCustomer->category?->name : 'TANPA KATEGORI') : null;
                                                 if ($nextCatName !== $catName) {
                                                     $isLastInCategory = true;
                                                 }

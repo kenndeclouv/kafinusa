@@ -28,7 +28,7 @@
                 }).then(canvas => {
                     el.style.overflow = originalOverflow;
                     let linkDl = document.createElement('a');
-                    linkDl.download = 'produksi-{{ Str::slug($warehouse->name) }}-{{ \Carbon\Carbon::parse($date)->format('dmY') }}-{{ Str::slug($this->category->name) }}.png';
+                    linkDl.download = 'produksi-{{ Str::slug($warehouse->name) }}-{{ \Carbon\Carbon::parse($date)->format('dmY') }}-{{ Str::slug($this->category?->name) }}.png';
                     linkDl.href = canvas.toDataURL('image/png');
                     linkDl.click();
                     this.isDownloading = false;
@@ -76,7 +76,7 @@
             <div class="mb-2 bg-white text-black print:mb-2 print:pb-1">
                 <div class="flex items-start justify-between">
                     <h1 class="text-base font-bold uppercase tracking-widest italic mb-2">
-                        PRODUKSI {{ $this->category->name }}
+                        PRODUKSI {{ $this->category?->name }}
                     </h1>
                     <div class="text-xs font-semibold text-right uppercase italic tracking-wider">
                         {{ \Carbon\Carbon::parse($date)->translatedFormat('l, d M Y') }}
@@ -90,7 +90,7 @@
                     <thead>
                         <tr style="background: #e5e7eb;">
                             <th rowspan="2" style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; width: 40px; text-align: center;">TIM</th>
-                            <th colspan="{{ count($this->result_items) }}" style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; text-align: center;">HASIL ({{ $this->category->name }})</th>
+                            <th colspan="{{ count($this->result_items) }}" style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; text-align: center;">HASIL ({{ $this->category?->name }})</th>
                             <th rowspan="2" style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; text-align: center; width: 60px;">TTL<br>BAHAN</th>
                             <th rowspan="2" style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; text-align: center; width: 200px;">KETERANGAN</th>
                         </tr>

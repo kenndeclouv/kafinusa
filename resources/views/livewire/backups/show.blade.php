@@ -40,13 +40,13 @@
                             <flux:table.cell>{{ $book->book_date->format('d M Y') }}</flux:table.cell>
                             <flux:table.cell
                                 class="!sticky !left-0 z-10 bg-zinc-50 dark:bg-zinc-800 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800/50">
-                                <span class="font-medium text-zinc-900 dark:text-white">{{ $book->market->name }}</span>
+                                <span class="font-medium text-zinc-900 dark:text-white">{{ $book->market?->name }}</span>
                                 <span class="text-xs text-zinc-500 ml-1">({{ $book->market->code }})</span>
                             </flux:table.cell>
                             <flux:table.cell>
                                 <div class="flex items-center gap-2">
-                                    <flux:avatar size="xs" :name="$book->employee->name" />
-                                    <span>{{ $book->employee->name }}</span>
+                                    <flux:avatar size="xs" :name="$book->employee?->name" />
+                                    <span>{{ $book->employee?->name }}</span>
                                 </div>
                             </flux:table.cell>
                             <flux:table.cell>

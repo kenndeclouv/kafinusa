@@ -29,7 +29,7 @@
                 }).then(canvas => {
                     el.style.overflow = originalOverflow;
                     let linkDl = document.createElement('a');
-                    linkDl.download = 'pengambilan-barang-{{ Str::slug($orderBook->market->name) }}-{{ $orderBook->book_date->format('dmY') }}.png';
+                    linkDl.download = 'pengambilan-barang-{{ Str::slug($orderBook->market?->name) }}-{{ $orderBook->book_date->format('dmY') }}.png';
                     linkDl.href = canvas.toDataURL('image/png');
                     linkDl.click();
                     this.isDownloading = false;
@@ -133,7 +133,7 @@
                         </div>
                         <div class="flex items-start justify-between">
                             <div class="text-xs font-semibold tracking-widest uppercase">
-                                PASAR : {{ $orderBook->market->name }}
+                                PASAR : {{ $orderBook->market?->name }}
                             </div>
                             <div class="text-xs font-semibold text-right">
                                 Hari / Tgl : {{ $orderBook->book_date->translatedFormat('l / d-m-Y') }}
@@ -244,7 +244,7 @@
                             <div class="w-[120px] p-1 font-bold italic text-center uppercase"
                                 style="border-right: 1px solid #000;">SALES</div>
                             <div class="flex-1 p-1 font-semibold text-center uppercase">
-                                {{ $orderBook->employee->name }}</div>
+                                {{ $orderBook->employee?->name }}</div>
                         </div>
                         <div class="flex" style="border-bottom: 1px solid #000;">
                             <div class="w-[120px] p-1 font-bold italic text-center uppercase"

@@ -39,12 +39,12 @@
                                         </span>
                                     @endif
                                     <br>
-                                  &nbsp;&nbsp;{{ $order->customer?->market?->name ?? $orderBook->market->name }}
+                                  &nbsp;&nbsp;{{ $order->customer?->market?->name ?? $orderBook->market?->name }}
                                 </td>
                             </tr>
                             <tr>
                                 <td class="pr-2">Nota</td>
-                                <td>: {{ str_pad($order->id, 6, '0', STR_PAD_LEFT) }} &nbsp;&nbsp; Sales : {{ strtoupper($orderBook->employee->name) }}</td>
+                                <td>: {{ str_pad($order->id, 6, '0', STR_PAD_LEFT) }} &nbsp;&nbsp; Sales : {{ strtoupper($orderBook->employee?->name) }}</td>
                             </tr>
                         </table>
                     </div>

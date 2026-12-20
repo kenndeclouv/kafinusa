@@ -117,14 +117,14 @@
                             </flux:table.cell>
                             <flux:table.cell>
                                 @if($customer->category)
-                                    <flux:badge size="sm" color="zinc">{{ $customer->category->name }}</flux:badge>
+                                    <flux:badge size="sm" color="zinc">{{ $customer->category?->name }}</flux:badge>
                                 @else
                                     <span class="text-zinc-400">-</span>
                                 @endif
                             </flux:table.cell>
                             {{-- <flux:table.cell>
                                 @if($customer->user)
-                                    {{ $customer->user->name }}
+                                    {{ $customer->user?->name }}
                                 @else
                                     <span class="text-zinc-400">-</span>
                                 @endif
