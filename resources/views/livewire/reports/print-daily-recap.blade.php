@@ -20,7 +20,7 @@
                 const el = document.getElementById('print-container');
                 const originalOverflow = el.style.overflow;
                 el.style.overflow = 'visible';
-        
+
                 html2canvas(el, {
                     scale: 3,
                     backgroundColor: '#ffffff',
@@ -28,7 +28,7 @@
                 }).then(canvas => {
                     el.style.overflow = originalOverflow;
                     let linkDl = document.createElement('a');
-                    linkDl.download = 'rekap-penjualan-{{ $date }}.png';
+                    linkDl.download = 'rekap-penjualan-{{ $tab }}-{{ $month }}.png';
                     linkDl.href = canvas.toDataURL('image/png');
                     linkDl.click();
                     this.isDownloading = false;
@@ -39,7 +39,7 @@
             }
         }">
 
-            <flux:button href="{{ route('reports.daily-recap', ['date' => $date]) }}" wire:navigate variant="outline"
+            <flux:button href="{{ route('reports.daily-recap', ['month' => $month, 'categoryId' => $categoryId, 'marketId' => $marketId, 'activeTab' => $tab]) }}" wire:navigate variant="outline"
                 icon="arrow-left" class="w-full lg:w-auto">
                 Kembali
             </flux:button>
@@ -70,116 +70,81 @@
     {{-- Report Content --}}
     <div id="print-container" class="w-full overflow-x-auto bg-white print:overflow-visible">
         <div class="min-w-[950px] pt-4 print:pt-0 text-black">
-            <!-- Print Header -->
+            @php
+                $reportTitle = match ($tab) {
+                    'sales' => 'REKAP PENJUALAN SALES (BULANAN)',
+                    'warehouse' => 'REKAP PENJUALAN GUDANG (BULANAN)',
+                    default => 'REKAP SELISIH PENJUALAN (GUDANG - SALES)',
+                };
+                $payload = $this->payload;
+                $days = $payload['days'];
+                $matrix = $payload[$tab] ?? [];
+                $colTotals = [];
+                foreach ($this->items as $item) {
+                    $colTotals[$item->id] = 0;
+                }
+            @endphp
+
             <div class="mb-4 text-black">
                 <div class="text-center font-bold leading-tight">
-                    <h1 class="text-xl uppercase">REKAPITULASI PENJUALAN HARIAN</h1>
+                    <h1 class="text-xl uppercase">{{ $reportTitle }}</h1>
                     <h2 class="text-lg uppercase">UD. CITRA MAJU BERSAMA</h2>
                 </div>
-                <div class="border-b-[2px] border-black mt-2 w-full flex justify-end pb-1">
-                    <div class="text-sm font-semibold">
-                        Hari/tgl : {{ \Carbon\Carbon::parse($date)->translatedFormat('l / d-m-Y') }}
-                    </div>
+                <div class="border-b-[2px] border-black mt-2 w-full flex justify-between pb-1 text-sm font-semibold">
+                    <div>Kategori: {{ $this->categoryLabel }} &nbsp;|&nbsp; Pasar: {{ $this->marketLabel }}</div>
+                    <div>Bulan: {{ $payload['month_label'] ?? $month }}</div>
                 </div>
             </div>
 
-            @if ($this->categories->isEmpty())
-                <div
-                    class="py-16 flex flex-col items-center justify-center text-center border border-zinc-200 rounded-2xl">
-                    <div class="rounded-full bg-zinc-100 p-4 mb-4">
-                        <flux:icon.document-text class="w-8 h-8 text-zinc-500" />
-                    </div>
-                    <h3 class="text-lg font-semibold">Tidak Ada Data</h3>
-                    <p class="mt-2 max-w-sm text-zinc-500">
-                        Tidak ditemukan data transaksi penjualan (OrderBook) pada tanggal
-                        {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}.
-                    </p>
-                </div>
-            @else
-                <table class="w-full border-collapse text-[10px]" style="border: 2px solid #000;">
-                    <thead>
-                        <tr style="background: #e5e7eb;">
-                            <th rowspan="2"
-                                style="border: 1px solid #000; padding: 1px 4px; text-align: center; vertical-align: bottom; font-weight: bold;">
-                                Karyawan
+            <table class="w-full border-collapse text-[10px]" style="border: 2px solid #000;">
+                <thead>
+                    <tr style="background: #e5e7eb;">
+                        <th style="border: 1px solid #000; padding: 2px 4px; text-align: center; font-weight: bold; width: 32px;">TGL</th>
+                        @foreach ($this->items as $item)
+                            <th style="border: 1px solid #000; padding: 2px; text-align: center; font-weight: bold; font-size: 9px;">
+                                {{ $item->name }}
                             </th>
-                            @foreach ($this->categories as $category)
-                                <th colspan="{{ $category->items->count() }}"
-                                    style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold;">
-                                    {{ $category->name }}
-                                </th>
-                            @endforeach
-                        </tr>
-                        <tr style="background: #e5e7eb;">
-                            @foreach ($this->categories as $category)
-                                @foreach ($category->items as $item)
-                                    <th
-                                        style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 9px; width: 35px;">
-                                        <div class="flex flex-col items-center gap-0.5">
-                                            <span>{{ $item->name }}</span>
-                                            <span
-                                                class="font-normal">{{ ($item->weight ?? 0) / 1000 }} kg</span>
-                                        </div>
-                                    </th>
-                                @endforeach
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @php
-                            // Array to keep track of column totals
-                            $columnTotals = [];
-                            foreach ($this->categories as $category) {
-                                foreach ($category->items as $item) {
-                                    $columnTotals[$item->id] = 0;
-                                }
-                            }
-                        @endphp
-
-                        @foreach ($this->reportData as $row)
-                            <tr>
-                                <td style="border: 1px solid #000; padding: 1px 4px; font-weight: 500;">
-                                    {{ $row['employee']?->name ?? '-' }}
-                                </td>
-
-                                @foreach ($this->categories as $category)
-                                    @foreach ($category->items as $item)
-                                        @php
-                                            $qty = $row['items'][$item->id] ?? 0;
-                                            $columnTotals[$item->id] += $qty;
-                                        @endphp
-                                        <td
-                                            style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
-                                            {{ $qty > 0 ? number_format($qty) : '' }}
-                                        </td>
-                                    @endforeach
-                                @endforeach
-                            </tr>
                         @endforeach
-                    </tbody>
-                    <tfoot>
-                        <tr style="background: #e5e7eb;">
-                            <td
-                                style="border: 1px solid #000; padding: 1px 4px; font-weight: bold; text-align: right; text-transform: uppercase;">
-                                TOTAL
-                            </td>
-                            @foreach ($this->categories as $category)
-                                @foreach ($category->items as $item)
-                                    @php
-                                        $totalQty = $columnTotals[$item->id] ?? 0;
-                                    @endphp
-                                    <td
-                                        style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
-                                        {{ $totalQty > 0 ? number_format($totalQty) : '' }}
-                                    </td>
-                                @endforeach
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($days as $day)
+                        <tr>
+                            <td style="border: 1px solid #000; padding: 1px 4px; text-align: center; font-weight: bold;">{{ $day }}</td>
+                            @foreach ($this->items as $item)
+                                @php
+                                    $hasEntry = isset($matrix[$day][$item->id]);
+                                    $val = (float) ($matrix[$day][$item->id] ?? 0);
+                                    $colTotals[$item->id] += $val;
+                                @endphp
+                                <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 10px; {{ $tab === 'diff' && $hasEntry && $val != 0 ? ($val > 0 ? 'background-color: #fef3c7 !important; color: #92400e;' : 'background-color: #fee2e2 !important; color: #991b1b;') : '' }}">
+                                    @if ($tab === 'diff')
+                                        {{ $hasEntry ? ($val > 0 ? '+' . formatQuantity($val) : formatQuantity($val)) : '' }}
+                                    @else
+                                        {{ $val > 0 ? formatQuantity($val) : '' }}
+                                    @endif
+                                </td>
                             @endforeach
                         </tr>
-                    </tfoot>
-                </table>
-            @endif
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr style="background: #e5e7eb;">
+                        <td style="border: 1px solid #000; padding: 2px 4px; font-weight: bold; text-align: center;">TOT</td>
+                        @foreach ($this->items as $item)
+                            @php $tot = $colTotals[$item->id] ?? 0; @endphp
+                            <td style="border: 1px solid #000; padding: 2px; text-align: center; font-weight: bold; font-size: 10px;">
+                                @if ($tab === 'diff')
+                                    {{ $tot > 0 ? '+' . formatQuantity($tot) : formatQuantity($tot) }}
+                                @else
+                                    {{ $tot > 0 ? formatQuantity($tot) : '' }}
+                                @endif
+                            </td>
+                        @endforeach
+                    </tr>
+                </tfoot>
+            </table>
 
-            {{-- Print Footer --}}
             <div class="mt-8 pt-4" style="border-top: 1px solid #d1d5db; font-size: 11px; color: #9ca3af;">
                 Dicetak pada: {{ now()->translatedFormat('d F Y, H:i') }}
             </div>
@@ -195,7 +160,7 @@
 
     table th,
     table td {
-        border: 1.5px solid #000 !important;
+        border: 1px solid #000 !important;
         border-color: #000 !important;
     }
 

@@ -68,6 +68,12 @@ class Show extends Component
     public $sender_name;
     public $transaction_category;
 
+    // Edit manual mutation modal state
+    public ?int $editingMutationId = null;
+    public string $editMutationDate = '';
+    public $editQuantity = null;
+    public string $editNotes = '';
+
     public function mount($warehouse = null)
     {
         abort_unless(
@@ -1683,6 +1689,115 @@ class Show extends Component
             $this->loadMatrixOpnames();
         } catch (\Throwable $e) {
             Log::error('Gagal simpan mutasi manual: ' . $e->getMessage());
+            Flux::toast(heading: 'Gagal', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
+    public function openEditMutation(int $id): void
+    {
+        if ($this->isGlobal) return;
+        Gate::authorize('stock_mutations:update');
+
+        $mutation = StockMutation::where('warehouse_id', $this->warehouse->id)->findOrFail($id);
+        if ($mutation->reference_type !== null) {
+            Flux::toast(heading: 'Tidak Dapat Diedit', text: 'Mutasi otomatis dari Produksi/Penjualan/Pengiriman harus diubah dari modul asalnya.', variant: 'warning');
+            return;
+        }
+
+        $this->editingMutationId = $mutation->id;
+        $this->editMutationDate = $mutation->mutation_date
+            ? Carbon::parse($mutation->mutation_date)->format('Y-m-d')
+            : $mutation->created_at->format('Y-m-d');
+        $this->editQuantity = $mutation->quantity;
+        $this->editNotes = (string) ($mutation->notes ?? '');
+        $this->resetValidation();
+        $this->modal('edit-mutation-modal')->show();
+    }
+
+    public function updateManualMutation(): void
+    {
+        if ($this->isGlobal || !$this->editingMutationId) return;
+        Gate::authorize('stock_mutations:update');
+
+        $this->validate([
+            'editMutationDate' => 'required|date',
+            'editQuantity' => 'required|integer|min:1',
+            'editNotes' => 'nullable|string',
+        ]);
+
+        try {
+            DB::transaction(function () {
+                $mutation = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->whereNull('reference_type')
+                    ->lockForUpdate()
+                    ->findOrFail($this->editingMutationId);
+
+                $stock = WarehouseStock::firstOrCreate(
+                    ['warehouse_id' => $mutation->warehouse_id, 'item_id' => $mutation->item_id],
+                    ['current_stock' => 0, 'physical_stock' => 0]
+                );
+                $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
+
+                if ($mutation->type !== 'adjustment') {
+                    $delta = (int) $this->editQuantity - (int) $mutation->quantity;
+                    $signedDelta = $mutation->type === 'in' ? $delta : -$delta;
+                    $stock->current_stock += $signedDelta;
+                    $stock->physical_stock += $signedDelta;
+                    $stock->save();
+                }
+
+                $mutation->update([
+                    'mutation_date' => $this->editMutationDate,
+                    'quantity' => (int) $this->editQuantity,
+                    'notes' => $this->editNotes,
+                ]);
+            });
+
+            Cache::put('dashboard_cache_version', time());
+            $this->modal('edit-mutation-modal')->close();
+            $this->reset(['editingMutationId', 'editMutationDate', 'editQuantity', 'editNotes']);
+            $this->loadMatrixData();
+            unset($this->ledgerMutations);
+            Flux::toast(heading: 'Berhasil', text: 'Mutasi manual berhasil diperbarui.', variant: 'success');
+        } catch (\Throwable $e) {
+            Log::error('Gagal ubah mutasi manual: ' . $e->getMessage());
+            Flux::toast(heading: 'Gagal', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
+    public function deleteManualMutation(int $id): void
+    {
+        if ($this->isGlobal) return;
+        Gate::authorize('stock_mutations:delete');
+
+        try {
+            DB::transaction(function () use ($id) {
+                $mutation = StockMutation::where('warehouse_id', $this->warehouse->id)
+                    ->whereNull('reference_type')
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+
+                $stock = WarehouseStock::where('warehouse_id', $mutation->warehouse_id)
+                    ->where('item_id', $mutation->item_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($stock && $mutation->type !== 'adjustment') {
+                    $signedDelta = $mutation->type === 'in' ? -$mutation->quantity : $mutation->quantity;
+                    $stock->current_stock += $signedDelta;
+                    $stock->physical_stock += $signedDelta;
+                    $stock->save();
+                }
+
+                $mutation->delete();
+            });
+
+            Cache::put('dashboard_cache_version', time());
+            $this->loadMatrixData();
+            unset($this->ledgerMutations);
+            Flux::toast(heading: 'Berhasil', text: 'Mutasi manual berhasil dihapus.', variant: 'success');
+        } catch (\Throwable $e) {
+            Log::error('Gagal hapus mutasi manual: ' . $e->getMessage());
             Flux::toast(heading: 'Gagal', text: $e->getMessage(), variant: 'danger');
         }
     }

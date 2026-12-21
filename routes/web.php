@@ -32,6 +32,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{market}', \App\Livewire\Markets\Show::class)->middleware('can:markets:read')->name('show');
     });
 
+    Route::get('/market-targets', \App\Livewire\MarketTargets\Index::class)->middleware('can:markets:read')->name('market-targets.index');
+
     // Warehouses
     Route::prefix('warehouses')->name('warehouses.')->group(function () {
         Route::get('/', \App\Livewire\Warehouses\Index::class)->middleware('can:warehouses:read')->name('index');

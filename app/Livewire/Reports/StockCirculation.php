@@ -33,7 +33,7 @@ class StockCirculation extends Component
     public string $unit = 'kg'; // 'kg' | 'pcs'
 
     #[Url]
-    public string $viewMode = 'circulation'; // 'circulation' | 'diff'
+    public string $viewMode = 'matrix_in'; // 'matrix_in' | 'matrix_out' | 'matrix_book' | 'matrix_opname' | 'matrix_diff'
 
     public function mount()
     {
@@ -54,15 +54,23 @@ class StockCirculation extends Component
             $this->warehouse_id = $user->warehouse_id;
         } else {
             if (!$this->warehouse_id) {
-                $warehouse = Warehouse::first();
-                $this->warehouse_id = $warehouse ? $warehouse->id : null;
+                if ($user->can('stock_mutations:read-global')) {
+                    $this->warehouse_id = 'global';
+                } else {
+                    $warehouse = Warehouse::first();
+                    $this->warehouse_id = $warehouse ? $warehouse->id : null;
+                }
             }
         }
 
-        // Set default category if available
+        if (!in_array($this->viewMode, ['matrix_in', 'matrix_out', 'matrix_book', 'matrix_opname', 'matrix_diff'], true)) {
+            $this->viewMode = $this->viewMode === 'diff' ? 'matrix_diff' : 'matrix_in';
+        }
+
+        // Set default category if available (prefer TNE)
         if (!$this->item_category_id) {
-            $category = ItemCategory::orderBy('name')->first();
-            $this->item_category_id = $category ? $category->id : null;
+            $this->item_category_id = ItemCategory::where('name', 'TNE')->value('id')
+                ?? ItemCategory::orderBy('name')->value('id');
         }
     }
 
@@ -198,11 +206,7 @@ class StockCirculation extends Component
         $startOfMonth = Carbon::create($this->year, $this->month, 1)->startOfDay();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
         
-        if ($this->isProductionCategory) {
-            $items = $this->rawItems()->merge($this->resultItems());
-        } else {
-            $items = $this->items();
-        }
+        $items = $this->items();
         
         $itemIds = $items->pluck('id')->toArray();
         $itemsMapped = $items->keyBy('id');

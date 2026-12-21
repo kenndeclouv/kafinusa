@@ -11,10 +11,13 @@ use Livewire\Component;
 
 class Index extends Component
 {
+    public string $targetDate = '';
+
     public function mount()
     {
         // Must be authenticated
         abort_unless(auth()->check(), 403);
+        $this->targetDate = now()->format('Y-m-d');
     }
 
     #[Computed]
@@ -61,6 +64,105 @@ class Index extends Component
     }
 
     public $timeRange = '7'; // 1, 7, 14, 30, 'all'
+
+    #[Computed]
+    public function marketTargets(): array
+    {
+        if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {
+            return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+        }
+
+        $date = $this->targetDate ?: now()->format('Y-m-d');
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_market_targets_{$date}_v{$v}", function () use ($date) {
+            $books = OrderBook::with(['market', 'employee'])
+                ->whereDate('book_date', $date)
+                ->orderBy('id')
+                ->get();
+
+            if ($books->isEmpty()) {
+                return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+            }
+
+            $weightsByBook = Order::whereIn('order_book_id', $books->pluck('id'))
+                ->selectRaw('order_book_id, SUM(total_calculated_weight) as total_weight_grams, COUNT(*) as order_count')
+                ->groupBy('order_book_id')
+                ->get()
+                ->keyBy('order_book_id');
+
+            // Gabungkan per pasar (jika suatu pasar punya >1 buku order di tanggal yang sama)
+            $grouped = [];
+            foreach ($books as $book) {
+                if (!$book->market) {
+                    continue;
+                }
+                $mId = $book->market_id;
+                $agg = $weightsByBook->get($book->id);
+                $actualKg = $agg ? ((float) $agg->total_weight_grams / 1000) : 0.0;
+                $orderCount = $agg ? (int) $agg->order_count : 0;
+
+                if (!isset($grouped[$mId])) {
+                    $grouped[$mId] = [
+                        'market_id' => $mId,
+                        'market_name' => $book->market->name,
+                        'market_code' => $book->market->code,
+                        'sales_names' => [],
+                        'target_kg' => (float) ($book->market->daily_target_kg ?? 0),
+                        'actual_kg' => 0.0,
+                        'order_count' => 0,
+                    ];
+                }
+
+                if ($book->employee?->name && !in_array($book->employee->name, $grouped[$mId]['sales_names'], true)) {
+                    $grouped[$mId]['sales_names'][] = $book->employee->name;
+                }
+                $grouped[$mId]['actual_kg'] += $actualKg;
+                $grouped[$mId]['order_count'] += $orderCount;
+            }
+
+            $rows = [];
+            $totalTarget = 0.0;
+            $totalActual = 0.0;
+
+            foreach ($grouped as $item) {
+                $target = $item['target_kg'];
+                $actual = $item['actual_kg'];
+                $diff = $actual - $target;
+                $diffPct = $target > 0 ? (($diff / $target) * 100) : null;
+                $achievePct = $target > 0 ? min(100, max(0, ($actual / $target) * 100)) : 0;
+
+                $rows[] = [
+                    'market_id' => $item['market_id'],
+                    'market_name' => $item['market_name'],
+                    'market_code' => $item['market_code'],
+                    'sales' => implode(', ', $item['sales_names']) ?: '-',
+                    'order_count' => $item['order_count'],
+                    'target_kg' => $target,
+                    'actual_kg' => $actual,
+                    'diff_kg' => $diff,
+                    'diff_pct' => $diffPct,
+                    'achieve_pct' => $achievePct,
+                ];
+
+                $totalTarget += $target;
+                $totalActual += $actual;
+            }
+
+            usort($rows, fn ($a, $b) => strcmp($a['market_name'], $b['market_name']));
+
+            $totalDiff = $totalActual - $totalTarget;
+            $totalDiffPct = $totalTarget > 0 ? (($totalDiff / $totalTarget) * 100) : null;
+
+            return [
+                'rows' => $rows,
+                'total_target' => $totalTarget,
+                'total_actual' => $totalActual,
+                'diff' => $totalDiff,
+                'diff_pct' => $totalDiffPct,
+            ];
+        });
+    }
 
     #[Computed]
     public function trendData()

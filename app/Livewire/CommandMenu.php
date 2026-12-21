@@ -37,6 +37,13 @@ class CommandMenu extends Component
                 'group' => 'Data Master',
             ],
             [
+                'label' => 'Target Pasar',
+                'icon' => 'chart-bar',
+                'route' => 'market-targets.index',
+                'permission' => 'markets:read',
+                'group' => 'Data Master',
+            ],
+            [
                 'label' => 'Pelanggan',
                 'icon' => 'user-group',
                 'route' => 'customers.index',

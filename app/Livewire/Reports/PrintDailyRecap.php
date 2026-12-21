@@ -2,90 +2,79 @@
 
 namespace App\Livewire\Reports;
 
-use Livewire\Component;
-use App\Models\OrderBook;
+use App\Models\Item;
 use App\Models\ItemCategory;
-use Illuminate\Support\Carbon;
+use App\Models\Market;
+use App\Traits\SortsReportCategories;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
-use App\Traits\SortsReportCategories;
+use Livewire\Component;
 
 class PrintDailyRecap extends Component
 {
     use SortsReportCategories;
 
     #[Url]
-    public $date;
+    public string $month = '';
 
-    public function mount()
+    #[Url]
+    public ?int $categoryId = null;
+
+    #[Url]
+    public string $marketId = 'all';
+
+    #[Url]
+    public string $tab = 'diff'; // 'sales' | 'warehouse' | 'diff'
+
+    public function mount(): void
     {
         abort_unless(
             auth()->user() && auth()->user()->can('reports:daily-recap'),
             403
         );
-        $this->date = $this->date ?: date('Y-m-d');
-    }
 
-    #[Computed]
-    public function reportData()
-    {
-        $orderBooks = OrderBook::with(['employee', 'orders.orderItems'])
-            ->whereDate('book_date', $this->date)
-            ->get();
-
-        $data = [];
-
-        foreach ($orderBooks as $book) {
-            $empId = $book->employee_id;
-            
-            // Initialize employee data if not exists
-            if (!isset($data[$empId])) {
-                $data[$empId] = [
-                    'employee' => $book->employee,
-                    'items' => []
-                ];
-            }
-
-            foreach ($book->orders as $order) {
-                foreach ($order->orderItems as $item) {
-                    $itemId = $item->item_id;
-                    
-                    if (!isset($data[$empId]['items'][$itemId])) {
-                        $data[$empId]['items'][$itemId] = 0;
-                    }
-                    
-                    $data[$empId]['items'][$itemId] += $item->quantity;
-                }
-            }
+        if (empty($this->month)) {
+            $this->month = now()->format('Y-m');
         }
-
-        return collect($data)->values();
+        if (!$this->categoryId) {
+            $this->categoryId = ItemCategory::where('name', 'TNE')->value('id')
+                ?? ItemCategory::orderBy('name')->value('id');
+        }
+        if (!in_array($this->tab, ['sales', 'warehouse', 'diff'], true)) {
+            $this->tab = 'diff';
+        }
     }
 
     #[Computed]
-    public function categories()
+    public function items()
     {
-        // First get all items sold on this date to know which items to show
-        $soldItemIds = OrderBook::whereDate('book_date', $this->date)
-            ->join('orders', 'order_books.id', '=', 'orders.order_book_id')
-            ->join('order_items', 'orders.id', '=', 'order_items.order_id')
-            ->pluck('order_items.item_id')
-            ->unique();
-
-        if ($soldItemIds->isEmpty()) {
+        if (!$this->categoryId) {
             return collect();
         }
+        $cat = ItemCategory::find($this->categoryId);
+        $items = Item::where('item_category_id', $this->categoryId)->get();
+        return $cat ? $this->sortItems($items, $cat->name) : $items;
+    }
 
-        // Get categories that have those items
-        $categories = ItemCategory::with(['items' => function ($q) use ($soldItemIds) {
-                $q->whereIn('id', $soldItemIds)->orderBy('code');
-            }])
-            ->whereHas('items', function ($q) use ($soldItemIds) {
-                $q->whereIn('id', $soldItemIds);
-            })
-            ->get();
-            
-        return $this->sortCategoriesAndItems($categories);
+    #[Computed]
+    public function payload(): array
+    {
+        return DailyRecap::buildMonthlyPayload($this->month, $this->categoryId, $this->marketId);
+    }
+
+    #[Computed]
+    public function marketLabel(): string
+    {
+        if ($this->marketId === 'all' || !is_numeric($this->marketId)) {
+            return 'Semua Pasar';
+        }
+        return Market::find((int) $this->marketId)?->name ?? 'Semua Pasar';
+    }
+
+    #[Computed]
+    public function categoryLabel(): string
+    {
+        return ItemCategory::find($this->categoryId)?->name ?? '-';
     }
 
     public function render()

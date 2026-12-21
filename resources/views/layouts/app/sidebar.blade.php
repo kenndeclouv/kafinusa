@@ -90,12 +90,16 @@
             @canany(['markets:read', 'customers:read', 'warehouses:read', 'petis_cookers:read', 'employees:read', 'items:read', 'customer_categories:read',
                 'item_categories:read'])
                 <flux:sidebar.group expandable
-                    :expanded="request()->routeIs('markets.*', 'customers.*', 'employees.*', 'items.*', 'customer-categories.*', 'item-categories.*', 'warehouses.*', 'teams.*')"
+                    :expanded="request()->routeIs('markets.*', 'market-targets.*', 'customers.*', 'employees.*', 'items.*', 'customer-categories.*', 'item-categories.*', 'warehouses.*', 'teams.*')"
                     icon="circle-stack" :heading="__('Database')">
                     @can('markets:read')
                         <flux:sidebar.item icon="building-storefront" :href="route('markets.index')"
                             :current="request()->routeIs('markets.*')" wire:navigate.hover>
                             {{ __('Pasar') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="chart-bar" :href="route('market-targets.index')"
+                            :current="request()->routeIs('market-targets.*')" wire:navigate.hover>
+                            {{ __('Target Pasar') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('customers:read')

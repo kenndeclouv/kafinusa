@@ -26,7 +26,7 @@ class Index extends Component
         return [
             'code' => 'required|string|max:50|unique:markets,code,' . $this->marketId,
             'name' => 'required|string|max:255',
-            'address' => 'required|string',
+            'address' => 'nullable|string|max:255',
         ];
     }
 
@@ -65,6 +65,12 @@ class Index extends Component
 
     public function save()
     {
+        if (blank($this->code) && filled($this->name)) {
+            $this->code = \Illuminate\Support\Str::slug($this->name);
+        } else {
+            $this->code = \Illuminate\Support\Str::slug($this->code);
+        }
+
         $this->validate();
 
         Market::updateOrCreate(
@@ -72,7 +78,7 @@ class Index extends Component
             [
                 'code' => $this->code,
                 'name' => $this->name,
-                'address' => $this->address,
+                'address' => $this->address ?: null,
             ]
         );
 

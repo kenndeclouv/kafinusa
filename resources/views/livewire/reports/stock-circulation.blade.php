@@ -54,33 +54,38 @@
     </div>
 
     <div class="rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/5 shadow-xs print:shadow-none print:border-none overflow-hidden print:overflow-visible">
-        <!-- Info Satuan Aktif & Mode Tampilan -->
+        <!-- Info Satuan Aktif & Mode Tampilan (Excel Matrix) -->
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/40 border-b border-zinc-200 dark:border-white/10 text-xs no-print">
             <div class="flex flex-wrap items-center gap-3">
                 <x-tabs :active="$viewMode" @tab-change="$wire.set('viewMode', $event.detail)">
-                    <button type="button" class="x-tabs-btn" data-tab="circulation" @click="select('circulation', $el)">
-                        Sirkulasi Bulanan
+                    <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
+                        Masuk (In)
                     </button>
-                    <button type="button" class="x-tabs-btn" data-tab="diff" @click="select('diff', $el)">
-                        Rekap Selisih (Nyata vs Buku)
+                    <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
+                        Keluar (Out)
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
+                        Stok Buku
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
+                        Stok Gudang
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
+                        Selisih
                     </button>
                 </x-tabs>
 
                 <div class="flex items-center gap-2">
                     <span class="text-zinc-500 font-medium">Satuan:</span>
                     <flux:badge size="sm" color="{{ $unit === 'kg' ? 'emerald' : 'blue' }}" class="font-bold">
-                        {{ $unit === 'kg' ? 'Tonase / Kilogram (Kg)' : 'Kuantitas Item (Pcs / Bal / Sak)' }}
+                        {{ $unit === 'kg' ? 'Kg' : 'Pcs' }}
                     </flux:badge>
                 </div>
             </div>
             <div class="text-[11px] text-zinc-400">
-                @if ($viewMode === 'diff')
-                    Menampilkan selisih (Stok Gudang - Stok Buku) per hari. Arahkan kursor ke angka untuk detail.
-                @else
-                    {{ $unit === 'kg' 
-                        ? 'Seluruh angka dikonversi otomatis ke Kg berdasarkan berat kemasan barang.' 
-                        : 'Menampilkan jumlah fisik barang (bal / sak / pack / pcs).' }}
-                @endif
+                {{ $unit === 'kg'
+                    ? 'Seluruh angka dikonversi ke Kg berdasarkan berat kemasan barang.'
+                    : 'Menampilkan jumlah fisik barang (pcs / bal / sak).' }}
             </div>
         </div>
 
@@ -94,12 +99,124 @@
                     Silakan pilih Gudang dan Kategori Barang yang memiliki data item.
                 </flux:text>
             </div>
-        @elseif($viewMode === 'diff')
-            @include('livewire.reports.partials.diff-circulation-table')
-        @elseif($this->isProductionCategory)
-            @include('livewire.reports.partials.production-circulation-table')
         @else
-            @include('livewire.reports.partials.standard-circulation-table')
+            @php
+                $circ = $this->circulationData;
+                $items = $this->items;
+                $initial = $circ['initial'] ?? [];
+                $daily = $circ['daily'] ?? [];
+                $isProdCat = $this->isProductionCategory;
+            @endphp
+
+            <div class="overflow-x-auto max-h-[650px] relative">
+                <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                    <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
+                        <tr>
+                            <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
+                                TGL
+                            </th>
+                            @foreach ($items as $item)
+                                <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[85px]">
+                                    <div>{{ $item->name }}</div>
+                                    <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                </th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
+                        @if ($viewMode === 'matrix_book')
+                            <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
+                                <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-amber-100/80 dark:bg-amber-900/40">
+                                    AWAL
+                                </td>
+                                @foreach ($items as $item)
+                                    <td class="px-1.5 py-1.5 border-r border-zinc-200 dark:border-white/10">
+                                        {{ formatQuantity($initial[$item->id] ?? 0) }}
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endif
+
+                        @foreach ($daily as $day => $row)
+                            <tr class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
+                                <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                                    {{ $day }}
+                                </td>
+
+                                @foreach ($items as $item)
+                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10">
+                                        @if ($viewMode === 'matrix_in')
+                                            @php
+                                                $rawIn = $row['in'][$item->id] ?? 0;
+                                                $valIn = is_array($rawIn) ? (($rawIn['pembelian'] ?? 0) + ($rawIn['hasil_produksi'] ?? 0)) : $rawIn;
+                                            @endphp
+                                            <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                {{ $valIn > 0 ? formatQuantity($valIn) : '' }}
+                                            </span>
+                                        @elseif ($viewMode === 'matrix_out')
+                                            @php
+                                                $rawOut = $row['out'][$item->id] ?? 0;
+                                                $valOut = is_array($rawOut) ? (($rawOut['penjualan'] ?? 0) + ($rawOut['pemakaian'] ?? 0)) : $rawOut;
+                                            @endphp
+                                            <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                {{ $valOut > 0 ? formatQuantity($valOut) : '' }}
+                                            </span>
+                                        @elseif ($viewMode === 'matrix_book')
+                                            @php $b = $row['bal'][$item->id] ?? 0; @endphp
+                                            <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                {{ formatQuantity($b) }}
+                                            </span>
+                                        @elseif ($viewMode === 'matrix_opname')
+                                            @php $act = $row['actual'][$item->id] ?? null; @endphp
+                                            <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                {{ $act !== null ? formatQuantity($act) : '' }}
+                                            </span>
+                                        @elseif ($viewMode === 'matrix_diff')
+                                            @php $d = $row['diff'][$item->id] ?? null; @endphp
+                                            <span class="font-medium {{ $d === null ? 'text-zinc-400' : ($d < 0 ? 'text-rose-600 dark:text-rose-400' : ($d > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400')) }}">
+                                                {{ $d === null ? '-' : ($d > 0 ? '+' . formatQuantity($d) : formatQuantity($d)) }}
+                                            </span>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
+                        <tr>
+                            <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
+                                {{ $viewMode === 'matrix_in' ? 'TOT IN' : ($viewMode === 'matrix_out' ? 'TOT OUT' : 'AKHIR') }}
+                            </td>
+                            @foreach ($items as $item)
+                                @php
+                                    $tot = 0;
+                                    if ($viewMode === 'matrix_in') {
+                                        foreach ($daily as $r) {
+                                            $v = $r['in'][$item->id] ?? 0;
+                                            $tot += is_array($v) ? (($v['pembelian'] ?? 0) + ($v['hasil_produksi'] ?? 0)) : $v;
+                                        }
+                                    } elseif ($viewMode === 'matrix_out') {
+                                        foreach ($daily as $r) {
+                                            $v = $r['out'][$item->id] ?? 0;
+                                            $tot += is_array($v) ? (($v['penjualan'] ?? 0) + ($v['pemakaian'] ?? 0)) : $v;
+                                        }
+                                    } elseif ($viewMode === 'matrix_book') {
+                                        $last = end($daily);
+                                        $tot = $last ? ($last['bal'][$item->id] ?? 0) : ($initial[$item->id] ?? 0);
+                                    }
+                                @endphp
+                                <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
+                                    @if (in_array($viewMode, ['matrix_in', 'matrix_out', 'matrix_book'], true))
+                                        {{ formatQuantity($tot) }}
+                                    @else
+                                        -
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         @endif
     </div>
 </div>

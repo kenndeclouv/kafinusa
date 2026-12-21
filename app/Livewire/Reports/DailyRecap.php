@@ -2,93 +2,187 @@
 
 namespace App\Livewire\Reports;
 
-use Livewire\Component;
-use App\Models\OrderBook;
+use App\Models\DailySale;
+use App\Models\Item;
 use App\Models\ItemCategory;
-use Illuminate\Support\Carbon;
-use Livewire\Attributes\Computed;
+use App\Models\Market;
+use App\Models\OrderBook;
 use App\Traits\SortsReportCategories;
+use Carbon\Carbon;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
+use Livewire\Component;
 
 class DailyRecap extends Component
 {
     use SortsReportCategories;
 
-    public $date;
+    #[Url]
+    public string $month = '';
 
-    public function mount()
+    #[Url]
+    public ?int $categoryId = null;
+
+    #[Url]
+    public string $marketId = 'all';
+
+    #[Url]
+    public string $activeTab = 'diff'; // 'sales' | 'warehouse' | 'diff'
+
+    public function mount(): void
     {
         abort_unless(
             auth()->user() && auth()->user()->can('reports:daily-recap'),
             403
         );
-        $this->date = date('Y-m-d');
+
+        if (empty($this->month)) {
+            $this->month = now()->format('Y-m');
+        }
+        if (!$this->categoryId) {
+            $this->categoryId = ItemCategory::where('name', 'TNE')->value('id')
+                ?? ItemCategory::orderBy('name')->value('id');
+        }
+        if (!in_array($this->activeTab, ['sales', 'warehouse', 'diff'], true)) {
+            $this->activeTab = 'diff';
+        }
     }
 
-    #[Computed]
-    public function reportData()
+    /**
+     * Susun matriks bulanan (TGL 1..daysInMonth × Item) untuk:
+     * - sales: OrderBook / OrderItem
+     * - warehouse: DailySale / DailySaleItem (agregasi semua gudang)
+     * - diff: warehouse - sales
+     */
+    public static function buildMonthlyPayload(string $month, ?int $categoryId, string $marketId = 'all'): array
     {
-        $orderBooks = OrderBook::with(['employee', 'orders.orderItems'])
-            ->whereDate('book_date', $this->date)
-            ->get();
+        $startOfMonth = Carbon::parse($month . '-01')->startOfMonth();
+        $endOfMonth = $startOfMonth->copy()->endOfMonth();
+        $daysInMonth = $startOfMonth->daysInMonth;
 
-        $data = [];
+        if (!$categoryId) {
+            return ['days' => range(1, $daysInMonth), 'sales' => [], 'warehouse' => [], 'diff' => []];
+        }
+
+        $itemIds = Item::where('item_category_id', $categoryId)->pluck('id')->all();
+        if (empty($itemIds)) {
+            return ['days' => range(1, $daysInMonth), 'sales' => [], 'warehouse' => [], 'diff' => []];
+        }
+
+        $sales = [];
+        $warehouse = [];
+        $diff = [];
+
+        // 1. Penjualan Sales (OrderBook -> Order -> OrderItem)
+        $orderBooksQuery = OrderBook::with(['orders.orderItems'])
+            ->whereBetween('book_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')]);
+        if ($marketId !== 'all' && is_numeric($marketId)) {
+            $orderBooksQuery->where('market_id', (int) $marketId);
+        }
+        $orderBooks = $orderBooksQuery->get();
 
         foreach ($orderBooks as $book) {
-            $empId = $book->employee_id;
-            
-            // Initialize employee data if not exists
-            if (!isset($data[$empId])) {
-                $data[$empId] = [
-                    'employee' => $book->employee,
-                    'items' => []
-                ];
-            }
-
+            $day = (int) $book->book_date->format('j');
             foreach ($book->orders as $order) {
-                foreach ($order->orderItems as $item) {
-                    $itemId = $item->item_id;
-                    
-                    if (!isset($data[$empId]['items'][$itemId])) {
-                        $data[$empId]['items'][$itemId] = 0;
+                foreach ($order->orderItems as $oi) {
+                    if (!in_array($oi->item_id, $itemIds, true)) {
+                        continue;
                     }
-                    
-                    $data[$empId]['items'][$itemId] += $item->quantity;
+                    $sales[$day][$oi->item_id] = ($sales[$day][$oi->item_id] ?? 0) + (float) $oi->quantity;
                 }
             }
         }
 
-        return collect($data)->values();
+        // 2. Penjualan Gudang (DailySale -> DailySaleItem)
+        $dailySalesQuery = DailySale::with('items')
+            ->where('item_category_id', $categoryId)
+            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')]);
+        if ($marketId !== 'all' && is_numeric($marketId)) {
+            $dailySalesQuery->where('market_id', (int) $marketId);
+        }
+        $dailySales = $dailySalesQuery->get();
+
+        foreach ($dailySales as $sale) {
+            $day = (int) $sale->date->format('j');
+            foreach ($sale->items as $si) {
+                if (!in_array($si->item_id, $itemIds, true)) {
+                    continue;
+                }
+                $warehouse[$day][$si->item_id] = ($warehouse[$day][$si->item_id] ?? 0) + (float) $si->quantity;
+            }
+        }
+
+        // 3. Selisih (Gudang - Sales)
+        for ($d = 1; $d <= $daysInMonth; $d++) {
+            $dayItems = array_unique(array_merge(
+                array_keys($sales[$d] ?? []),
+                array_keys($warehouse[$d] ?? [])
+            ));
+            foreach ($dayItems as $itemId) {
+                $w = (float) ($warehouse[$d][$itemId] ?? 0);
+                $s = (float) ($sales[$d][$itemId] ?? 0);
+                $diff[$d][$itemId] = $w - $s;
+            }
+        }
+
+        return [
+            'days' => range(1, $daysInMonth),
+            'sales' => $sales,
+            'warehouse' => $warehouse,
+            'diff' => $diff,
+            'month_label' => $startOfMonth->translatedFormat('F Y'),
+        ];
     }
 
     #[Computed]
-    public function categories()
+    public function availableMonths(): array
     {
-        // First get all items sold on this date to know which items to show
-        $soldItemIds = OrderBook::whereDate('book_date', $this->date)
-            ->join('orders', 'order_books.id', '=', 'orders.order_book_id')
-            ->join('order_items', 'orders.id', '=', 'order_items.order_id')
-            ->pluck('order_items.item_id')
-            ->unique();
+        $options = [];
+        $start = now()->subMonths(12)->startOfMonth();
+        $end = now()->addMonths(2)->startOfMonth();
+        $cursor = $end->copy();
+        while ($cursor->gte($start)) {
+            $options[$cursor->format('Y-m')] = $cursor->translatedFormat('F Y');
+            $cursor->subMonth();
+        }
+        return $options;
+    }
 
-        if ($soldItemIds->isEmpty()) {
+    #[Computed]
+    public function categoriesOptions(): array
+    {
+        return ItemCategory::where('name', '!=', 'Bahan Baku Petis')
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
+    }
+
+    #[Computed]
+    public function marketsOptions(): array
+    {
+        return ['all' => 'Semua Pasar'] + Market::orderBy('name')->pluck('name', 'id')->toArray();
+    }
+
+    #[Computed]
+    public function items()
+    {
+        if (!$this->categoryId) {
             return collect();
         }
+        $cat = ItemCategory::find($this->categoryId);
+        $items = Item::where('item_category_id', $this->categoryId)->get();
+        return $cat ? $this->sortItems($items, $cat->name) : $items;
+    }
 
-        // Get categories that have those items
-        $categories = ItemCategory::with(['items' => function ($q) use ($soldItemIds) {
-                $q->whereIn('id', $soldItemIds)->orderBy('code');
-            }])
-            ->whereHas('items', function ($q) use ($soldItemIds) {
-                $q->whereIn('id', $soldItemIds);
-            })
-            ->get();
-            
-        return $this->sortCategoriesAndItems($categories);
+    #[Computed]
+    public function payload(): array
+    {
+        return self::buildMonthlyPayload($this->month, $this->categoryId, $this->marketId);
     }
 
     public function render()
     {
         return view('livewire.reports.daily-recap')
-            ->title('Rekapitulasi Penjualan Harian');
+            ->title('Rekapitulasi Penjualan');
     }
 }

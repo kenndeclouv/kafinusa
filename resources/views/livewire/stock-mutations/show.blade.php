@@ -287,6 +287,11 @@
                         <flux:table.column>Jumlah</flux:table.column>
                         <flux:table.column>Keterangan / Referensi</flux:table.column>
                         <flux:table.column>Petugas</flux:table.column>
+                        @if (!$isGlobal)
+                            @canany(['stock_mutations:update', 'stock_mutations:delete'])
+                                <flux:table.column class="text-right">Aksi</flux:table.column>
+                            @endcanany
+                        @endif
                     </flux:table.columns>
                     <flux:table.rows>
                         @forelse ($this->ledgerMutations as $mut)
@@ -323,6 +328,24 @@
                                 <flux:table.cell class="text-xs text-zinc-500">
                                     {{ $mut->user?->name ?? 'Sistem' }}
                                 </flux:table.cell>
+                                @if (!$isGlobal)
+                                    @canany(['stock_mutations:update', 'stock_mutations:delete'])
+                                        <flux:table.cell class="text-right whitespace-nowrap">
+                                            @if (is_null($mut->reference_type))
+                                                <div class="inline-flex items-center gap-1">
+                                                    @can('stock_mutations:update')
+                                                        <flux:button wire:click="openEditMutation({{ $mut->id }})" size="xs" variant="ghost" icon="pencil-square" title="Edit Mutasi" />
+                                                    @endcan
+                                                    @can('stock_mutations:delete')
+                                                        <flux:button wire:click="deleteManualMutation({{ $mut->id }})" wire:confirm="Hapus mutasi manual ini dan balikkan stok gudang?" size="xs" variant="ghost" icon="trash" class="text-red-500 hover:text-red-600" title="Hapus Mutasi" />
+                                                    @endcan
+                                                </div>
+                                            @else
+                                                <span class="text-[10px] text-zinc-400">Otomatis</span>
+                                            @endif
+                                        </flux:table.cell>
+                                    @endcanany
+                                @endif
                             </flux:table.row>
                         @empty
                             <flux:table.row>
@@ -348,6 +371,41 @@
             </div>
         </div>
     @endif
+
+    {{-- Modal Edit Mutasi Manual --}}
+    <flux:modal :closable="false" scroll="body" name="edit-mutation-modal" class="md:w-96 !rounded-3xl">
+        <form wire:submit="updateManualMutation" class="space-y-4">
+            <div>
+                <flux:heading size="lg">Edit Mutasi Manual</flux:heading>
+                <flux:subheading>Perubahan jumlah otomatis menyesuaikan stok gudang.</flux:subheading>
+            </div>
+
+            <flux:field>
+                <flux:label>Tanggal</flux:label>
+                <x-date-picker wire:model="editMutationDate" type="date" variant="ios" :clearable="false" />
+                <flux:error name="editMutationDate" />
+            </flux:field>
+
+            <flux:field>
+                <flux:label>Jumlah (Pcs)</flux:label>
+                <flux:input type="number" min="1" step="1" wire:model="editQuantity" />
+                <flux:error name="editQuantity" />
+            </flux:field>
+
+            <flux:field>
+                <flux:label>Keterangan</flux:label>
+                <flux:input wire:model="editNotes" placeholder="Catatan mutasi..." />
+                <flux:error name="editNotes" />
+            </flux:field>
+
+            <div class="flex flex-col gap-2 pt-2">
+                <flux:button type="submit" variant="primary" class="w-full !rounded-full">Simpan Perubahan</flux:button>
+                <flux:modal.close>
+                    <flux:button type="button" variant="outline" class="w-full !rounded-full">Batal</flux:button>
+                </flux:modal.close>
+            </div>
+        </form>
+    </flux:modal>
 
     {{-- ========================================================== --}}
     {{-- MODAL MUTASI MANUAL (MENGGUNAKAN X-SEARCHABLE-SELECT)       --}}

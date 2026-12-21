@@ -15,6 +15,11 @@ class Market extends Model
         'code',
         'name',
         'address',
+        'daily_target_kg',
+    ];
+
+    protected $casts = [
+        'daily_target_kg' => 'float',
     ];
 
     public function customers()

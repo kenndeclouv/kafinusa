@@ -119,6 +119,250 @@
             </div>
         @endcanany
 
+        {{-- Full-Width Card: Pencapaian Target Pasar Harian --}}
+        @canany(['order_books:read', 'markets:read'])
+            @php $mt = $this->marketTargets; @endphp
+            <div class="mt-6 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <flux:heading size="lg">Pencapaian Target Pasar</flux:heading>
+                            @if($mt['diff_pct'] !== null)
+                                <flux:badge size="sm" color="{{ $mt['diff'] >= 0 ? 'emerald' : 'rose' }}" class="font-bold">
+                                    {{ $mt['diff'] >= 0 ? '+' : '' }}{{ number_format($mt['diff_pct'], 1, ',', '.') }}%
+                                    ({{ $mt['diff'] >= 0 ? '+' : '' }}{{ number_format($mt['diff'], 0, ',', '.') }} kg)
+                                </flux:badge>
+                            @endif
+                        </div>
+                        <p class="text-sm text-zinc-500 mt-0.5">
+                            Realisasi orderbook sales vs target harian per pasar —
+                            <span class="font-semibold text-zinc-700 dark:text-zinc-300">
+                                {{ number_format($mt['total_actual'], 0, ',', '.') }} kg
+                            </span>
+                            / {{ number_format($mt['total_target'], 0, ',', '.') }} kg
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="w-40">
+                            <x-date-picker wire:model.live="targetDate" type="date" variant="ios" :clearable="false" />
+                        </div>
+                        @can('markets:read')
+                            <flux:button href="{{ route('market-targets.index') }}" wire:navigate size="sm" variant="outline" icon="cog-6-tooth">
+                                Atur Target
+                            </flux:button>
+                        @endcan
+                    </div>
+                </div>
+
+                @if(empty($mt['rows']))
+                    <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400 border border-dashed border-zinc-200 dark:border-white/10 rounded-xl">
+                        Belum ada buku order pasar pada tanggal {{ \Carbon\Carbon::parse($targetDate ?: now())->translatedFormat('d M Y') }}.
+                    </div>
+                @else
+                    {{-- Trading-style Diverging Bar Chart (Hijau ke atas = +, Merah ke bawah = -) --}}
+                    @php
+                        $chartRows = collect($mt['rows'])->filter(fn($r) => ($r['target_kg'] ?? 0) > 0 || ($r['actual_kg'] ?? 0) > 0)->values()->all();
+                    @endphp
+                    <div class="mb-6 rounded-xl bg-zinc-50/70 dark:bg-white/[0.02] border border-zinc-200/70 dark:border-white/5 p-4"
+                        wire:key="trading-chart-{{ $targetDate }}-{{ count($chartRows) }}"
+                        x-data='{
+                            rows: @json($chartRows),
+                            hoverIdx: -1,
+                            svgW: 900,
+                            svgH: 260,
+                            padL: 58, padR: 20, padT: 26, padB: 42,
+                            get chartW() { return Math.max(1, this.svgW - this.padL - this.padR); },
+                            get chartH() { return Math.max(1, this.svgH - this.padT - this.padB); },
+                            get maxAbs() {
+                                const m = Math.max(10, ...this.rows.map(r => Math.abs(Number(r.diff_pct) || 0)));
+                                return m * 1.15;
+                            },
+                            get zeroY() { return this.padT + this.chartH / 2; },
+                            toY(val) {
+                                return this.zeroY - (Number(val) / this.maxAbs) * (this.chartH / 2);
+                            },
+                            barX(i) {
+                                const n = Math.max(1, this.rows.length);
+                                const slot = this.chartW / n;
+                                const bw = Math.min(54, slot * 0.58);
+                                return this.padL + i * slot + (slot - bw) / 2;
+                            },
+                            barW() {
+                                const n = Math.max(1, this.rows.length);
+                                return Math.min(54, (this.chartW / n) * 0.58);
+                            },
+                            fmtPct(v) {
+                                const n = Number(v) || 0;
+                                const s = Math.abs(n).toFixed(1).replace(/\.0$/, "");
+                                return (n > 0 ? "+" : (n < 0 ? "-" : "")) + s + "%";
+                            },
+                            fmtNum(v) {
+                                return new Intl.NumberFormat("id-ID").format(Math.round(Number(v) || 0));
+                            },
+                            init() {
+                                const upd = () => {
+                                    if (!this.$el) return;
+                                    const w = this.$el.getBoundingClientRect().width - 32;
+                                    if (w > 200) this.svgW = w;
+                                };
+                                upd();
+                                this._ro = new ResizeObserver(upd);
+                                this._ro.observe(this.$el);
+                            },
+                            destroy() { if (this._ro) this._ro.disconnect(); }
+                        }'>
+                        <div class="flex items-center justify-between mb-2 text-xs text-zinc-500">
+                            <span class="font-medium">Grafik Selisih vs Target (%)</span>
+                            <div class="flex items-center gap-4">
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Plus (&ge; Target)</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span> Minus (&lt; Target)</span>
+                            </div>
+                        </div>
+
+                        <div class="relative w-full">
+                            <svg class="w-full overflow-visible" :viewBox="`0 0 ${svgW} ${svgH}`" :style="`height: ${svgH}px`" @mouseleave="hoverIdx = -1">
+                                {{-- Gridlines: +max, +half, 0, -half, -max --}}
+                                <line :x1="padL" :y1="toY(maxAbs * 0.8)" :x2="padL + chartW" :y2="toY(maxAbs * 0.8)" stroke="currentColor" stroke-opacity="0.08" stroke-dasharray="3 3" />
+                                <text :x="padL - 8" :y="toY(maxAbs * 0.8) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(maxAbs * 0.8)"></text>
+
+                                <line :x1="padL" :y1="toY(maxAbs * 0.4)" :x2="padL + chartW" :y2="toY(maxAbs * 0.4)" stroke="currentColor" stroke-opacity="0.06" stroke-dasharray="3 3" />
+                                <text :x="padL - 8" :y="toY(maxAbs * 0.4) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(maxAbs * 0.4)"></text>
+
+                                {{-- Garis 0% (Baseline Target) --}}
+                                <line :x1="padL" :y1="zeroY" :x2="padL + chartW" :y2="zeroY" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
+                                <text :x="padL - 8" :y="zeroY + 4" text-anchor="end" fill="currentColor" fill-opacity="0.7" font-size="10" font-weight="700">0%</text>
+
+                                <line :x1="padL" :y1="toY(-maxAbs * 0.4)" :x2="padL + chartW" :y2="toY(-maxAbs * 0.4)" stroke="currentColor" stroke-opacity="0.06" stroke-dasharray="3 3" />
+                                <text :x="padL - 8" :y="toY(-maxAbs * 0.4) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(-maxAbs * 0.4)"></text>
+
+                                <line :x1="padL" :y1="toY(-maxAbs * 0.8)" :x2="padL + chartW" :y2="toY(-maxAbs * 0.8)" stroke="currentColor" stroke-opacity="0.08" stroke-dasharray="3 3" />
+                                <text :x="padL - 8" :y="toY(-maxAbs * 0.8) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(-maxAbs * 0.8)"></text>
+
+                                {{-- Bars --}}
+                                <template x-for="(row, i) in rows" :key="row.market_id">
+                                    <g @mouseenter="hoverIdx = i" class="cursor-pointer">
+                                        {{-- Hitbox penuh per kolom --}}
+                                        <rect :x="padL + i * (chartW / Math.max(1, rows.length))" :y="padT" :width="chartW / Math.max(1, rows.length)" :height="chartH" fill="transparent" />
+
+                                        {{-- Bar Hijau (Plus) / Merah (Minus) --}}
+                                        <rect
+                                            :x="barX(i)"
+                                            :y="(Number(row.diff_pct) || 0) >= 0 ? toY(row.diff_pct || 0) : zeroY"
+                                            :width="barW()"
+                                            :height="Math.max(3, Math.abs(toY(row.diff_pct || 0) - zeroY))"
+                                            rx="4"
+                                            :fill="(Number(row.diff_pct) || 0) >= 0 ? '#10b981' : '#f43f5e'"
+                                            :fill-opacity="hoverIdx < 0 || hoverIdx === i ? 0.95 : 0.3"
+                                            class="transition-opacity duration-150" />
+
+                                        {{-- Label persentase di ujung bar --}}
+                                        <text
+                                            :x="barX(i) + barW() / 2"
+                                            :y="(Number(row.diff_pct) || 0) >= 0 ? toY(row.diff_pct || 0) - 6 : toY(row.diff_pct || 0) + 13"
+                                            text-anchor="middle"
+                                            :fill="(Number(row.diff_pct) || 0) >= 0 ? '#10b981' : '#f43f5e'"
+                                            font-size="10"
+                                            font-weight="700"
+                                            x-text="row.diff_pct !== null ? fmtPct(row.diff_pct) : '-'"></text>
+
+                                        {{-- Label nama pasar di bawah --}}
+                                        <text
+                                            :x="barX(i) + barW() / 2"
+                                            :y="svgH - 12"
+                                            text-anchor="middle"
+                                            fill="currentColor"
+                                            fill-opacity="0.65"
+                                            font-size="10"
+                                            font-weight="600"
+                                            x-text="row.market_name.length > 10 ? row.market_name.substring(0, 9) + '…' : row.market_name"></text>
+                                    </g>
+                                </template>
+                            </svg>
+
+                            {{-- Tooltip --}}
+                            <template x-if="hoverIdx >= 0 && rows[hoverIdx]">
+                                <div class="absolute z-30 pointer-events-none rounded-xl border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm shadow-xl px-3.5 py-2.5 text-xs min-w-[190px]"
+                                    :style="`top: 8px; left: ${Math.min(Math.max(8, barX(hoverIdx) - 70), svgW - 210)}px`">
+                                    <div class="font-bold text-zinc-900 dark:text-white" x-text="rows[hoverIdx].market_name"></div>
+                                    <div class="text-[11px] text-zinc-400 mb-2" x-text="'Sales: ' + rows[hoverIdx].sales + ' • ' + rows[hoverIdx].order_count + ' pel.'"></div>
+                                    <div class="space-y-1 font-mono">
+                                        <div class="flex justify-between gap-4">
+                                            <span class="text-zinc-500 font-sans">Realisasi</span>
+                                            <span class="font-bold text-zinc-900 dark:text-white" x-text="fmtNum(rows[hoverIdx].actual_kg) + ' kg'"></span>
+                                        </div>
+                                        <div class="flex justify-between gap-4">
+                                            <span class="text-zinc-500 font-sans">Target</span>
+                                            <span class="text-zinc-600 dark:text-zinc-300" x-text="fmtNum(rows[hoverIdx].target_kg) + ' kg'"></span>
+                                        </div>
+                                        <div class="flex justify-between gap-4 pt-1 border-t border-zinc-200 dark:border-white/10">
+                                            <span class="text-zinc-500 font-sans">Selisih</span>
+                                            <span class="font-bold"
+                                                :class="rows[hoverIdx].diff_kg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                                                x-text="(rows[hoverIdx].diff_kg >= 0 ? '+' : '') + fmtNum(rows[hoverIdx].diff_kg) + ' kg' + (rows[hoverIdx].diff_pct !== null ? ' (' + (rows[hoverIdx].diff_kg >= 0 ? '+' : '') + Number(rows[hoverIdx].diff_pct).toFixed(1) + '%)' : '')"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <flux:table class="[&_th:first-child]:!ps-3 [&_td:first-child]:!ps-3 [&_th:last-child]:!pe-3 [&_td:last-child]:!pe-3">
+                            <flux:table.columns>
+                                <flux:table.column>Pasar</flux:table.column>
+                                <flux:table.column>Sales</flux:table.column>
+                                <flux:table.column class="text-right">Realisasi</flux:table.column>
+                                <flux:table.column class="text-right">Target</flux:table.column>
+                                <flux:table.column class="text-right">Selisih (+/-)</flux:table.column>
+                                <flux:table.column class="w-44">Progress</flux:table.column>
+                            </flux:table.columns>
+                            <flux:table.rows>
+                                @foreach($mt['rows'] as $row)
+                                    @php
+                                        $isOver = $row['diff_kg'] >= 0;
+                                    @endphp
+                                    <flux:table.row wire:key="dash-mt-{{ $row['market_id'] }}">
+                                        <flux:table.cell>
+                                            <div class="font-semibold text-zinc-900 dark:text-white">{{ $row['market_name'] }}</div>
+                                            <div class="text-[11px] text-zinc-400">{{ $row['order_count'] }} pelanggan</div>
+                                        </flux:table.cell>
+                                        <flux:table.cell class="text-sm text-zinc-600 dark:text-zinc-300">
+                                            {{ $row['sales'] }}
+                                        </flux:table.cell>
+                                        <flux:table.cell class="text-right font-mono font-bold text-zinc-900 dark:text-white">
+                                            {{ number_format($row['actual_kg'], 0, ',', '.') }} kg
+                                        </flux:table.cell>
+                                        <flux:table.cell class="text-right font-mono text-zinc-500 dark:text-zinc-400">
+                                            {{ $row['target_kg'] > 0 ? number_format($row['target_kg'], 0, ',', '.') . ' kg' : '-' }}
+                                        </flux:table.cell>
+                                        <flux:table.cell class="text-right font-mono">
+                                            @if($row['target_kg'] > 0)
+                                                <flux:badge size="sm" color="{{ $isOver ? 'emerald' : 'rose' }}" class="font-bold">
+                                                    {{ $isOver ? '+' : '' }}{{ number_format($row['diff_pct'], 1, ',', '.') }}%
+                                                    ({{ $isOver ? '+' : '' }}{{ number_format($row['diff_kg'], 0, ',', '.') }} kg)
+                                                </flux:badge>
+                                            @else
+                                                <span class="text-xs text-zinc-400">Belum diset</span>
+                                            @endif
+                                        </flux:table.cell>
+                                        <flux:table.cell>
+                                            @if($row['target_kg'] > 0)
+                                                <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                                                    <div class="h-full rounded-full transition-all duration-300 {{ $isOver ? 'bg-emerald-500' : 'bg-rose-500' }}"
+                                                        style="width: {{ number_format($row['achieve_pct'], 1, '.', '') }}%"></div>
+                                                </div>
+                                            @endif
+                                        </flux:table.cell>
+                                    </flux:table.row>
+                                @endforeach
+                            </flux:table.rows>
+                        </flux:table>
+                    </div>
+                @endif
+            </div>
+        @endcanany
+
         @can('order_books:read')
             <div class="mt-8 mb-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
@@ -477,6 +721,49 @@
                     </div>
                 @endcanany
             </div>
+
+            {{-- Mobile Card: Pencapaian Target Pasar --}}
+            @canany(['order_books:read', 'markets:read'])
+                @php $mt = $this->marketTargets; @endphp
+                <div class="mt-6 bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-[16px] font-bold text-zinc-900 dark:text-white">Target Pasar</h3>
+                            <p class="text-xs text-zinc-500">
+                                {{ number_format($mt['total_actual'], 0, ',', '.') }} / {{ number_format($mt['total_target'], 0, ',', '.') }} kg
+                            </p>
+                        </div>
+                        <div class="w-36">
+                            <x-date-picker wire:model.live="targetDate" type="date" variant="ios" :clearable="false" />
+                        </div>
+                    </div>
+
+                    @forelse($mt['rows'] as $row)
+                        @php $isOver = $row['diff_kg'] >= 0; @endphp
+                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-sm text-zinc-900 dark:text-white">{{ $row['market_name'] }}</div>
+                                    <div class="text-[11px] text-zinc-400">{{ $row['sales'] }} • {{ $row['order_count'] }} pel.</div>
+                                </div>
+                                @if($row['target_kg'] > 0)
+                                    <flux:badge size="sm" color="{{ $isOver ? 'emerald' : 'rose' }}" class="font-bold shrink-0">
+                                        {{ $isOver ? '+' : '' }}{{ number_format($row['diff_pct'], 1, ',', '.') }}%
+                                    </flux:badge>
+                                @endif
+                            </div>
+                            <div class="flex items-center justify-between text-xs font-mono">
+                                <span class="font-bold text-zinc-800 dark:text-zinc-200">{{ number_format($row['actual_kg'], 0, ',', '.') }} kg</span>
+                                <span class="{{ $isOver ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} font-semibold">
+                                    {{ $row['target_kg'] > 0 ? (($isOver ? '+' : '') . number_format($row['diff_kg'], 0, ',', '.') . ' kg vs ' . number_format($row['target_kg'], 0, ',', '.') . ' kg') : 'Target belum diset' }}
+                                </span>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-center text-zinc-500 py-4">Belum ada buku order pada tanggal ini.</p>
+                    @endforelse
+                </div>
+            @endcanany
 
             @can('order_books:read')
                 <div class="mb-4 mt-8 flex flex-col items-start gap-3">

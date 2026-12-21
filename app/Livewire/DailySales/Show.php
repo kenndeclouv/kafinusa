@@ -139,6 +139,39 @@ class Show extends Component
         ];
 
         $this->addMarketId = null;
+        $this->dispatch('ds-market-added', key: $this->draftStorageKey(), marketId: $market->id);
+    }
+
+    public function restoreDraftMarkets(array $marketIds): void
+    {
+        if (empty($marketIds) || !$this->selected_category_id || !$this->date) {
+            return;
+        }
+
+        $missingIds = array_values(array_diff(array_map('intval', $marketIds), array_keys($this->grid)));
+        if (empty($missingIds)) {
+            return;
+        }
+
+        $markets = Market::whereIn('id', $missingIds)->get();
+        $resultItems = $this->result_items;
+
+        foreach ($markets as $market) {
+            $itemsMap = [];
+            foreach ($resultItems as $item) {
+                $itemsMap[$item->id] = '';
+            }
+            $this->grid[$market->id] = [
+                'daily_sale_id' => null,
+                'market_name' => $market->name,
+                'items' => $itemsMap,
+            ];
+        }
+    }
+
+    public function draftStorageKey(): string
+    {
+        return "ds_draft_{$this->warehouse->id}_{$this->selected_category_id}_{$this->date}";
     }
 
     public function removeRow(int $marketId): void
@@ -176,6 +209,7 @@ class Show extends Component
 
             unset($this->grid[$marketId]);
             Cache::forever('dashboard_cache_version', time());
+            $this->dispatch('ds-market-removed', key: $this->draftStorageKey(), marketId: $marketId);
             Flux::toast(heading: 'Baris Dihapus', text: 'Data pasar dihapus & stok dikembalikan.', variant: 'success');
         } catch (\Throwable $e) {
             Log::error("Gagal menghapus baris penjualan harian market {$marketId}: " . $e->getMessage());

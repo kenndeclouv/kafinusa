@@ -1,4 +1,37 @@
-<div>
+<div x-data="{
+        storageKey: @js($this->draftStorageKey()),
+        restore() {
+            try {
+                const raw = localStorage.getItem(this.storageKey);
+                const ids = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(ids) && ids.length > 0) {
+                    $wire.restoreDraftMarkets(ids);
+                }
+            } catch (e) {}
+        },
+        addId(key, id) {
+            try {
+                const raw = localStorage.getItem(key);
+                const ids = raw ? JSON.parse(raw) : [];
+                if (!ids.includes(id)) {
+                    ids.push(id);
+                    localStorage.setItem(key, JSON.stringify(ids));
+                }
+            } catch (e) {}
+        },
+        removeId(key, id) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return;
+                const ids = JSON.parse(raw).filter(x => Number(x) !== Number(id));
+                localStorage.setItem(key, JSON.stringify(ids));
+            } catch (e) {}
+        }
+    }"
+    x-init="restore()"
+    @ds-market-added.window="addId($event.detail.key, $event.detail.marketId)"
+    @ds-market-removed.window="removeId($event.detail.key, $event.detail.marketId)"
+    x-effect="let k = @js($this->draftStorageKey()); if (k !== storageKey) { storageKey = k; restore(); }">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div class="flex items-center gap-4">
             <flux:button variant="ghost" icon="arrow-left" href="{{ route('daily-sales.index') }}" wire:navigate class="!px-2 hidden md:flex" />

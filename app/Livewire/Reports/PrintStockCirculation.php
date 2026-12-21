@@ -149,11 +149,7 @@ class PrintStockCirculation extends Component
         $startOfMonth = Carbon::create($this->year, $this->month, 1)->startOfDay();
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
         
-        if ($this->isProductionCategory) {
-            $items = $this->rawItems()->merge($this->resultItems());
-        } else {
-            $items = $this->items();
-        }
+        $items = $this->items();
         
         $itemIds = $items->pluck('id')->toArray();
         $itemsMapped = $items->keyBy('id');

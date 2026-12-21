@@ -1,135 +1,137 @@
 <div>
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 no-print">
-        <div>
-            <flux:heading size="xl" level="1">Rekapitulasi Penjualan Harian</flux:heading>
-            <flux:description>Rangkuman total penjualan per barang oleh masing-masing karyawan.</flux:description>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
-            <label
-                class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text bg-white dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/10 shadow-xs w-full lg:w-64">
-                <span
-                    class="text-[14px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 select-none">Tanggal</span>
-                <div class="flex-1">
-                    <x-date-picker wire:model.live="date" type="date" variant="ios" placeholder="Pilih tanggal..." />
-                </div>
-            </label>
-
-            <flux:button href="{{ route('reports.print-daily-recap', ['date' => $date]) }}" target="_blank"
-                variant="primary" icon="printer" class="w-full sm:w-auto">
+    <div class="flex flex-col gap-4 mb-6 no-print">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+                <flux:heading size="xl" level="1">Rekapitulasi Penjualan (Bulanan)</flux:heading>
+                <flux:description>Perbandingan bulanan Penjualan Sales (OrderBook) vs Penjualan Gudang (Checker) per tanggal.</flux:description>
+            </div>
+            <flux:button href="{{ route('reports.print-daily-recap', ['month' => $month, 'categoryId' => $categoryId, 'marketId' => $marketId, 'tab' => $activeTab]) }}"
+                target="_blank" variant="primary" icon="printer" class="w-full sm:w-auto">
                 Cetak
             </flux:button>
         </div>
-    </div>
 
-    <!-- Print Header (Only visible when printing) -->
-    <div class="hidden print:block mb-6 text-center">
-        <h1 class="text-2xl font-bold text-black uppercase">REKAPITULASI PENJUALAN HARIAN</h1>
-        <h2 class="text-lg font-bold text-black uppercase mt-1">UD. CITRA MAJU BERSAMA</h2>
-        <div class="mt-4 text-right text-black font-medium">
-            Hari/tgl : {{ \Carbon\Carbon::parse($date)->translatedFormat('l, d F Y') }}
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5">
+                <div class="sm:w-44">
+                    <x-searchable-select wire:model.live="month" :options="$this->availableMonths" variant="ios" :searchable="false" placeholder="Pilih Bulan" />
+                </div>
+                <div class="sm:w-44">
+                    <x-searchable-select wire:model.live="categoryId" :options="$this->categoriesOptions" variant="ios" :searchable="false" placeholder="Pilih Kategori" />
+                </div>
+                <div class="sm:w-52">
+                    <x-searchable-select wire:model.live="marketId" :options="$this->marketsOptions" variant="ios" placeholder="Semua Pasar" />
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+                    <button type="button" class="x-tabs-btn" data-tab="sales" @click="select('sales', $el)">
+                        Penjualan Sales
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="warehouse" @click="select('warehouse', $el)">
+                        Penjualan Gudang
+                    </button>
+                    <button type="button" class="x-tabs-btn" data-tab="diff" @click="select('diff', $el)">
+                        Selisih (Gudang - Sales)
+                    </button>
+                </x-tabs>
+            </div>
         </div>
     </div>
 
-    <div
-        class="rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/5 shadow-xs print:shadow-none print:border-none overflow-hidden print:overflow-visible">
-        @if ($this->categories->isEmpty())
+    @if ($activeTab === 'diff')
+        <div class="mb-3 text-xs text-zinc-500 flex flex-wrap items-center gap-4 no-print">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> 0 = Cocok</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span> + = Gudang &gt; Sales</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500"></span> - = Gudang &lt; Sales</span>
+        </div>
+    @endif
+
+    <div class="rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
+        @if ($this->items->isEmpty())
             <div class="py-16 flex flex-col items-center justify-center text-center">
                 <div class="rounded-full bg-zinc-100 dark:bg-zinc-800 p-4 mb-4">
                     <flux:icon.document-text class="w-8 h-8 text-zinc-500 dark:text-zinc-400" />
                 </div>
-                <flux:heading size="lg">Tidak Ada Data</flux:heading>
+                <flux:heading size="lg">Tidak Ada Barang</flux:heading>
                 <flux:text class="mt-2 max-w-sm text-zinc-500 dark:text-zinc-400">
-                    Tidak ditemukan data transaksi penjualan (OrderBook) pada tanggal
-                    {{ \Carbon\Carbon::parse($date)->translatedFormat('d F Y') }}.
+                    Silakan pilih kategori barang yang memiliki data item.
                 </flux:text>
             </div>
         @else
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left whitespace-nowrap">
-                    <thead
-                        class="text-xs text-zinc-700 uppercase bg-zinc-50 dark:bg-zinc-800/50 dark:text-zinc-300 border-b border-zinc-200 dark:border-white/10">
+            @php
+                $payload = $this->payload;
+                $days = $payload['days'];
+                $matrix = $payload[$activeTab] ?? [];
+                $colTotals = [];
+                foreach ($this->items as $item) {
+                    $colTotals[$item->id] = 0;
+                }
+            @endphp
+
+            <div class="overflow-x-auto max-h-[650px] relative">
+                <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                    <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
                         <tr>
-                            <th rowspan="2"
-                                class="px-4 py-3 font-semibold border-r border-zinc-200 dark:border-white/10 align-middle">
-                                Karyawan
+                            <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
+                                TGL
                             </th>
-                            @foreach ($this->categories as $category)
-                                <th colspan="{{ $category->items->count() }}"
-                                    class="px-4 py-2 font-semibold text-center border-r border-zinc-200 dark:border-white/10 last:border-r-0">
-                                    {{ $category->name }}
+                            @foreach ($this->items as $item)
+                                <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[85px]">
+                                    <div>{{ $item->name }}</div>
+                                    <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
                                 </th>
                             @endforeach
                         </tr>
-                        <tr class="border-t border-zinc-200 dark:border-white/10">
-                            @foreach ($this->categories as $category)
-                                @foreach ($category->items as $item)
-                                    <th
-                                        class="px-3 py-2 font-medium border-r border-zinc-200 dark:border-white/10 last:border-r-0 text-center">
-                                        <div class="flex flex-col items-center gap-1">
-                                            <span class="text-zinc-900 dark:text-white">{{ $item->name }}</span>
-                                            <span
-                                                class="text-[10px] text-zinc-500 font-normal">{{ $item->weight >= 1000 ? $item->weight / 1000 . 'kg' : $item->weight . 'gr' }}</span>
-                                        </div>
-                                    </th>
-                                @endforeach
-                            @endforeach
-                        </tr>
                     </thead>
-                    <tbody class="divide-y divide-zinc-200 dark:divide-white/10">
-                        @php
-                            // Array to keep track of column totals
-                            $columnTotals = [];
-                            foreach ($this->categories as $category) {
-                                foreach ($category->items as $item) {
-                                    $columnTotals[$item->id] = 0;
-                                }
-                            }
-                        @endphp
-
-                        @foreach ($this->reportData as $row)
-                            <tr class="hover:bg-zinc-50/50 dark:hover:bg-white/[0.02] transition-colors group">
-                                <td
-                                    class="px-4 py-3 font-medium text-zinc-900 dark:text-white border-r border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800/50">
-                                    <div class="flex items-center gap-2">
-                                        @if($row['employee'])
-                                            <flux:avatar :src="$row['employee']->avatarUrl()" :name="$row['employee']->name"
-                                                :initials="$row['employee']->initials()" size="xs" />
-                                        @endif
-                                        {{ $row['employee']?->name ?? '-' }}
-                                    </div>
+                    <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
+                        @foreach ($days as $day)
+                            <tr class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
+                                <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                                    {{ $day }}
                                 </td>
-
-                                @foreach ($this->categories as $category)
-                                    @foreach ($category->items as $item)
-                                        @php
-                                            $qty = $row['items'][$item->id] ?? 0;
-                                            $columnTotals[$item->id] += $qty;
-                                        @endphp
-                                        <td
-                                            class="px-3 py-3 text-center border-r border-zinc-200 dark:border-white/10 last:border-r-0 {{ $qty > 0 ? 'text-zinc-900 dark:text-zinc-100' : 'text-zinc-300 dark:text-zinc-600' }}">
-                                            {{ $qty > 0 ? number_format($qty) : '-' }}
-                                        </td>
-                                    @endforeach
+                                @foreach ($this->items as $item)
+                                    @php
+                                        $hasEntry = isset($matrix[$day][$item->id]);
+                                        $val = (float) ($matrix[$day][$item->id] ?? 0);
+                                        $colTotals[$item->id] += $val;
+                                    @endphp
+                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10">
+                                        @if ($activeTab === 'diff')
+                                            @if (!$hasEntry)
+                                                {{-- Kosong jika tidak ada transaksi --}}
+                                            @elseif ($val == 0)
+                                                <flux:badge size="sm" color="emerald" class="font-bold">0</flux:badge>
+                                            @elseif ($val > 0)
+                                                <flux:badge size="sm" color="amber" class="font-bold">+{{ formatQuantity($val) }}</flux:badge>
+                                            @else
+                                                <flux:badge size="sm" color="rose" class="font-bold">{{ formatQuantity($val) }}</flux:badge>
+                                            @endif
+                                        @else
+                                            <span class="{{ $val > 0 ? 'font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-300 dark:text-zinc-600' }}">
+                                                {{ $val > 0 ? formatQuantity($val) : '' }}
+                                            </span>
+                                        @endif
+                                    </td>
                                 @endforeach
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot class="bg-zinc-50 dark:bg-zinc-800/50 border-t border-zinc-200 dark:border-white/10">
+                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
                         <tr>
-                            <td
-                                class="px-4 py-3 font-bold text-zinc-900 dark:text-white border-r border-zinc-200 dark:border-white/10 text-right bg-zinc-50 dark:bg-zinc-800/50">
+                            <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
                                 TOTAL
                             </td>
-                            @foreach ($this->categories as $category)
-                                @foreach ($category->items as $item)
-                                    @php
-                                        $totalQty = $columnTotals[$item->id] ?? 0;
-                                    @endphp
-                                    <td
-                                        class="px-3 py-3 text-center font-bold text-red-600 dark:text-red-400 border-r border-zinc-200 dark:border-white/10 last:border-r-0 text-[15px]">
-                                        {{ $totalQty > 0 ? number_format($totalQty) : '-' }}
-                                    </td>
-                                @endforeach
+                            @foreach ($this->items as $item)
+                                @php $tot = $colTotals[$item->id] ?? 0; @endphp
+                                <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 {{ $activeTab === 'diff' ? ($tot == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($tot > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400')) : 'text-zinc-900 dark:text-white' }}">
+                                    @if ($activeTab === 'diff')
+                                        {{ $tot > 0 ? '+' . formatQuantity($tot) : formatQuantity($tot) }}
+                                    @else
+                                        {{ $tot > 0 ? formatQuantity($tot) : '-' }}
+                                    @endif
+                                </td>
                             @endforeach
                         </tr>
                     </tfoot>

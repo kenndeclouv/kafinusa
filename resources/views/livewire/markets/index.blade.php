@@ -87,7 +87,12 @@
     </div>
 
     <flux:modal :closable="false" scroll="body" name="create-market-modal" class="md:max-w-2xl !rounded-3xl">
-        <form wire:submit="save">
+        <form wire:submit="save" x-data="{
+            codeTouched: false,
+            slugify(val) {
+                return (val || '').toString().toLowerCase().trim().replace(/[^a-z0-9\s-]/g, '').replace(/\s+/g, '-').replace(/-+/g, '-');
+            }
+        }">
             <flux:heading>{{ $marketId ? 'Edit' : 'Create' }} Pasar</flux:heading>
             <flux:description>{{ $marketId ? 'Anda akan mengedit data pasar' : 'Anda akan menambahkan pasar baru' }}
             </flux:description>
@@ -95,20 +100,6 @@
             <!-- iOS Style Connected List -->
             <div
                 class="mt-4 bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col relative overflow-hidden">
-
-                <!-- Kode -->
-                <label
-                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
-                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
-                        Kode
-                    </span>
-                    <div class="flex-1">
-                        <input wire:model="code" placeholder="e.g. PSR-01"
-                            class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
-                    </div>
-                    <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
-                </label>
-                <x-error-ios name="code" />
 
                 <!-- Nama -->
                 <label
@@ -118,19 +109,35 @@
                     </span>
                     <div class="flex-1">
                         <input wire:model="name" placeholder="e.g. Pasar Induk"
+                            @input="if (!codeTouched && !{{ $marketId ? 'true' : 'false' }}) { $wire.set('code', slugify($event.target.value), false); }"
                             class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
                     </div>
                     <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
                 </label>
                 <x-error-ios name="name" />
 
+                <!-- Kode -->
+                <label
+                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
+                        Kode
+                    </span>
+                    <div class="flex-1">
+                        <input wire:model="code" placeholder="otomatis dari nama (e.g. pasar-induk)"
+                            @input="codeTouched = $event.target.value.trim() !== ''"
+                            class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
+                    </div>
+                    <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
+                </label>
+                <x-error-ios name="code" />
+
                 <!-- Alamat -->
                 <label
                     class="flex flex-col px-4 py-2.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                     <span class="text-[15px] font-medium text-zinc-900 dark:text-white select-none mb-1">
-                        Alamat Lengkap
+                        Alamat Lengkap <span class="text-xs font-normal text-zinc-400">(Opsional)</span>
                     </span>
-                    <textarea wire:model="address" rows="3" placeholder="Masukkan alamat lengkap pasar..."
+                    <textarea wire:model="address" rows="3" placeholder="Masukkan alamat lengkap pasar (opsional)..."
                         class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-1 resize-none"></textarea>
                 </label>
                 <x-error-ios name="address" />
@@ -138,7 +145,7 @@
 
             <div class="mt-6 flex flex-col gap-2">
                 <flux:button class="!rounded-full" type="submit" variant="primary">Simpan</flux:button>
-                <flux:button class="!rounded-full" x-on:click="$flux.modal('create-market-modal').close()" variant="outline">Batal
+                <flux:button class="!rounded-full" x-on:click="codeTouched = false; $flux.modal('create-market-modal').close()" variant="outline">Batal
                 </flux:button>
             </div>
         </form>
