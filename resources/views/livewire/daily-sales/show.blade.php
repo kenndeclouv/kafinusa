@@ -30,16 +30,16 @@
             <flux:text class="mt-2 text-sm text-zinc-500">Tambahkan master pasar terlebih dahulu di menu Database.</flux:text>
         </div>
     @else
-        <div class="space-y-4" x-data="{ search: '', onlyFilled: false }">
-            {{-- Filter bar: Cari pasar & Hanya yang terisi (instant Alpine DOM, tanpa round-trip server) --}}
+        <div class="space-y-4" x-data="{ search: '', showAll: false }">
+            {{-- Filter bar: Cari pasar & Tampilkan semua pasar (instant Alpine DOM, tanpa round-trip server) --}}
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="w-full sm:w-72">
                     <flux:input x-model="search" icon="magnifying-glass" placeholder="Cari pasar..." clearable />
                 </div>
                 <div class="flex items-center gap-3">
                     <label class="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
-                        <x-switch x-model="onlyFilled" />
-                        <span>Hanya yang ada isi</span>
+                        <x-switch x-model="showAll" />
+                        <span>Tampilkan semua pasar</span>
                     </label>
                 </div>
             </div>
@@ -75,9 +75,10 @@
                                 @php
                                     $rowTotal = collect($row['items'])->sum(fn($q) => (float)($q ?: 0));
                                     $marketSearchKey = strtolower(addslashes($row['market_name'] . ' ' . ($row['market_code'] ?? '')));
+                                    $isRelevant = !empty($row['has_order_book']) || $rowTotal > 0;
                                 @endphp
                                 <tr wire:key="ds-row-{{ $marketId }}-{{ $date }}-{{ $selected_category_id }}"
-                                    x-show="(search.trim() === '' || '{{ $marketSearchKey }}'.includes(search.trim().toLowerCase())) && (!onlyFilled || {{ $rowTotal > 0 ? 'true' : 'false' }})"
+                                    x-show="(search.trim() !== '' ? '{{ $marketSearchKey }}'.includes(search.trim().toLowerCase()) : (showAll || {{ $isRelevant ? 'true' : 'false' }}))"
                                     class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors group">
                                     <td class="px-4 py-2 sticky left-0 z-10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 font-medium">
                                         <div class="truncate">{{ $row['market_name'] }}</div>

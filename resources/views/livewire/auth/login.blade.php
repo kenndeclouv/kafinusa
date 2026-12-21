@@ -5,7 +5,8 @@
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 
-        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6">
+        <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6"
+            x-data="{ submitting: false }" @submit="submitting = true">
             @csrf
 
             <!-- iOS Style Connected List -->
@@ -28,16 +29,22 @@
                     </label>
 
                     <!-- Password -->
-                    <label
+                    <label x-data="{ showPassword: false }"
                         class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                         <span
                             class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                             Kata Sandi
                         </span>
-                        <div class="flex-1">
-                            <input name="password" type="password" required autocomplete="current-password"
+                        <div class="flex-1 flex items-center gap-2">
+                            <input name="password" :type="showPassword ? 'text' : 'password'" required autocomplete="current-password"
                                 placeholder="Kata Sandi"
                                 class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
+                            <button type="button" @click="showPassword = !showPassword"
+                                class="p-1 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer shrink-0"
+                                :aria-label="showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'" tabindex="-1">
+                                <flux:icon.eye x-show="!showPassword" class="w-4 h-4" />
+                                <flux:icon.eye-slash x-show="showPassword" style="display: none;" class="w-4 h-4" />
+                            </button>
                         </div>
                     </label>
                 </div>
@@ -62,8 +69,13 @@
             </div>
 
             <div class="flex items-center justify-end">
-                <flux:button variant="primary" type="submit" class="w-full !rounded-full" data-test="login-button">
-                    {{ __('Masuk') }}
+                <flux:button variant="primary" type="submit" class="w-full !rounded-full" data-test="login-button"
+                    x-bind:disabled="submitting">
+                    <span x-show="!submitting">{{ __('Masuk') }}</span>
+                    <span x-show="submitting" style="display: none;" class="inline-flex items-center justify-center gap-2">
+                        <flux:icon.arrow-path class="w-4 h-4 animate-spin" />
+                        {{ __('Memproses...') }}
+                    </span>
                 </flux:button>
             </div>
 

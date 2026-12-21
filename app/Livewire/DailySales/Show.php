@@ -22,9 +22,9 @@ class Show extends Component
     public $date;
     public $selected_category_id;
     public string $search = '';
-    public bool $onlyFilled = false;
+    public bool $showAllMarkets = false;
 
-    /** @var array<int, array{daily_sale_id: int|null, market_name: string, market_code: string, items: array<int, mixed>}> */
+    /** @var array<int, array{daily_sale_id: int|null, market_name: string, market_code: string, has_order_book: bool, items: array<int, mixed>}> */
     public array $grid = [];
 
     public function mount(Warehouse $warehouse): void
@@ -86,6 +86,11 @@ class Show extends Component
             ->orderBy('id')
             ->get();
 
+        $orderBookMarketIds = \App\Models\OrderBook::whereDate('book_date', $this->date)
+            ->pluck('market_id')
+            ->unique()
+            ->all();
+
         foreach ($markets as $market) {
             $sale = $existingSales->firstWhere('market_id', $market->id);
 
@@ -103,6 +108,7 @@ class Show extends Component
                 'daily_sale_id' => $sale?->id,
                 'market_name' => $market->name,
                 'market_code' => $market->code ?? '',
+                'has_order_book' => in_array($market->id, $orderBookMarketIds, true),
                 'items' => $itemsMap,
             ];
         }
