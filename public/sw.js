@@ -1,6 +1,6 @@
 importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 
-const CACHE_NAME = 'kafinusa-cache-12212026';
+const CACHE_NAME = 'kafinusa-cache-12212026-1737';
 const STATIC_ASSETS = [
     '/',
     '/offline'
