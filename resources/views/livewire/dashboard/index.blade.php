@@ -53,38 +53,44 @@
         </div>
 
         @canany(['markets:read', 'customers:read', 'orders:read', 'order_books:read'])
+            @php $mtTop = $this->marketTargets; @endphp
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                @can('markets:read')
-                    <!-- Stat 1 -->
+                @canany(['order_books:read', 'markets:read'])
+                    <!-- Stat 1: Pencapaian Target -->
                     <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
                         <div class="flex items-center gap-4">
-                            <div class="bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 p-3 rounded-xl">
-                                <flux:icon.building-storefront class="w-6 h-6" />
+                            <div class="{{ ($mtTop['diff_pct'] !== null && $mtTop['diff'] >= 0) ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400' }} p-3 rounded-xl">
+                                <flux:icon.chart-bar class="w-6 h-6" />
                             </div>
-                            <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Total Pasar</p>
-                                <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['total_markets'] }}
+                            <div class="min-w-0">
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Pencapaian Target</p>
+                                <h3 class="text-2xl font-bold {{ $mtTop['diff_pct'] === null ? 'text-zinc-400' : ($mtTop['diff'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') }}">
+                                    @if($mtTop['diff_pct'] !== null)
+                                        {{ $mtTop['diff'] >= 0 ? '+' : '' }}{{ number_format($mtTop['diff_pct'], 1, ',', '.') }}%
+                                    @else
+                                        -
+                                    @endif
                                 </h3>
                             </div>
                         </div>
                     </div>
-                @endcan
+                @endcanany
 
-                @can('customers:read')
-                    <!-- Stat 2 -->
+                @canany(['productions:read', 'order_books:read'])
+                    <!-- Stat 2: Produksi Hari Ini -->
                     <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
                         <div class="flex items-center gap-4">
                             <div class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 p-3 rounded-xl">
-                                <flux:icon.users class="w-6 h-6" />
+                                <flux:icon.cube class="w-6 h-6" />
                             </div>
                             <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Pelanggan Aktif</p>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi Hari Ini</p>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
-                                    {{ $this->stats['total_customers'] }}</h3>
+                                    {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
                             </div>
                         </div>
                     </div>
-                @endcan
+                @endcanany
 
                 @canany(['orders:read', 'order_books:read'])
                     <!-- Stat 3 -->

@@ -31,6 +31,7 @@ class Index extends Component
             'total_customers' => null,
             'orders_today' => null,
             'weight_today' => null,
+            'production_today_kg' => null,
         ];
         
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
@@ -58,6 +59,18 @@ class Index extends Component
                 return Order::whereHas('orderBook', function ($q) use ($today) {
                     $q->whereDate('book_date', $today);
                 })->sum('total_calculated_weight');
+            });
+        }
+
+        if ($user->can('productions:read') || $user->can('order_books:read')) {
+            $today = now()->format('Y-m-d');
+            $stats['production_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_production_today_{$today}_v{$v}", function () use ($today) {
+                return (float) \Illuminate\Support\Facades\DB::table('production_results')
+                    ->join('productions', 'productions.id', '=', 'production_results.production_id')
+                    ->join('items', 'items.id', '=', 'production_results.item_id')
+                    ->whereDate('productions.date', $today)
+                    ->selectRaw('COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as total_kg')
+                    ->value('total_kg');
             });
         }
 
