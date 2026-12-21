@@ -228,6 +228,27 @@ class Index extends Component
         });
     }
 
+    private function resolveTargetRange(): array
+    {
+        $raw = trim($this->targetDate);
+        if ($raw === '') {
+            $today = now()->format('Y-m-d');
+            return [$today, $today];
+        }
+        if (str_contains($raw, ',')) {
+            [$startDate, $endDate] = array_pad(explode(',', $raw, 2), 2, '');
+            $startDate = trim($startDate) ?: now()->format('Y-m-d');
+            $endDate = trim($endDate) ?: $startDate;
+        } else {
+            $startDate = $raw;
+            $endDate = $raw;
+        }
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+        return [$startDate, $endDate];
+    }
+
     #[Computed]
     public function trendData()
     {
@@ -235,58 +256,38 @@ class Index extends Component
             return [];
         }
 
-        $today = now()->format('Y-m-d');
-        $rangeKey = (string) $this->timeRange;
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        // Jika hanya 1 hari yang dipilih, tampilkan 7 hari terakhir hingga tanggal itu agar grafik garis terbaca
+        if ($startDate === $endDate) {
+            $startDate = \Carbon\Carbon::parse($endDate)->subDays(6)->format('Y-m-d');
+        }
+
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_trend_{$rangeKey}_{$today}_v{$v}", function () use ($rangeKey, $today) {
-            if ($rangeKey === 'all') {
-                $minDate = OrderBook::min('book_date');
-                $days = $minDate
-                    ? min(60, max(7, (int) \Carbon\Carbon::parse($minDate)->diffInDays(now()) + 1))
-                    : 30;
-            } elseif ($rangeKey === '1') {
-                $days = 7; // Minimal 7 hari agar grafik garis tren terbaca
-            } else {
-                $days = max(2, (int) $rangeKey);
-            }
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_trend_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $start = \Carbon\Carbon::parse($startDate);
+            $end = \Carbon\Carbon::parse($endDate);
+            $days = min(90, max(2, (int) $start->diffInDays($end) + 1));
 
-            $startDate = now()->subDays($days - 1)->format('Y-m-d');
-            $booksByDate = OrderBook::whereBetween('book_date', [$startDate, $today])
-                ->select('id', 'book_date')
+            $aggRows = \Illuminate\Support\Facades\DB::table('order_books')
+                ->leftJoin('orders', 'orders.order_book_id', '=', 'order_books.id')
+                ->whereBetween('order_books.book_date', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+                ->selectRaw('DATE(order_books.book_date) as d, COALESCE(SUM(orders.total_calculated_weight), 0) as total_weight, COUNT(orders.id) as total_orders')
+                ->groupByRaw('DATE(order_books.book_date)')
                 ->get()
-                ->groupBy(fn($b) => $b->book_date->format('Y-m-d'));
-
-            $allBookIds = $booksByDate->flatten()->pluck('id');
-            $ordersByBook = $allBookIds->isNotEmpty()
-                ? Order::whereIn('order_book_id', $allBookIds)
-                    ->selectRaw('order_book_id, SUM(total_calculated_weight) as total_weight, COUNT(*) as total_orders')
-                    ->groupBy('order_book_id')
-                    ->get()
-                    ->keyBy('order_book_id')
-                : collect();
+                ->keyBy('d');
 
             $tonnageSeries = [];
             $orderSeries = [];
 
-            for ($i = $days - 1; $i >= 0; $i--) {
-                $date = now()->subDays($i)->format('Y-m-d');
-                $label = now()->subDays($i)->format('d M');
+            for ($i = 0; $i < $days; $i++) {
+                $cur = $start->copy()->addDays($i);
+                $dateKey = $cur->format('Y-m-d');
+                $label = $cur->format('d M');
+                $agg = $aggRows->get($dateKey);
 
-                $dayBooks = $booksByDate->get($date, collect());
-                $weightGrams = 0;
-                $ordersCount = 0;
-
-                foreach ($dayBooks as $b) {
-                    $agg = $ordersByBook->get($b->id);
-                    if ($agg) {
-                        $weightGrams += (float) $agg->total_weight;
-                        $ordersCount += (int) $agg->total_orders;
-                    }
-                }
-
-                $tonnageSeries[] = ['label' => $label, 'value' => round($weightGrams / 1000, 2)];
-                $orderSeries[] = ['label' => $label, 'value' => $ordersCount * 50];
+                $tonnageSeries[] = ['label' => $label, 'value' => round(((float) ($agg->total_weight ?? 0)) / 1000, 2)];
+                $orderSeries[] = ['label' => $label, 'value' => ((int) ($agg->total_orders ?? 0)) * 50];
             }
 
             return [
@@ -306,18 +307,26 @@ class Index extends Component
 
     private function getBookDateRangeQuery($query)
     {
-        $rangeKey = (string) $this->timeRange;
-        if ($rangeKey !== 'all') {
-            $days = max(1, (int) $rangeKey);
+        $raw = trim($this->targetDate);
+        if ($raw === '') {
             $today = now()->format('Y-m-d');
-            if ($days === 1) {
-                $query->whereDate('book_date', $today);
-            } else {
-                $startDate = now()->subDays($days - 1)->format('Y-m-d');
-                $query->whereBetween('book_date', [$startDate, $today]);
-            }
+            return $query->whereDate('book_date', $today);
         }
-        return $query;
+        if (str_contains($raw, ',')) {
+            [$startDate, $endDate] = array_pad(explode(',', $raw, 2), 2, '');
+            $startDate = trim($startDate) ?: now()->format('Y-m-d');
+            $endDate = trim($endDate) ?: $startDate;
+        } else {
+            $startDate = $raw;
+            $endDate = $raw;
+        }
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+        if ($startDate === $endDate) {
+            return $query->whereDate('book_date', $startDate);
+        }
+        return $query->whereBetween('book_date', [$startDate, $endDate]);
     }
 
     #[Computed]
@@ -327,11 +336,10 @@ class Index extends Component
             return [];
         }
 
-        $today = now()->format('Y-m-d');
-        $rangeKey = (string) $this->timeRange;
+        [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_markets_{$rangeKey}_{$today}_v{$v}", function () {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_markets_{$startDate}_{$endDate}_v{$v}", function () {
             $query = OrderBook::query()->with('market')->withCount('orders');
             $query = $this->getBookDateRangeQuery($query);
 
@@ -361,11 +369,10 @@ class Index extends Component
             return [];
         }
 
-        $today = now()->format('Y-m-d');
-        $rangeKey = (string) $this->timeRange;
+        [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_sales_{$rangeKey}_{$today}_v{$v}", function () {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_sales_{$startDate}_{$endDate}_v{$v}", function () {
             $query = OrderBook::query()->with('employee')->withCount('orders');
             $query = $this->getBookDateRangeQuery($query);
 
@@ -395,11 +402,10 @@ class Index extends Component
             return [];
         }
 
-        $today = now()->format('Y-m-d');
-        $rangeKey = (string) $this->timeRange;
+        [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_items_{$rangeKey}_{$today}_v{$v}", function () {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_top_items_{$startDate}_{$endDate}_v{$v}", function () {
             $query = \App\Models\OrderItem::query()
                 ->with('item')
                 ->whereHas('order.orderBook', function ($q) {

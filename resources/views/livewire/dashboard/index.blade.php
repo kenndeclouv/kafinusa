@@ -352,17 +352,11 @@
             <div class="mt-8 mb-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
                     <flux:heading size="lg">Strategi & Kinerja Bisnis</flux:heading>
-                    <p class="text-sm text-zinc-500">Pantau performa distribusi dan penjualan Anda.</p>
+                    <p class="text-sm text-zinc-500">Pantau performa distribusi dan penjualan sesuai rentang tanggal di atas.</p>
                 </div>
-                <div class="w-48">
-                    <x-searchable-select wire:model.live="timeRange" size="sm" :searchable="false" :options="[
-                        '1' => 'Hari Ini',
-                        '7' => '7 Hari Terakhir',
-                        '14' => '14 Hari Terakhir',
-                        '30' => '30 Hari Terakhir',
-                        'all' => 'Semua Waktu'
-                    ]" />
-                </div>
+                <flux:badge size="sm" color="zinc" class="font-medium">
+                    {{ $this->marketTargets['range_label'] ?? '' }}
+                </flux:badge>
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -371,7 +365,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Tren Transaksi (Tonase vs Pesanan)</flux:heading>
                     </div>
-                    <x-chart wire:key="desk-trend-{{ $timeRange }}" :series="$this->trendData" type="area" height="260" />
+                    <x-chart wire:key="desk-trend-{{ $targetDate }}" :series="$this->trendData" type="area" height="260" />
                 </div>
 
                 <!-- Top 5 Markets -->
@@ -379,7 +373,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Pasar Teraktif (Jml. Pesanan)</flux:heading>
                     </div>
-                    <x-chart wire:key="desk-markets-{{ $timeRange }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="260" />
+                    <x-chart wire:key="desk-markets-{{ $targetDate }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="260" />
                 </div>
 
                 <!-- Top 5 Sales -->
@@ -387,7 +381,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Sales Teratas (Jml. Pesanan)</flux:heading>
                     </div>
-                    <x-chart wire:key="desk-sales-{{ $timeRange }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="260" />
+                    <x-chart wire:key="desk-sales-{{ $targetDate }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="260" />
                 </div>
 
                 <!-- Top 5 Items -->
