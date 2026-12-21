@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <!-- Warehouse Info Card -->
     <flux:card class="p-6 relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-10 -mr-10 text-zinc-100 dark:text-zinc-800/50 pointer-events-none transition-all">
+        <div class="absolute top-0 right-0 -mt-10 -mr-10 text-zinc-100 dark:text-zinc-800/50 pointer-events-none ">
             <flux:icon.building-office class="w-64 h-64 opacity-40" />
         </div>
 
@@ -91,7 +91,7 @@
             $totals = $matrix['totals'] ?? [];
         @endphp
 
-        <div class="space-y-4">
+        <div class="space-y-4" x-data="{ mode: @js($monthlyMode) }">
             {{-- Toolbar Bulanan dengan x-date-picker dan x-tabs --}}
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div class="flex flex-wrap items-center gap-4">
@@ -102,9 +102,9 @@
                         </div>
                     </div>
 
-                    {{-- Mode Matriks Menggunakan Custom Component x-tabs --}}
+                    {{-- Mode Matriks Menggunakan Custom Component x-tabs (Instant client-side) --}}
                     <div>
-                        <x-tabs :active="$monthlyMode" @tab-change="$wire.set('monthlyMode', $event.detail)">
+                        <x-tabs :active="$monthlyMode" @tab-change="(() => { const m = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => mode = m)); })()">
                             <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
                                 Masuk (In)
                             </button>
@@ -140,114 +140,116 @@
                 </div>
             </div>
 
-            {{-- Matriks Table Standar --}}
+            {{-- Matriks Table Standar (5 mode instant client-side x-show) --}}
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
-                <div class="overflow-x-auto max-h-[650px] relative">
-                    <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
-                        <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
-                            <tr>
-                                <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
-                                    TGL
-                                </th>
-                                @foreach ($items as $item)
-                                    <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[85px]">
-                                        <div>{{ $item->name }}</div>
-                                        <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                @foreach (['matrix_in', 'matrix_out', 'matrix_book', 'matrix_opname', 'matrix_diff'] as $modeKey)
+                    <div x-show="mode === '{{ $modeKey }}'" @if($modeKey !== $monthlyMode) style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto max-h-[650px] relative">
+                        <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                            <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
+                                <tr>
+                                    <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
+                                        TGL
                                     </th>
-                                @endforeach
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
-                            @if ($monthlyMode === 'matrix_book')
-                                {{-- Baris Stok Awal (tidak sticky agar ikut ter-scroll) --}}
-                                <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
-                                    <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-amber-100/80 dark:bg-amber-900/40">
-                                        AWAL
-                                    </td>
                                     @foreach ($items as $item)
-                                        <td class="px-1.5 py-1.5 border-r border-zinc-200 dark:border-white/10">
-                                            {{ number_format($initialStocks[$item->id] ?? 0) }}
-                                        </td>
+                                        <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[85px]">
+                                            <div>{{ $item->name }}</div>
+                                            <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                        </th>
                                     @endforeach
                                 </tr>
-                            @endif
-                            @foreach ($days as $day)
-                                <tr wire:key="matrix-row-{{ $monthlyMode }}-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
-                                    {{-- Kolom Tanggal Sticky --}}
-                                    <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
-                                        {{ $day }}
-                                    </td>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
+                                @if ($modeKey === 'matrix_book')
+                                    {{-- Baris Stok Awal (tidak sticky agar ikut ter-scroll) --}}
+                                    <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
+                                        <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-amber-100/80 dark:bg-amber-900/40">
+                                            AWAL
+                                        </td>
+                                        @foreach ($items as $item)
+                                            <td class="px-1.5 py-1.5 border-r border-zinc-200 dark:border-white/10">
+                                                {{ number_format($initialStocks[$item->id] ?? 0) }}
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endif
+                                @foreach ($days as $day)
+                                    <tr wire:key="matrix-row-{{ $modeKey }}-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5">
+                                        {{-- Kolom Tanggal Sticky --}}
+                                        <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                                            {{ $day }}
+                                        </td>
 
-                                    {{-- Kolom Setiap Item --}}
-                                    @foreach ($items as $item)
-                                        <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
-                                            @if ($monthlyMode === 'matrix_opname')
-                                                @php $act = $dailyActual[$day][$item->id] ?? null; @endphp
-                                                @if ($isGlobal)
+                                        {{-- Kolom Setiap Item --}}
+                                        @foreach ($items as $item)
+                                            <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
+                                                @if ($modeKey === 'matrix_opname')
+                                                    @php $act = $dailyActual[$day][$item->id] ?? null; @endphp
+                                                    @if ($isGlobal)
+                                                        <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                            {{ $act !== null ? formatQuantity($act) : '' }}
+                                                        </span>
+                                                    @else
+                                                        <input type="number" step="any"
+                                                            wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
+                                                            value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
+                                                            x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
+                                                            x-on:keydown.enter.prevent="$el.blur()"
+                                                            placeholder=""
+                                                            class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                    @endif
+                                                @elseif ($modeKey === 'matrix_book')
+                                                    @php $b = $dailyBook[$day][$item->id] ?? 0; @endphp
                                                     <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                        {{ $act !== null ? formatQuantity($act) : '' }}
+                                                        {{ number_format($b) }}
                                                     </span>
-                                                @else
-                                                    <input type="number" step="any"
-                                                        wire:key="cell-opname-{{ $day }}-{{ $item->id }}"
-                                                        value="{{ $matrixOpnames["{$day}_{$item->id}"] ?? '' }}"
-                                                        x-on:change="$wire.saveSingleMatrixOpname('{{ $day }}_{{ $item->id }}', $el.value)"
-                                                        x-on:keydown.enter.prevent="$el.blur()"
-                                                        placeholder=""
-                                                        class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @elseif ($modeKey === 'matrix_diff')
+                                                    @php $d = $dailyDiff[$day][$item->id] ?? null; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $d === null ? '-' : ($d > 0 ? '+' . formatQuantity($d) : formatQuantity($d)) }}
+                                                    </span>
+                                                @elseif ($modeKey === 'matrix_in')
+                                                    @php $inVal = $dailyIn[$day][$item->id] ?? 0; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $inVal > 0 ? number_format($inVal) : '' }}
+                                                    </span>
+                                                @elseif ($modeKey === 'matrix_out')
+                                                    @php $outVal = $dailyOut[$day][$item->id] ?? 0; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ $outVal > 0 ? number_format($outVal) : '' }}
+                                                    </span>
                                                 @endif
-                                            @elseif ($monthlyMode === 'matrix_book')
-                                                @php $b = $dailyBook[$day][$item->id] ?? 0; @endphp
-                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                    {{ number_format($b) }}
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                            <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
+                                <tr>
+                                    <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
+                                        {{ $modeKey === 'matrix_in' ? 'TOT IN' : ($modeKey === 'matrix_out' ? 'TOT OUT' : 'AKHIR') }}
+                                    </td>
+                                    @foreach ($items as $item)
+                                        <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
+                                            @if ($modeKey === 'matrix_in')
+                                                <span class="text-emerald-700 dark:text-emerald-400">
+                                                    {{ ($totals['in'][$item->id] ?? 0) > 0 ? number_format($totals['in'][$item->id]) : '' }}
                                                 </span>
-                                            @elseif ($monthlyMode === 'matrix_diff')
-                                                @php $d = $dailyDiff[$day][$item->id] ?? null; @endphp
-                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                    {{ $d === null ? '-' : ($d > 0 ? '+' . formatQuantity($d) : formatQuantity($d)) }}
+                                            @elseif ($modeKey === 'matrix_out')
+                                                <span class="text-blue-700 dark:text-blue-400">
+                                                    {{ ($totals['out'][$item->id] ?? 0) > 0 ? number_format($totals['out'][$item->id]) : '' }}
                                                 </span>
-                                            @elseif ($monthlyMode === 'matrix_in')
-                                                @php $inVal = $dailyIn[$day][$item->id] ?? 0; @endphp
-                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                    {{ $inVal > 0 ? number_format($inVal) : '' }}
-                                                </span>
-                                            @elseif ($monthlyMode === 'matrix_out')
-                                                @php $outVal = $dailyOut[$day][$item->id] ?? 0; @endphp
-                                                <span class="font-medium text-zinc-900 dark:text-zinc-100">
-                                                    {{ $outVal > 0 ? number_format($outVal) : '' }}
+                                            @else
+                                                <span class="text-teal-700 dark:text-teal-400">
+                                                    {{ number_format($totals['ending_book'][$item->id] ?? 0) }}
                                                 </span>
                                             @endif
                                         </td>
                                     @endforeach
                                 </tr>
-                            @endforeach
-                        </tbody>
-                        <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
-                            <tr>
-                                <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
-                                    {{ $monthlyMode === 'matrix_in' ? 'TOT IN' : ($monthlyMode === 'matrix_out' ? 'TOT OUT' : 'AKHIR') }}
-                                </td>
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
-                                        @if ($monthlyMode === 'matrix_in')
-                                            <span class="text-emerald-700 dark:text-emerald-400">
-                                                {{ ($totals['in'][$item->id] ?? 0) > 0 ? number_format($totals['in'][$item->id]) : '' }}
-                                            </span>
-                                        @elseif ($monthlyMode === 'matrix_out')
-                                            <span class="text-blue-700 dark:text-blue-400">
-                                                {{ ($totals['out'][$item->id] ?? 0) > 0 ? number_format($totals['out'][$item->id]) : '' }}
-                                            </span>
-                                        @else
-                                            <span class="text-teal-700 dark:text-teal-400">
-                                                {{ number_format($totals['ending_book'][$item->id] ?? 0) }}
-                                            </span>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                            </tfoot>
+                        </table>
+                    </div>
+                @endforeach
             </div>
         </div>
     @endif

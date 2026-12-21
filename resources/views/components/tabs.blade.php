@@ -27,9 +27,9 @@
             pointer-events: none;
             z-index: 0;
             will-change: transform, width;
-            transition: transform 0.32s cubic-bezier(0.25, 1.2, 0.5, 1),
-                width 0.32s cubic-bezier(0.25, 1.2, 0.5, 1),
-                opacity 0.12s ease;
+            transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1),
+                width 0.16s cubic-bezier(0.2, 0, 0, 1),
+                opacity 0.1s ease;
             background: rgba(255, 255, 255, 0.95);
             box-shadow: inset 0 1.5px 0 0 rgba(255, 255, 255, 1),
                 inset 0 -1px 0 0 rgba(0, 0, 0, 0.04),
@@ -70,7 +70,7 @@
             border: none;
             outline: none;
             white-space: nowrap;
-            transition: color 0.18s ease;
+            /* transition: color 0.18s ease; */
             color: #52525b; /* zinc-600 */
         }
         
@@ -95,28 +95,45 @@
         this.pill = this.$refs.pill;
 
         // Sync when Livewire re-renders and changes data-xtabs-active
-        new MutationObserver(() => {
+        const mo = new MutationObserver(() => {
             const next = this.$el.dataset.xtabsActive;
             if (next && next !== this.active) {
                 this.active = next;
-                this.sync();
             }
-        }).observe(this.$el, { attributes: true, attributeFilter: ['data-xtabs-active'] });
+        });
+        mo.observe(this.$el, { attributes: true, attributeFilter: ['data-xtabs-active'] });
+
+        // Selalu sinkron (class + pill) setiap `active` berubah
+        this.$watch('active', () => this.sync());
 
         this.$nextTick(() => {
             this.sync();
             this.snapTo(this.active, true);
         });
+        // Hitung ulang posisi pill setelah font/layout siap & saat ukuran berubah
+        requestAnimationFrame(() => this.snapTo(this.active, true));
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => this.snapTo(this.active, true));
+        const ro = new ResizeObserver(() => this.snapTo(this.active, true));
+        ro.observe(this.$el);
+
+        // Bersihkan observer saat elemen di-unmount (penting untuk wire:navigate!)
+        this.$cleanup = () => {
+            mo.disconnect();
+            ro.disconnect();
+        };
     },
     sync() {
         this.$el.querySelectorAll('[data-tab]').forEach(b => {
-            b.classList.toggle('x-tabs-btn--active', b.dataset.tab === this.active);
+            const shouldActive = b.dataset.tab === this.active;
+            if (b.classList.contains('x-tabs-btn--active') !== shouldActive) {
+                b.classList.toggle('x-tabs-btn--active', shouldActive);
+            }
         });
         this.snapTo(this.active, false);
     },
     snapTo(val, instant) {
         const btn = this.$el.querySelector('[data-tab=' + JSON.stringify(val) + ']');
-        if (!btn) return;
+        if (!btn || !this.pill) return;
         if (instant) {
             this.pill.style.transition = 'none';
             this.place(btn);
@@ -136,8 +153,7 @@
         this.sync();
         this.$dispatch('tab-change', val);
     }
-}"
-    @mouseleave="snapTo(active, false)">
+}">
     <div class="x-tabs-pill" x-ref="pill" wire:ignore></div>
     {{ $slot }}
 </div>

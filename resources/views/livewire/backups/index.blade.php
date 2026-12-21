@@ -76,7 +76,7 @@
                 <div class="mt-2 text-sm font-semibold {{ $scheduleInfo['enabled'] ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500' }} flex items-center gap-1.5">
                     <flux:icon.clock class="w-4 h-4 shrink-0" />
                     <span>
-                        {{ $scheduleInfo['enabled'] ? "Harian {$scheduleInfo['time']} • Hapus > {$scheduleInfo['retention_days']} hari" : 'Jadwal Nonaktif' }}
+                        {{ $scheduleInfo['enabled'] ? "{$scheduleInfo['time']} • Hapus > {$scheduleInfo['retention_days']} hari" : 'Jadwal Nonaktif' }}
                     </span>
                 </div>
             </div>

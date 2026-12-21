@@ -80,7 +80,7 @@ class Index extends Component
     {
         return [
             'enabled' => (bool) config('backup.schedule.enabled', true),
-            'time' => (string) config('backup.schedule.time', '00:00'),
+            'time' => (string) config('backup.schedule.time', 'Tiap 6 Jam'),
             'timezone' => (string) config('backup.schedule.timezone', config('app.timezone', 'Asia/Jakarta')),
             'retention_days' => (int) config('backup.retention.days', 14),
             'folder' => (string) config('backup.google_drive.folder', 'ERP-Backups'),

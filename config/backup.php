@@ -17,7 +17,7 @@ return [
     */
     'schedule' => [
         'enabled' => (bool) env('BACKUP_SCHEDULE_ENABLED', true),
-        'time' => env('BACKUP_SCHEDULE_TIME', '00:00'),
+        'time' => env('BACKUP_SCHEDULE_TIME', 'Tiap 6 Jam'),
         'timezone' => env('BACKUP_TIMEZONE', env('APP_TIMEZONE', 'Asia/Jakarta')),
     ],
 

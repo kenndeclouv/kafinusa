@@ -9,3 +9,15 @@
         }
     }, { passive: true });
 });
+
+// Prevent FOUC / white-to-dark flash on cards during wire:navigate
+document.addEventListener('livewire:navigating', () => {
+    document.documentElement.classList.add('no-nav-transitions');
+});
+document.addEventListener('livewire:navigated', () => {
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('no-nav-transitions');
+        });
+    });
+});

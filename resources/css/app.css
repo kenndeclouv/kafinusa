@@ -56,6 +56,12 @@
     }
 }
 
+/* Prevent FOUC / white-to-dark flash on cards during wire:navigate */
+html.no-nav-transitions *:not([data-flux-sidebar]):not(.x-tabs-pill) {
+    transition: none !important;
+    animation-duration: 0s !important;
+}
+
 [data-flux-field]:not(ui-radio, ui-checkbox) {
     @apply grid gap-2;
 }

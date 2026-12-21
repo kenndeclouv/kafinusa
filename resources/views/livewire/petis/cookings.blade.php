@@ -107,7 +107,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2 w-full sm:w-auto">
                     <button type="button" wire:click="prevDay" title="Hari Sebelumnya"
-                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
+                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
                         <flux:icon.chevron-left class="w-4 h-4" />
                     </button>
 
@@ -116,7 +116,7 @@
                     </div>
 
                     <button type="button" wire:click="nextDay" title="Hari Berikutnya"
-                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
+                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
                         <flux:icon.chevron-right class="w-4 h-4" />
                     </button>
                 </div>
@@ -155,7 +155,7 @@
 
                     <div class="flex items-center gap-2 shrink-0">
                         <button type="button" wire:click="copyYesterdayCookers" title="Salin daftar koki hari kemarin"
-                            class="px-2.5 py-1 text-xs font-medium rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 transition-colors active:scale-95 cursor-pointer">
+                            class="px-2.5 py-1 text-xs font-medium rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 active:scale-95 cursor-pointer">
                             <span>Salin Kemarin</span>
                         </button>
 
@@ -173,7 +173,7 @@
                             $isActive = (float) $sessVal > 0;
                         @endphp
                         <div @class([
-                            'p-3.5 rounded-2xl border transition-all flex flex-col justify-between gap-3',
+                            'p-3.5 rounded-2xl border  flex flex-col justify-between gap-3',
                             'bg-zinc-100/80 dark:bg-zinc-800/80 border-zinc-400 dark:border-zinc-500 shadow-xs' => $isActive,
                             'bg-zinc-50/60 dark:bg-zinc-800/40 border-zinc-200 dark:border-white/5 hover:border-zinc-300 dark:hover:border-zinc-700' => !$isActive,
                         ])>
@@ -570,7 +570,7 @@
                                 $rowTotalKg = $rowKgKl + $rowKgRf + $rowSisa;
                                 $rowAvg = $rowDaySessions > 0 ? round($rowTotalKg / $rowDaySessions, 2) : 0;
                             @endphp
-                            <tr class="{{ $rowBg }} transition-colors group">
+                            <tr class="{{ $rowBg }} group">
                                 {{-- Kolom TGL Sticky --}}
                                 <td class="px-3 py-1 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
                                     <button type="button" wire:click="selectDay({{ $day }})" title="Buka Input Harian Tanggal {{ $day }}"
@@ -585,7 +585,7 @@
                                         <input type="number" step="0.5" min="0"
                                             wire:key="tbl-sess-{{ $day }}-{{ $c->name }}"
                                             wire:model.live.blur="grid.{{ $day }}.sessions.{{ $c->name }}" x-on:keydown.enter.prevent="$el.blur()"
-                                            class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-amber-900 dark:text-amber-200 placeholder-transparent"
+                                            class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md  py-1 px-1 text-xs font-mono font-medium text-amber-900 dark:text-amber-200 placeholder-transparent"
                                             placeholder="" />
                                     </td>
                                 @endforeach
@@ -600,7 +600,7 @@
                                     <input type="number" min="0"
                                         wire:key="tbl-res-kl-{{ $day }}"
                                         wire:model.live.blur="grid.{{ $day }}.result_kaleng" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
+                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md  py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
 
@@ -609,7 +609,7 @@
                                     <input type="number" min="0"
                                         wire:key="tbl-res-rf-{{ $day }}"
                                         wire:model.live.blur="grid.{{ $day }}.result_refill" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
+                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md  py-1 px-1 text-xs font-mono font-bold text-blue-700 dark:text-blue-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
 
@@ -618,7 +618,7 @@
                                     <input type="number" step="0.1" min="0"
                                         wire:key="tbl-res-sisa-{{ $day }}"
                                         wire:model.live.blur="grid.{{ $day }}.result_sisa_kg" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono text-zinc-700 dark:text-zinc-300 placeholder-transparent"
+                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md  py-1 px-1 text-xs font-mono text-zinc-700 dark:text-zinc-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
 
@@ -641,7 +641,7 @@
                                     <input type="number" step="0.5" min="0"
                                         wire:key="tbl-op-kl-{{ $day }}"
                                         wire:model.live.blur="grid.{{ $day }}.opname_kaleng" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
+                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md  py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
 
@@ -650,7 +650,7 @@
                                     <input type="number" step="0.5" min="0"
                                         wire:key="tbl-op-rf-{{ $day }}"
                                         wire:model.live.blur="grid.{{ $day }}.opname_refill" x-on:keydown.enter.prevent="$el.blur()"
-                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
+                                        class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md  py-1 px-1 text-xs font-mono font-medium text-purple-700 dark:text-purple-300 placeholder-transparent"
                                         placeholder="" />
                                 </td>
                             </tr>

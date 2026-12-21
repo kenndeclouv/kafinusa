@@ -15,9 +15,9 @@
         <a wire:key="warehouse-global" href="{{ route('stock-mutations.global') }}"
             wire:navigate class="block mb-6">
             <flux:card
-                class="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/[0.06] hover:border-emerald-500 hover:shadow-md relative overflow-hidden group cursor-pointer transition-all">
+                class="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/[0.06] hover:border-emerald-500 hover:shadow-md relative overflow-hidden group cursor-pointer">
                 <div
-                    class="absolute right-0 top-1/2 -translate-y-1/2 -mr-6 text-emerald-500/10 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                    class="absolute right-0 top-1/2 -translate-y-1/2 -mr-6 text-emerald-500/10 pointer-events-none group-hover:scale-110 duration-300">
                     <flux:icon.globe-alt class="w-40 h-40" />
                 </div>
 
@@ -43,9 +43,9 @@
                                 Hari Ini: {{ $doneWarehouses }} / {{ $totalWarehouses }} Selesai
                             </flux:badge>
                         @endif
-                        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-xs group-hover:bg-emerald-700 transition-colors">
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-xs group-hover:bg-emerald-700">
                             <span>Buka Rekap</span>
-                            <flux:icon.arrow-right class="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                            <flux:icon.arrow-right class="w-3.5 h-3.5 group-hover:translate-x-0.5" />
                         </div>
                     </div>
                 </div>
@@ -67,12 +67,12 @@
             <a wire:key="warehouse-{{ $warehouse->id }}" href="{{ route('stock-mutations.show', $warehouse->id) }}"
                 wire:navigate class="block">
                 <flux:card
-                    class="h-full hover:border-accent hover:shadow-md relative overflow-hidden group cursor-pointer transition-all">
+                    class="h-full hover:border-accent hover:shadow-md relative overflow-hidden group cursor-pointer">
                     <!-- Background Decoration -->
-                    <div
-                        class="absolute top-0 right-0 -mt-6 -mr-6 text-zinc-100 dark:text-zinc-800/50 pointer-events-none group-hover:scale-110 transition-transform duration-300">
+                    {{-- <div
+                        class="absolute top-0 right-0 -mt-6 -mr-6 text-zinc-100 dark:text-zinc-800/50 pointer-events-none group-hover:scale-110 duration-300">
                         <flux:icon.building-office class="w-28 h-28 opacity-50" />
-                    </div>
+                    </div> --}}
 
                     <div class="relative z-10 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3.5 min-w-0">

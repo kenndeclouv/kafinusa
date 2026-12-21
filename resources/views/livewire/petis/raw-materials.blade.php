@@ -68,7 +68,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2 w-full sm:w-auto">
                     <button type="button" wire:click="prevDay" title="Hari Sebelumnya"
-                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
+                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
                         <flux:icon.chevron-left class="w-4 h-4" />
                     </button>
 
@@ -77,7 +77,7 @@
                     </div>
 
                     <button type="button" wire:click="nextDay" title="Hari Berikutnya"
-                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
+                        class="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-300 active:scale-95 shadow-2xs cursor-pointer shrink-0">
                         <flux:icon.chevron-right class="w-4 h-4" />
                     </button>
                 </div>
@@ -148,7 +148,7 @@
                     $opVal = $grid['opname'][$selectedDay][$itemId] ?? '';
                     $diff = ($opVal !== '' && $opVal !== null) ? ($bookStock - (float)$opVal) : null;
                 @endphp
-                <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-4 shadow-xs space-y-3 transition-all hover:border-zinc-300 dark:hover:border-zinc-700">
+                <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 p-4 shadow-xs space-y-3border-color,box-shadow] hover:border-zinc-300 dark:hover:border-zinc-700">
                     {{-- Header Bahan --}}
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
@@ -379,7 +379,7 @@
                                             wire:model.live.blur="initial_stocks.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
                                             placeholder="0"
                                             title="Saldo Awal Buku: {{ $item->name }}"
-                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
+                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
                                     </td>
                                 @endforeach
                                 {{-- 5. STOK OPNAME (Dash, Tidak ada S AWAL untuk opname di Excel) --}}
@@ -399,7 +399,7 @@
                                             wire:model.live.blur="initial_stocks.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
                                             placeholder="0"
                                             title="Saldo Awal Buku: {{ $item->name }}"
-                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
+                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
                                     </td>
                                 @endforeach
                             @else
@@ -415,7 +415,7 @@
                             @php
                                 $rowBg = $dData['is_friday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
                             @endphp
-                            <tr class="{{ $rowBg }} transition-colors">
+                            <tr class="{{ $rowBg }}">
                                 <td class="px-3 py-1 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
                                     <button type="button" wire:click="selectDay({{ $day }})" title="Buka Input Harian Tanggal {{ $day }}"
                                         class="cursor-pointer {{ $dData['is_friday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
@@ -430,7 +430,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-pur-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -441,7 +441,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-use-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -452,7 +452,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-sal-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -470,7 +470,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="cell-op-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.opname.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-amber-800 dark:text-amber-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-amber-800 dark:text-amber-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -489,7 +489,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-pur-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -500,7 +500,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-use-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
@@ -511,7 +511,7 @@
                                             <input type="number" step="0.5" min="0"
                                                 wire:key="tab-sal-{{ $day }}-{{ $item->id }}"
                                                 wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md transition-all py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
                                                 placeholder="" />
                                         </td>
                                     @endforeach
