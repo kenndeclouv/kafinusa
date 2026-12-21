@@ -7,6 +7,7 @@ use App\Models\ItemCategory;
 use App\Models\Market;
 use App\Traits\SortsReportCategories;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -131,12 +132,10 @@ class DailyRecap extends Component
     public function availableMonths(): array
     {
         $options = [];
-        $start = now()->subMonths(12)->startOfMonth();
-        $end = now()->addMonths(2)->startOfMonth();
-        $cursor = $end->copy();
-        while ($cursor->gte($start)) {
-            $options[$cursor->format('Y-m')] = $cursor->translatedFormat('F Y');
-            $cursor->subMonth();
+        $base = now()->startOfMonth();
+        for ($i = 2; $i >= -12; $i--) {
+            $d = $base->copy()->addMonths($i);
+            $options[$d->format('Y-m')] = $d->translatedFormat('F Y');
         }
         return $options;
     }
@@ -170,7 +169,12 @@ class DailyRecap extends Component
     #[Computed]
     public function payload(): array
     {
-        return self::buildMonthlyPayload($this->month, $this->categoryId, $this->marketId);
+        $v = Cache::get('dashboard_cache_version', 1);
+        $cacheKey = "daily_recap_{$this->month}_{$this->categoryId}_{$this->marketId}_v{$v}";
+
+        return Cache::rememberForever($cacheKey, function () {
+            return self::buildMonthlyPayload($this->month, $this->categoryId, $this->marketId);
+        });
     }
 
     public function render()
