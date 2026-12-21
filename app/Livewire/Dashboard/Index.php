@@ -160,6 +160,10 @@ class Index extends Component
                 $totalActual += $actual;
             }
 
+            if ($totalActual <= 0) {
+                return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+            }
+
             usort($rows, fn ($a, $b) => strcmp($a['market_name'], $b['market_name']));
 
             $totalDiff = $totalActual - $totalTarget;

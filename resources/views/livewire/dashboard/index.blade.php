@@ -147,11 +147,11 @@
                         <div class="w-40">
                             <x-date-picker wire:model.live="targetDate" type="date" variant="ios" :clearable="false" />
                         </div>
-                        @can('markets:read')
+                        {{-- @can('markets:read')
                             <flux:button href="{{ route('market-targets.index') }}" wire:navigate size="sm" variant="outline" icon="cog-6-tooth">
                                 Atur Target
                             </flux:button>
-                        @endcan
+                        @endcan --}}
                     </div>
                 </div>
 
