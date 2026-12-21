@@ -17,7 +17,8 @@ class Index extends Component
     {
         // Must be authenticated
         abort_unless(auth()->check(), 403);
-        $this->targetDate = now()->format('Y-m-d');
+        $today = now()->format('Y-m-d');
+        $this->targetDate = "{$today},{$today}";
     }
 
     #[Computed]
@@ -69,74 +70,106 @@ class Index extends Component
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {
-            return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+            return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null, 'is_range' => false, 'range_label' => ''];
         }
 
-        $date = $this->targetDate ?: now()->format('Y-m-d');
+        $raw = trim($this->targetDate);
+        if ($raw === '') {
+            $today = now()->format('Y-m-d');
+            $startDate = $today;
+            $endDate = $today;
+        } elseif (str_contains($raw, ',')) {
+            [$startDate, $endDate] = array_pad(explode(',', $raw, 2), 2, '');
+            $startDate = trim($startDate) ?: now()->format('Y-m-d');
+            $endDate = trim($endDate) ?: $startDate;
+        } else {
+            $startDate = $raw;
+            $endDate = $raw;
+        }
+
+        if ($startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+
+        $isRange = $startDate !== $endDate;
+        $rangeLabel = $isRange
+            ? \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y') . ' – ' . \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y')
+            : \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y');
+
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_market_targets_{$date}_v{$v}", function () use ($date) {
-            $books = OrderBook::with(['market', 'employee'])
-                ->whereDate('book_date', $date)
-                ->orderBy('id')
-                ->get();
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_market_targets_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate, $isRange, $rangeLabel) {
+            $empty = ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null, 'is_range' => $isRange, 'range_label' => $rangeLabel];
 
-            if ($books->isEmpty()) {
-                return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+            // Preload jadwal mingguan per day_of_week -> [market_id => true]
+            $schedulesByDay = [];
+            foreach (\App\Models\SalesSchedule::get(['day_of_week', 'market_id']) as $sc) {
+                $schedulesByDay[(int) $sc->day_of_week][(int) $sc->market_id] = true;
             }
 
-            $weightsByBook = Order::whereIn('order_book_id', $books->pluck('id'))
-                ->selectRaw('order_book_id, SUM(total_calculated_weight) as total_weight_grams, COUNT(*) as order_count')
-                ->groupBy('order_book_id')
-                ->get()
-                ->keyBy('order_book_id');
+            // Agregasi SQL cepat per tanggal + pasar (tanpa hidrasi ribuan model Order)
+            $aggRows = \Illuminate\Support\Facades\DB::table('order_books')
+                ->join('orders', 'orders.order_book_id', '=', 'order_books.id')
+                ->join('markets', 'markets.id', '=', 'order_books.market_id')
+                ->leftJoin('employees', 'employees.id', '=', 'order_books.employee_id')
+                ->whereBetween('order_books.book_date', [$startDate, $endDate])
+                ->selectRaw('order_books.book_date, order_books.market_id, markets.name as market_name, markets.code as market_code, markets.daily_target_kg, employees.name as sales_name, SUM(orders.total_calculated_weight) as total_weight_grams, COUNT(orders.id) as order_count')
+                ->groupBy('order_books.book_date', 'order_books.market_id', 'markets.name', 'markets.code', 'markets.daily_target_kg', 'employees.name')
+                ->get();
 
-            // Gabungkan per pasar (jika suatu pasar punya >1 buku order di tanggal yang sama)
+            if ($aggRows->isEmpty()) {
+                return $empty;
+            }
+
             $grouped = [];
-            foreach ($books as $book) {
-                if (!$book->market) {
+            $countedTargetDays = []; // [market_id][date] = true agar target harian tidak terhitung ganda jika >1 sales
+
+            foreach ($aggRows as $row) {
+                $dateStr = substr((string) $row->book_date, 0, 10);
+                $mId = (int) $row->market_id;
+                $dow = (int) \Carbon\Carbon::parse($dateStr)->dayOfWeek;
+
+                // Ikuti jadwal mingguan (SalesSchedule) jika tersedia untuk hari tersebut
+                if (!empty($schedulesByDay[$dow]) && !isset($schedulesByDay[$dow][$mId])) {
                     continue;
                 }
-                $mId = $book->market_id;
-                $agg = $weightsByBook->get($book->id);
-                $actualKg = $agg ? ((float) $agg->total_weight_grams / 1000) : 0.0;
-                $orderCount = $agg ? (int) $agg->order_count : 0;
+
+                $actualKg = (float) $row->total_weight_grams / 1000;
+                $orderCount = (int) $row->order_count;
 
                 if (!isset($grouped[$mId])) {
                     $grouped[$mId] = [
                         'market_id' => $mId,
-                        'market_name' => $book->market->name,
-                        'market_code' => $book->market->code,
+                        'market_name' => $row->market_name,
+                        'market_code' => $row->market_code,
                         'sales_names' => [],
-                        'target_kg' => (float) ($book->market->daily_target_kg ?? 0),
+                        'daily_target_kg' => (float) ($row->daily_target_kg ?? 0),
+                        'target_kg' => 0.0,
                         'actual_kg' => 0.0,
                         'order_count' => 0,
+                        'days_count' => 0,
                     ];
                 }
 
-                if ($book->employee?->name && !in_array($book->employee->name, $grouped[$mId]['sales_names'], true)) {
-                    $grouped[$mId]['sales_names'][] = $book->employee->name;
+                if ($row->sales_name && !in_array($row->sales_name, $grouped[$mId]['sales_names'], true)) {
+                    $grouped[$mId]['sales_names'][] = $row->sales_name;
                 }
+
                 $grouped[$mId]['actual_kg'] += $actualKg;
                 $grouped[$mId]['order_count'] += $orderCount;
+
+                if (!isset($countedTargetDays[$mId][$dateStr])) {
+                    $countedTargetDays[$mId][$dateStr] = true;
+                    $grouped[$mId]['target_kg'] += (float) ($row->daily_target_kg ?? 0);
+                    $grouped[$mId]['days_count']++;
+                }
             }
 
             $rows = [];
             $totalTarget = 0.0;
             $totalActual = 0.0;
 
-            $dayOfWeek = \Carbon\Carbon::parse($date)->dayOfWeek;
-            $scheduledMarketIds = \App\Models\SalesSchedule::where('day_of_week', $dayOfWeek)
-                ->pluck('market_id')
-                ->unique()
-                ->all();
-
             foreach ($grouped as $item) {
-                // Ikuti jadwal mingguan (SalesSchedule) jika tersedia untuk hari tersebut
-                if (!empty($scheduledMarketIds) && !in_array($item['market_id'], $scheduledMarketIds, true)) {
-                    continue;
-                }
-
                 $target = $item['target_kg'];
                 $actual = $item['actual_kg'];
                 $diff = $actual - $target;
@@ -149,6 +182,7 @@ class Index extends Component
                     'market_code' => $item['market_code'],
                     'sales' => implode(', ', $item['sales_names']) ?: '-',
                     'order_count' => $item['order_count'],
+                    'days_count' => $item['days_count'],
                     'target_kg' => $target,
                     'actual_kg' => $actual,
                     'diff_kg' => $diff,
@@ -161,7 +195,7 @@ class Index extends Component
             }
 
             if ($totalActual <= 0) {
-                return ['rows' => [], 'total_target' => 0, 'total_actual' => 0, 'diff' => 0, 'diff_pct' => null];
+                return $empty;
             }
 
             usort($rows, fn ($a, $b) => strcmp($a['market_name'], $b['market_name']));
@@ -175,6 +209,8 @@ class Index extends Component
                 'total_actual' => $totalActual,
                 'diff' => $totalDiff,
                 'diff_pct' => $totalDiffPct,
+                'is_range' => $isRange,
+                'range_label' => $rangeLabel,
             ];
         });
     }

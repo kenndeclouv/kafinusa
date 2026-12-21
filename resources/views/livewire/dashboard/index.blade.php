@@ -144,8 +144,8 @@
                     </div>
 
                     <div class="flex items-center gap-2 shrink-0">
-                        <div class="w-40">
-                            <x-date-picker wire:model.live="targetDate" type="date" variant="ios" :clearable="false" />
+                        <div class="w-56 sm:w-64">
+                            <x-date-picker wire:model.live="targetDate" type="range" variant="ios" :clearable="false" />
                         </div>
                         {{-- @can('markets:read')
                             <flux:button href="{{ route('market-targets.index') }}" wire:navigate size="sm" variant="outline" icon="cog-6-tooth">
@@ -157,7 +157,7 @@
 
                 @if(empty($mt['rows']))
                     <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400 border border-dashed border-zinc-200 dark:border-white/10 rounded-xl">
-                        Belum ada buku order pasar pada tanggal {{ \Carbon\Carbon::parse($targetDate ?: now())->translatedFormat('d M Y') }}.
+                        Belum ada data pesanan pada {{ $mt['range_label'] ?: now()->translatedFormat('d M Y') }}.
                     </div>
                 @else
                     {{-- Trading-style Diverging Bar Chart (Hijau ke atas = +, Merah ke bawah = -) --}}

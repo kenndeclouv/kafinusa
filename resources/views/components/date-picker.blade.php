@@ -4,9 +4,10 @@
     <x-date-picker type="time"           wire:model="..." />
     <x-date-picker type="week"           wire:model="..." />
     <x-date-picker type="month"          wire:model="..." />
+    <x-date-picker type="range"          wire:model="..." />
 
     Props:
-      type        → date | datetime-local | time | week | month  (default: date)
+      type        → date | datetime-local | time | week | month | range (default: date)
       placeholder → override default placeholder string
       clearable   → bool (default: true)
       min         → ISO min string matching the type, e.g. '2024-01-01'
@@ -22,6 +23,7 @@
     'step' => 60,
     'variant' => 'default',
     'size' => 'md',
+    'presets' => true,
 ])
 
 @php
@@ -34,6 +36,7 @@
         'time' => 'Pick a time',
         'week' => 'Pick a week',
         'month' => 'Pick a month',
+        'range' => 'Pilih rentang tanggal',
     ];
     $ph = $placeholder ?? ($defaults[$type] ?? 'Pick a value');
     $showSec = (int) $step < 60;
@@ -103,6 +106,9 @@
 
     // ── Selection state ─────────────────────────────────────────────────────
     selDate: null,
+    rangeStart: null,
+    rangeEnd: null,
+    hoverIso: null,
     selH: 0,
     selM: 0,
     selS: 0,
@@ -152,11 +158,25 @@
             const [h, mi, s] = tp.split(':').map(Number);
             return `${this.monthShort[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${this._timeFmt(h||0, mi||0, s||0)}`;
         }
+        if (this.type === 'range') {
+            if (!v) return null;
+            const [s, e] = String(v).split(',');
+            const ds = this._isoDate(s);
+            const de = this._isoDate(e || s);
+            if (!ds) return null;
+            const fmt = (d) => `${d.getDate()} ${this.monthShort[d.getMonth()]} ${d.getFullYear()}`;
+            if (!de || this._dateIso(ds) === this._dateIso(de)) return fmt(ds);
+            if (ds.getFullYear() === de.getFullYear()) {
+                return `${ds.getDate()} ${this.monthShort[ds.getMonth()]} – ${de.getDate()} ${this.monthShort[de.getMonth()]} ${de.getFullYear()}`;
+            }
+            return `${fmt(ds)} – ${fmt(de)}`;
+        }
         return v;
     },
 
     get isTimeType() { return this.type === 'time'; },
     get isMonthType() { return this.type === 'month'; },
+    get isRangeType() { return this.type === 'range'; },
     get isCalType() { return ['date', 'week', 'datetime-local'].includes(this.type); },
 
     // ── Date helpers ────────────────────────────────────────────────────────
@@ -190,6 +210,101 @@
         const mon = new Date(jan4);
         mon.setDate(jan4.getDate() - dow + 1 + (w - 1) * 7);
         return mon;
+    },
+
+    // ── Range calendar helpers ──────────────────────────────────────────────
+    _monthCells(year, month) {
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const daysInPrev = new Date(year, month, 0).getDate();
+        const cells = [];
+        for (let i = firstDay - 1; i >= 0; i--) {
+            cells.push({
+                day: daysInPrev - i,
+                month: month === 0 ? 11 : month - 1,
+                year: month === 0 ? year - 1 : year,
+                outside: true
+            });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            cells.push({ day: d, month, year, outside: false });
+        }
+        const fill = 42 - cells.length;
+        for (let d = 1; d <= fill; d++) {
+            cells.push({
+                day: d,
+                month: month === 11 ? 0 : month + 1,
+                year: month === 11 ? year + 1 : year,
+                outside: true
+            });
+        }
+        return cells;
+    },
+    get rangeRightYear() { return this.viewMonth === 11 ? this.viewYear + 1 : this.viewYear; },
+    get rangeRightMonth() { return this.viewMonth === 11 ? 0 : this.viewMonth + 1; },
+    get rangeLeftCells() { return this._monthCells(this.viewYear, this.viewMonth); },
+    get rangeRightCells() { return this._monthCells(this.rangeRightYear, this.rangeRightMonth); },
+    cellIso(c) { return `${c.year}-${this.pad(c.month + 1)}-${this.pad(c.day)}`; },
+    _rangeBounds() {
+        const a = this.rangeStart;
+        const b = this.rangeEnd || this.hoverIso || a;
+        if (!a) return [null, null];
+        return a <= b ? [a, b] : [b, a];
+    },
+    isRangeStart(c) {
+        if (c.outside) return false;
+        const [s] = this._rangeBounds();
+        return s && this.cellIso(c) === s;
+    },
+    isRangeEnd(c) {
+        if (c.outside) return false;
+        const [, e] = this._rangeBounds();
+        return e && this.cellIso(c) === e;
+    },
+    isInRange(c) {
+        if (c.outside) return false;
+        const [s, e] = this._rangeBounds();
+        const iso = this.cellIso(c);
+        return s && e && iso > s && iso < e;
+    },
+    selectRangeCell(c) {
+        const iso = this.cellIso(c);
+        if (!this.rangeStart || (this.rangeStart && this.rangeEnd)) {
+            this.rangeStart = iso;
+            this.rangeEnd = null;
+            this.hoverIso = iso;
+        } else {
+            const [s, e] = iso >= this.rangeStart ? [this.rangeStart, iso] : [iso, this.rangeStart];
+            this.rangeStart = s;
+            this.rangeEnd = e;
+            this.hoverIso = null;
+            this.value = `${s},${e}`;
+            this.closeDropdown();
+        }
+    },
+    applyRangePreset(preset) {
+        const t = new Date();
+        let s = new Date(t);
+        let e = new Date(t);
+        if (preset === 'today') {
+            // s = e = today
+        } else if (preset === '7d') {
+            s.setDate(t.getDate() - 6);
+        } else if (preset === '14d') {
+            s.setDate(t.getDate() - 13);
+        } else if (preset === 'month') {
+            s = new Date(t.getFullYear(), t.getMonth(), 1);
+            e = new Date(t.getFullYear(), t.getMonth() + 1, 0);
+        }
+        const si = this._dateIso(s);
+        const ei = this._dateIso(e);
+        this.rangeStart = si;
+        this.rangeEnd = ei;
+        this.hoverIso = null;
+        this.viewYear = s.getFullYear();
+        this.viewMonth = s.getMonth();
+        this.value = `${si},${ei}`;
+        this.closeDropdown();
     },
 
     // ── Calendar cell logic ─────────────────────────────────────────────────
@@ -374,6 +489,9 @@
     clear() {
         this.value = '';
         this.selDate = null;
+        this.rangeStart = null;
+        this.rangeEnd = null;
+        this.hoverIso = null;
         this.selH = 0;
         this.selM = 0;
         this.selS = 0;
@@ -399,7 +517,9 @@
 
         popover.style.top = (goUp ? rect.top - dropdownH - 4 : rect.bottom + 4) + 'px';
 
-        const dropdownW = this.type === 'week' ? 320 : 288;
+        const dropdownW = this.type === 'range'
+            ? (window.innerWidth >= 640 ? 590 : 300)
+            : (this.type === 'week' ? 320 : 288);
         let leftPos = rect.left;
         if (leftPos + dropdownW > window.innerWidth) {
             leftPos = window.innerWidth - dropdownW - 16;
@@ -432,8 +552,17 @@
 
     init() {
         const sync = (v) => {
-            if (!v) { this.selDate = null; return; }
-            if (this.type === 'date') {
+            if (!v) { this.selDate = null; this.rangeStart = null; this.rangeEnd = null; return; }
+            if (this.type === 'range') {
+                const [s, e] = String(v).split(',');
+                this.rangeStart = s || null;
+                this.rangeEnd = e || s || null;
+                const d = this._isoDate(s);
+                if (d) {
+                    this.viewYear = d.getFullYear();
+                    this.viewMonth = d.getMonth();
+                }
+            } else if (this.type === 'date') {
                 const d = this._isoDate(v);
                 if (d) {
                     this.selDate = d;
@@ -518,7 +647,7 @@
     <div wire:ignore.self x-ref="popoverEl" x-init="_popoverId = $el.id = 'dp-popover-' + Math.random().toString(36).slice(2)"
         @toggle="if ($event.newState === 'closed') { open = false; panel = 'main'; }" @click.stop popover="manual"
         class="dp-dropdown-popover" @keydown.escape.window="closeDropdown()">
-        <div x-show="open" :class="type === 'week' ? 'w-80' : 'w-72'"
+        <div x-show="open" :class="type === 'range' ? 'w-[300px] sm:w-[590px]' : (type === 'week' ? 'w-80' : 'w-72')"
             x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75"
             x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
@@ -581,6 +710,135 @@
             {{-- ════════════════════════════════════════════════════════════════ --}}
 
             <div x-show="panel === 'main'">
+
+                {{-- ── type=range: dual-month range picker (Flux-style) ──────── --}}
+                <template x-if="isRangeType">
+                    <div>
+                        @if($presets)
+                            <div class="flex flex-wrap items-center gap-1.5 px-3 pt-3 pb-2 border-b border-zinc-100 dark:border-white/5">
+                                <button type="button" @click="applyRangePreset('today')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-white/10 hover:bg-zinc-200 dark:hover:bg-white/20 transition cursor-pointer">
+                                    Hari Ini
+                                </button>
+                                <button type="button" @click="applyRangePreset('7d')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-white/10 hover:bg-zinc-200 dark:hover:bg-white/20 transition cursor-pointer">
+                                    7 Hari
+                                </button>
+                                <button type="button" @click="applyRangePreset('14d')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-white/10 hover:bg-zinc-200 dark:hover:bg-white/20 transition cursor-pointer">
+                                    14 Hari
+                                </button>
+                                <button type="button" @click="applyRangePreset('month')"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 bg-zinc-100 dark:bg-white/10 hover:bg-zinc-200 dark:hover:bg-white/20 transition cursor-pointer">
+                                    Bulan Ini
+                                </button>
+                            </div>
+                        @endif
+
+                        <div class="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-zinc-100 dark:divide-white/5">
+                            {{-- Left Month --}}
+                            <div class="flex-1 p-3">
+                                <div class="flex items-center justify-between mb-2 px-1">
+                                    <button type="button" @click="prevMonth()"
+                                        class="w-7 h-7 flex items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/10 transition cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 12 12" fill="none">
+                                            <path d="M8 2L4 6L8 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                    <span class="text-sm font-semibold text-zinc-800 dark:text-zinc-100" x-text="monthNames[viewMonth] + ' ' + viewYear"></span>
+                                    <button type="button" @click="nextMonth()"
+                                        class="sm:invisible w-7 h-7 flex items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/10 transition cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 12 12" fill="none">
+                                            <path d="M4 2L8 6L4 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-7 mb-1">
+                                    <template x-for="n in dayNames" :key="'rl-' + n">
+                                        <div class="text-center text-[11px] font-semibold uppercase text-zinc-400 dark:text-zinc-500 pb-1" x-text="n"></div>
+                                    </template>
+                                </div>
+                                <div class="grid grid-cols-7 gap-y-0.5">
+                                    <template x-for="(cell, idx) in rangeLeftCells" :key="'rlc-' + idx">
+                                        <div class="flex items-center justify-center"
+                                            :class="{
+                                                'bg-accent/15 dark:bg-accent/20': isInRange(cell),
+                                                'bg-accent/15 dark:bg-accent/20 rounded-l-lg': isRangeStart(cell) && !isRangeEnd(cell),
+                                                'bg-accent/15 dark:bg-accent/20 rounded-r-lg': isRangeEnd(cell) && !isRangeStart(cell),
+                                            }">
+                                            <button type="button"
+                                                @click.prevent="selectRangeCell(cell)"
+                                                @mouseenter="if (rangeStart && !rangeEnd) hoverIso = cellIso(cell)"
+                                                class="relative w-8 h-8 flex items-center justify-center rounded-lg text-sm transition cursor-pointer"
+                                                :class="{
+                                                    'text-zinc-300 dark:text-zinc-600': cell.outside,
+                                                    'bg-accent text-white font-bold shadow-sm': isRangeStart(cell) || isRangeEnd(cell),
+                                                    'text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/10': !cell.outside && !isRangeStart(cell) && !isRangeEnd(cell),
+                                                    'font-semibold': isToday(cell) && !isRangeStart(cell) && !isRangeEnd(cell),
+                                                }">
+                                                <span x-text="cell.day"></span>
+                                                <span x-show="isToday(cell) && !isRangeStart(cell) && !isRangeEnd(cell)"
+                                                    class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent pointer-events-none"></span>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
+                            {{-- Right Month (hidden on very small mobile) --}}
+                            <div class="hidden sm:block flex-1 p-3">
+                                <div class="flex items-center justify-between mb-2 px-1">
+                                    <div class="w-7"></div>
+                                    <span class="text-sm font-semibold text-zinc-800 dark:text-zinc-100" x-text="monthNames[rangeRightMonth] + ' ' + rangeRightYear"></span>
+                                    <button type="button" @click="nextMonth()"
+                                        class="w-7 h-7 flex items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/10 transition cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 12 12" fill="none">
+                                            <path d="M4 2L8 6L4 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-7 mb-1">
+                                    <template x-for="n in dayNames" :key="'rr-' + n">
+                                        <div class="text-center text-[11px] font-semibold uppercase text-zinc-400 dark:text-zinc-500 pb-1" x-text="n"></div>
+                                    </template>
+                                </div>
+                                <div class="grid grid-cols-7 gap-y-0.5">
+                                    <template x-for="(cell, idx) in rangeRightCells" :key="'rrc-' + idx">
+                                        <div class="flex items-center justify-center"
+                                            :class="{
+                                                'bg-accent/15 dark:bg-accent/20': isInRange(cell),
+                                                'bg-accent/15 dark:bg-accent/20 rounded-l-lg': isRangeStart(cell) && !isRangeEnd(cell),
+                                                'bg-accent/15 dark:bg-accent/20 rounded-r-lg': isRangeEnd(cell) && !isRangeStart(cell),
+                                            }">
+                                            <button type="button"
+                                                @click.prevent="selectRangeCell(cell)"
+                                                @mouseenter="if (rangeStart && !rangeEnd) hoverIso = cellIso(cell)"
+                                                class="relative w-8 h-8 flex items-center justify-center rounded-lg text-sm transition cursor-pointer"
+                                                :class="{
+                                                    'text-zinc-300 dark:text-zinc-600': cell.outside,
+                                                    'bg-accent text-white font-bold shadow-sm': isRangeStart(cell) || isRangeEnd(cell),
+                                                    'text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/10': !cell.outside && !isRangeStart(cell) && !isRangeEnd(cell),
+                                                    'font-semibold': isToday(cell) && !isRangeStart(cell) && !isRangeEnd(cell),
+                                                }">
+                                                <span x-text="cell.day"></span>
+                                                <span x-show="isToday(cell) && !isRangeStart(cell) && !isRangeEnd(cell)"
+                                                    class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-accent pointer-events-none"></span>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="border-t border-zinc-100 dark:border-white/5 px-4 py-2 flex items-center justify-between text-xs text-zinc-500">
+                            <span x-text="rangeStart && !rangeEnd ? 'Pilih tanggal akhir...' : (label || 'Pilih tanggal mulai')"></span>
+                            @if ($clearable)
+                                <button type="button" x-show="value" @click="clear()"
+                                    class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition cursor-pointer">Clear</button>
+                            @endif
+                        </div>
+                    </div>
+                </template>
 
                 {{-- ── type=time: time picker only ────────────────────────────── --}}
                 <template x-if="isTimeType">
