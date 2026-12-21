@@ -30,15 +30,15 @@
             <flux:text class="mt-2 text-sm text-zinc-500">Tambahkan master pasar terlebih dahulu di menu Database.</flux:text>
         </div>
     @else
-        <div class="space-y-4">
-            {{-- Filter bar: Cari pasar & Hanya yang terisi --}}
+        <div class="space-y-4" x-data="{ search: '', onlyFilled: false }">
+            {{-- Filter bar: Cari pasar & Hanya yang terisi (instant Alpine DOM, tanpa round-trip server) --}}
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="w-full sm:w-72">
-                    <flux:input wire:model.live.debounce.250ms="search" icon="magnifying-glass" placeholder="Cari pasar..." clearable />
+                    <flux:input x-model="search" icon="magnifying-glass" placeholder="Cari pasar..." clearable />
                 </div>
                 <div class="flex items-center gap-3">
                     <label class="flex items-center gap-2 text-xs font-medium text-zinc-600 dark:text-zinc-300 cursor-pointer select-none">
-                        <x-switch wire:model.live="onlyFilled" />
+                        <x-switch x-model="onlyFilled" />
                         <span>Hanya yang ada isi</span>
                     </label>
                 </div>
@@ -60,7 +60,7 @@
                     <table class="w-full text-sm text-left">
                         <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
                             <tr>
-                                <th class="px-4 py-3 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 min-w-[180px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">NO / PASAR</th>
+                                <th class="px-4 py-3 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 min-w-[160px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">PASAR</th>
                                 @foreach($this->result_items as $item)
                                     <th class="px-2 py-3 font-semibold text-center min-w-[90px]">
                                         <div>{{ $item->name }}</div>
@@ -71,21 +71,16 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
-                            @forelse($this->filteredGrid as $marketId => $row)
+                            @foreach($grid as $marketId => $row)
                                 @php
                                     $rowTotal = collect($row['items'])->sum(fn($q) => (float)($q ?: 0));
+                                    $marketSearchKey = strtolower(addslashes($row['market_name'] . ' ' . ($row['market_code'] ?? '')));
                                 @endphp
-                                <tr wire:key="ds-row-{{ $marketId }}-{{ $date }}-{{ $selected_category_id }}" class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors group">
+                                <tr wire:key="ds-row-{{ $marketId }}-{{ $date }}-{{ $selected_category_id }}"
+                                    x-show="(search.trim() === '' || '{{ $marketSearchKey }}'.includes(search.trim().toLowerCase())) && (!onlyFilled || {{ $rowTotal > 0 ? 'true' : 'false' }})"
+                                    class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors group">
                                     <td class="px-4 py-2 sticky left-0 z-10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 font-medium">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-zinc-400 text-xs w-5 shrink-0">{{ $loop->iteration }}</span>
-                                            <div class="min-w-0">
-                                                <div class="truncate">{{ $row['market_name'] }}</div>
-                                                @if(!empty($row['market_code']))
-                                                    <div class="text-[10px] text-zinc-400">{{ $row['market_code'] }}</div>
-                                                @endif
-                                            </div>
-                                        </div>
+                                        <div class="truncate">{{ $row['market_name'] }}</div>
                                     </td>
 
                                     @foreach($this->result_items as $item)
@@ -109,13 +104,7 @@
                                         {{ $rowTotal > 0 ? $rowTotal : '' }}
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="{{ $this->result_items->count() + 2 }}" class="px-4 py-10 text-center text-sm text-zinc-400">
-                                        Tidak ada pasar yang cocok dengan filter saat ini.
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                         <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
                             <tr>

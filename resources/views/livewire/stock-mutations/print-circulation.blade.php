@@ -125,3 +125,16 @@
         </div>
     </div>
 </div>
+
+<style>
+    table {
+        border: 2px solid #000 !important;
+        border-collapse: collapse !important;
+    }
+
+    table th,
+    table td {
+        border: 1.5px solid #000 !important;
+        border-color: #000 !important;
+    }
+</style>
