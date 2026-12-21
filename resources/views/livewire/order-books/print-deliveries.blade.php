@@ -179,7 +179,7 @@
                                             $nameBottomBorderColor = ($isCurrentBlack && $isNextBlack) ? '#ffffff !important' : '#000000';
                                         @endphp
 
-                                        <tr>
+                                        <tr class="{{ $isFifth ? 'row-fifth' : '' }}">
                                             <td style="border: 1px solid #000; border-bottom: {{ $bottomBorder }}; padding: 1px 4px; text-align: center; font-weight: 500;">
                                                 {{ $globalCustomerCount }}
                                             </td>
@@ -222,17 +222,17 @@
                                                 $isNextCatFirstCustomerBlack = $nextCustomer && $nextCustomer->has_debt;
                                                 $sepBottomBorderColor = $isNextCatFirstCustomerBlack ? '#ffffff !important' : '#000000';
                                             @endphp
-                                            <tr>
-                                                <td style="border: 2px solid #000; background-color: #000 !important;"></td>
-                                                <td style="border: 2px solid #000; border-top-color: {{ $sepTopBorderColor }}; border-bottom-color: {{ $sepBottomBorderColor }}; background-color: #000 !important; color: #fff !important; padding: 1px 8px; text-align: center; font-weight: bold; text-transform: uppercase; font-size: 11px; letter-spacing: 2px;">
+                                            <tr class="row-cat-sep">
+                                                <td style="border: 2.5px solid #000; background-color: #000 !important;"></td>
+                                                <td style="border: 2.5px solid #000; border-top-color: {{ $sepTopBorderColor }}; border-bottom-color: {{ $sepBottomBorderColor }}; background-color: #000 !important; color: #fff !important; padding: 1px 8px; text-align: center; font-weight: bold; text-transform: uppercase; font-size: 11px; letter-spacing: 2px;">
                                                     {{ $catName }}
                                                 </td>
                                                 @foreach ($categories as $category)
                                                     @foreach ($category['items'] as $item)
-                                                        <td style="border: 1px solid #000; border-top: 2px solid #000; border-bottom: 2px solid #000;"></td>
+                                                        <td style="border: 1px solid #000; border-top: 2.5px solid #000; border-bottom: 2.5px solid #000;"></td>
                                                     @endforeach
                                                 @endforeach
-                                                <td style="border: 1px solid #000; border-top: 2px solid #000; border-bottom: 2px solid #000;"></td>
+                                                <td style="border: 1px solid #000; border-top: 2.5px solid #000; border-bottom: 2.5px solid #000;"></td>
                                             </tr>
                                             @php
                                                 $customerCount = 0; // Reset per kategori
@@ -290,12 +290,29 @@
 
     #print-container table th,
     #print-container table td {
-        border-width: 1.5px !important;
+        border-width: 1px !important;
         border-style: solid !important;
-        border-collapse: collapse !important;
+        border-color: #000;
+    }
+
+    #print-container table tr.row-fifth td {
+        border-bottom-width: 2px !important;
+        border-bottom-style: solid !important;
+    }
+
+    #print-container table tr.row-cat-sep td {
+        border-top-width: 2px !important;
+        border-bottom-width: 2px !important;
+        border-top-style: solid !important;
+        border-bottom-style: solid !important;
     }
 
     @media print {
+        #print-container > div {
+            min-width: 0 !important;
+            width: 100% !important;
+        }
+
         #print-container table {
             border: 2px solid #000 !important;
             border-collapse: collapse !important;
@@ -303,9 +320,22 @@
 
         #print-container table th,
         #print-container table td {
-            border-width: 1.5px !important;
+            border-width: 1px !important;
             border-style: solid !important;
         }
+
+        #print-container table tr.row-fifth td {
+            border-bottom-width: 2px !important;
+            border-bottom-style: solid !important;
+        }
+
+        #print-container table tr.row-cat-sep td {
+            border-top-width: 2px !important;
+            border-bottom-width: 2px !important;
+            border-top-style: solid !important;
+            border-bottom-style: solid !important;
+        }
+
         .no-print {
             display: none !important;
         }

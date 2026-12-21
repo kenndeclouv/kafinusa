@@ -165,7 +165,7 @@ input:-webkit-autofill:active {
         max-width: 100% !important;
     }
 
-    /* Ensure tables expand and borders print */
+    /* Ensure tables expand and borders print crisply in black */
     table {
         width: 100% !important;
         border-collapse: collapse !important;
@@ -173,10 +173,8 @@ input:-webkit-autofill:active {
 
     th,
     td {
-        border-width: 1px !important;
         border-style: solid !important;
-        border-color: #e4e4e7 !important;
-        /* zinc-200 */
+        border-color: #000000 !important;
     }
 
     /* Force background colors to print */
