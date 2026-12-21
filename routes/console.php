@@ -9,9 +9,9 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 if (config('backup.schedule.enabled', true)) {
-    Schedule::command('app:backup --upload --prune --user="Auto Backup (00:00)"')
-        ->dailyAt((string) config('backup.schedule.time', '00:00'))
+    Schedule::command('app:backup --upload --prune --user="Auto Backup (6 Jam)"')
+        ->everySixHours()
         ->timezone((string) config('backup.schedule.timezone', config('app.timezone', 'Asia/Jakarta')))
-        ->name('auto-daily-backup')
+        ->name('auto-6h-backup')
         ->withoutOverlapping();
 }
