@@ -290,11 +290,22 @@
 
     #print-container table th,
     #print-container table td {
-        border: 1.5px solid #000;
+        border-width: 1.5px !important;
+        border-style: solid !important;
         border-collapse: collapse !important;
     }
 
     @media print {
+        #print-container table {
+            border: 2px solid #000 !important;
+            border-collapse: collapse !important;
+        }
+
+        #print-container table th,
+        #print-container table td {
+            border-width: 1.5px !important;
+            border-style: solid !important;
+        }
         .no-print {
             display: none !important;
         }
