@@ -2,13 +2,12 @@
 
 namespace App\Livewire\Reports;
 
-use App\Models\DailySale;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Market;
-use App\Models\OrderBook;
 use App\Traits\SortsReportCategories;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -73,43 +72,37 @@ class DailyRecap extends Component
         $warehouse = [];
         $diff = [];
 
-        // 1. Penjualan Sales (OrderBook -> Order -> OrderItem)
-        $orderBooksQuery = OrderBook::with(['orders.orderItems'])
-            ->whereBetween('book_date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')]);
-        if ($marketId !== 'all' && is_numeric($marketId)) {
-            $orderBooksQuery->where('market_id', (int) $marketId);
-        }
-        $orderBooks = $orderBooksQuery->get();
+        $startDate = $startOfMonth->format('Y-m-d');
+        $endDate = $endOfMonth->format('Y-m-d');
 
-        foreach ($orderBooks as $book) {
-            $day = (int) $book->book_date->format('j');
-            foreach ($book->orders as $order) {
-                foreach ($order->orderItems as $oi) {
-                    if (!in_array($oi->item_id, $itemIds, true)) {
-                        continue;
-                    }
-                    $sales[$day][$oi->item_id] = ($sales[$day][$oi->item_id] ?? 0) + (float) $oi->quantity;
-                }
-            }
+        // 1. Penjualan Sales (agregasi SQL langsung tanpa hidrasi Eloquent ribuan baris)
+        $salesRows = DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('order_books', 'order_books.id', '=', 'orders.order_book_id')
+            ->whereIn('order_items.item_id', $itemIds)
+            ->whereBetween('order_books.book_date', [$startDate, $endDate])
+            ->when($marketId !== 'all' && is_numeric($marketId), fn ($q) => $q->where('order_books.market_id', (int) $marketId))
+            ->selectRaw('DAY(order_books.book_date) as day, order_items.item_id, SUM(order_items.quantity) as total_qty')
+            ->groupByRaw('DAY(order_books.book_date), order_items.item_id')
+            ->get();
+
+        foreach ($salesRows as $row) {
+            $sales[(int) $row->day][(int) $row->item_id] = (float) $row->total_qty;
         }
 
-        // 2. Penjualan Gudang (DailySale -> DailySaleItem)
-        $dailySalesQuery = DailySale::with('items')
-            ->where('item_category_id', $categoryId)
-            ->whereBetween('date', [$startOfMonth->format('Y-m-d'), $endOfMonth->format('Y-m-d')]);
-        if ($marketId !== 'all' && is_numeric($marketId)) {
-            $dailySalesQuery->where('market_id', (int) $marketId);
-        }
-        $dailySales = $dailySalesQuery->get();
+        // 2. Penjualan Gudang (agregasi SQL langsung dari DailySaleItem)
+        $warehouseRows = DB::table('daily_sale_items')
+            ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
+            ->where('daily_sales.item_category_id', $categoryId)
+            ->whereIn('daily_sale_items.item_id', $itemIds)
+            ->whereBetween('daily_sales.date', [$startDate, $endDate])
+            ->when($marketId !== 'all' && is_numeric($marketId), fn ($q) => $q->where('daily_sales.market_id', (int) $marketId))
+            ->selectRaw('DAY(daily_sales.date) as day, daily_sale_items.item_id, SUM(daily_sale_items.quantity) as total_qty')
+            ->groupByRaw('DAY(daily_sales.date), daily_sale_items.item_id')
+            ->get();
 
-        foreach ($dailySales as $sale) {
-            $day = (int) $sale->date->format('j');
-            foreach ($sale->items as $si) {
-                if (!in_array($si->item_id, $itemIds, true)) {
-                    continue;
-                }
-                $warehouse[$day][$si->item_id] = ($warehouse[$day][$si->item_id] ?? 0) + (float) $si->quantity;
-            }
+        foreach ($warehouseRows as $row) {
+            $warehouse[(int) $row->day][(int) $row->item_id] = (float) $row->total_qty;
         }
 
         // 3. Selisih (Gudang - Sales)
