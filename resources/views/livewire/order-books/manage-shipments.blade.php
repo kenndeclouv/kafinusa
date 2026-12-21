@@ -304,15 +304,28 @@
     {{-- Quick actions help text & Save Buttons --}}
     <div class="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4">
         <p class="text-xs text-zinc-500 dark:text-zinc-400 text-center lg:text-left">
-            Isi kolom muatan sesuai jumlah yang ingin dikirim. Kolom "Sisa" harus 0 sebelum bisa disimpan.
+            @if ($orderBook->status === 'draft')
+                <span class="text-amber-600 dark:text-amber-400 font-medium">Status masih Draft:</span> klik <strong>Selesai Order</strong> di atas terlebih dahulu agar bisa mencetak.
+            @else
+                Isi kolom muatan sesuai jumlah yang ingin dikirim. Kolom "Sisa" harus 0 sebelum bisa disimpan.
+            @endif
         </p>
         
         <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
-            <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="w-full lg:w-auto">Simpan & Cetak Nota</flux:button>
-            @can('order_books:print-deliveries')
-                <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="w-full lg:w-auto">Simpan & Cetak Pengiriman</flux:button>
-            @endcan
-            <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="w-full lg:w-auto">Simpan & Cetak Daftar</flux:button>
+            @if ($orderBook->status === 'draft')
+                <flux:button wire:click="save('silent')" variant="primary" icon="check" class="w-full lg:w-auto">Simpan Muatan</flux:button>
+                <flux:button disabled variant="outline" icon="document-text" class="w-full lg:w-auto">Cetak Nota</flux:button>
+                @can('order_books:print-deliveries')
+                    <flux:button disabled variant="outline" icon="clipboard-document-list" class="w-full lg:w-auto">Cetak Pengiriman</flux:button>
+                @endcan
+                <flux:button disabled variant="outline" icon="truck" class="w-full lg:w-auto">Cetak Daftar</flux:button>
+            @else
+                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="w-full lg:w-auto">Simpan & Cetak Nota</flux:button>
+                @can('order_books:print-deliveries')
+                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="w-full lg:w-auto">Simpan & Cetak Pengiriman</flux:button>
+                @endcan
+                <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="w-full lg:w-auto">Simpan & Cetak Daftar</flux:button>
+            @endif
         </div>
     </div>
     <flux:modal :closable="false" scroll="body" name="complete-order-modal" class="md:w-96 !rounded-3xl">

@@ -21,10 +21,9 @@ class Show extends Component
     public Warehouse $warehouse;
     public $date;
     public $selected_category_id;
-    public string $search = '';
-    public bool $showAllMarkets = false;
+    public $addMarketId = null;
 
-    /** @var array<int, array{daily_sale_id: int|null, market_name: string, market_code: string, has_order_book: bool, items: array<int, mixed>}> */
+    /** @var array<int, array{daily_sale_id: int|null, market_name: string, items: array<int, mixed>}> */
     public array $grid = [];
 
     public function mount(Warehouse $warehouse): void
@@ -55,7 +54,13 @@ class Show extends Component
     public function updated($property): void
     {
         if (in_array($property, ['date', 'selected_category_id'], true)) {
+            $this->addMarketId = null;
             $this->loadGrid();
+            return;
+        }
+
+        if ($property === 'addMarketId' && $this->addMarketId) {
+            $this->addMarket((int) $this->addMarketId);
             return;
         }
 
@@ -76,47 +81,111 @@ class Show extends Component
             return;
         }
 
-        $markets = Market::orderBy('name')->get();
         $resultItems = $this->result_items;
 
-        $existingSales = DailySale::with('items')
+        $existingSales = DailySale::with(['items', 'market'])
             ->where('warehouse_id', $this->warehouse->id)
             ->where('item_category_id', $this->selected_category_id)
             ->whereDate('date', $this->date)
             ->orderBy('id')
             ->get();
 
-        $orderBookMarketIds = \App\Models\OrderBook::whereDate('book_date', $this->date)
-            ->pluck('market_id')
-            ->unique()
-            ->all();
-
-        foreach ($markets as $market) {
-            $sale = $existingSales->firstWhere('market_id', $market->id);
+        foreach ($existingSales as $sale) {
+            if (!$sale->market_id || isset($this->grid[$sale->market_id])) {
+                continue;
+            }
 
             $itemsMap = [];
             foreach ($resultItems as $item) {
-                if ($sale) {
-                    $rowItem = $sale->items->firstWhere('item_id', $item->id);
-                    $itemsMap[$item->id] = ($rowItem && $rowItem->quantity > 0) ? ($rowItem->quantity + 0) : '';
-                } else {
-                    $itemsMap[$item->id] = '';
-                }
+                $rowItem = $sale->items->firstWhere('item_id', $item->id);
+                $itemsMap[$item->id] = ($rowItem && $rowItem->quantity > 0) ? ($rowItem->quantity + 0) : '';
             }
 
-            $this->grid[$market->id] = [
-                'daily_sale_id' => $sale?->id,
-                'market_name' => $market->name,
-                'market_code' => $market->code ?? '',
-                'has_order_book' => in_array($market->id, $orderBookMarketIds, true),
+            $this->grid[$sale->market_id] = [
+                'daily_sale_id' => $sale->id,
+                'market_name' => $sale->market?->name ?? 'Pasar Terhapus',
                 'items' => $itemsMap,
             ];
         }
     }
 
+    public function addMarket(?int $marketId = null): void
+    {
+        $marketId = $marketId ?? ($this->addMarketId ? (int) $this->addMarketId : null);
+        if (!$marketId) {
+            return;
+        }
+
+        if (isset($this->grid[$marketId])) {
+            $this->addMarketId = null;
+            return;
+        }
+
+        $market = Market::find($marketId);
+        if (!$market) {
+            $this->addMarketId = null;
+            return;
+        }
+
+        $itemsMap = [];
+        foreach ($this->result_items as $item) {
+            $itemsMap[$item->id] = '';
+        }
+
+        $this->grid[$market->id] = [
+            'daily_sale_id' => null,
+            'market_name' => $market->name,
+            'items' => $itemsMap,
+        ];
+
+        $this->addMarketId = null;
+    }
+
+    public function removeRow(int $marketId): void
+    {
+        if (!$this->canEdit) {
+            Flux::toast(heading: 'Tidak Diizinkan', text: 'Anda tidak memiliki izin mengubah penjualan harian.', variant: 'danger');
+            return;
+        }
+
+        if (!isset($this->grid[$marketId])) {
+            return;
+        }
+
+        try {
+            $lockKey = "daily_sale_save_{$this->warehouse->id}_{$this->selected_category_id}_{$marketId}_{$this->date}";
+
+            Cache::lock($lockKey, 10)->block(5, function () use ($marketId) {
+                DB::transaction(function () use ($marketId) {
+                    Market::where('id', $marketId)->lockForUpdate()->first();
+
+                    $matchingSales = DailySale::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_category_id', $this->selected_category_id)
+                        ->where('market_id', $marketId)
+                        ->whereDate('date', $this->date)
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($matchingSales as $sale) {
+                        $sale->reverseMutations();
+                        $sale->items()->delete();
+                        $sale->delete();
+                    }
+                });
+            });
+
+            unset($this->grid[$marketId]);
+            Cache::forever('dashboard_cache_version', time());
+            Flux::toast(heading: 'Baris Dihapus', text: 'Data pasar dihapus & stok dikembalikan.', variant: 'success');
+        } catch (\Throwable $e) {
+            Log::error("Gagal menghapus baris penjualan harian market {$marketId}: " . $e->getMessage());
+            Flux::toast(heading: 'Gagal Menghapus', text: $e->getMessage(), variant: 'danger');
+        }
+    }
+
     public function saveRow(int $marketId): void
     {
-        if (!auth()->user()?->can('daily_sales:create') && !auth()->user()?->can('daily_sales:update')) {
+        if (!$this->canEdit) {
             Flux::toast(heading: 'Tidak Diizinkan', text: 'Anda tidak memiliki izin mengubah penjualan harian.', variant: 'danger');
             return;
         }
@@ -136,76 +205,74 @@ class Show extends Component
 
             Cache::lock($lockKey, 10)->block(5, function () use ($marketId, $row, $totalQty) {
                 DB::transaction(function () use ($marketId, $row, $totalQty) {
-                // Mutex baris Market untuk mencegah race condition / duplikat DailySale
-                Market::where('id', $marketId)->lockForUpdate()->first();
+                    Market::where('id', $marketId)->lockForUpdate()->first();
 
-                $matchingSales = DailySale::where('warehouse_id', $this->warehouse->id)
-                    ->where('item_category_id', $this->selected_category_id)
-                    ->where('market_id', $marketId)
-                    ->whereDate('date', $this->date)
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
+                    $matchingSales = DailySale::where('warehouse_id', $this->warehouse->id)
+                        ->where('item_category_id', $this->selected_category_id)
+                        ->where('market_id', $marketId)
+                        ->whereDate('date', $this->date)
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get();
 
-                if (!empty($row['daily_sale_id']) && !$matchingSales->contains('id', $row['daily_sale_id'])) {
-                    $byId = DailySale::where('id', $row['daily_sale_id'])->lockForUpdate()->first();
-                    if ($byId) {
-                        $matchingSales->push($byId);
+                    if (!empty($row['daily_sale_id']) && !$matchingSales->contains('id', $row['daily_sale_id'])) {
+                        $byId = DailySale::where('id', $row['daily_sale_id'])->lockForUpdate()->first();
+                        if ($byId) {
+                            $matchingSales->push($byId);
+                        }
                     }
-                }
 
-                if ($totalQty <= 0) {
-                    foreach ($matchingSales as $existingSale) {
-                        $existingSale->reverseMutations();
-                        $existingSale->items()->delete();
-                        $existingSale->delete();
+                    if ($totalQty <= 0) {
+                        foreach ($matchingSales as $existingSale) {
+                            $existingSale->reverseMutations();
+                            $existingSale->items()->delete();
+                            $existingSale->delete();
+                        }
+                        $this->grid[$marketId]['daily_sale_id'] = null;
+                        return;
                     }
-                    $this->grid[$marketId]['daily_sale_id'] = null;
-                    return;
-                }
 
-                /** @var DailySale|null $sale */
-                $sale = $matchingSales->shift();
+                    /** @var DailySale|null $sale */
+                    $sale = $matchingSales->shift();
 
-                // Bersihkan duplikat jika ada akibat input paralel sebelumnya
-                foreach ($matchingSales as $duplicate) {
-                    $duplicate->reverseMutations();
-                    $duplicate->items()->delete();
-                    $duplicate->delete();
-                }
+                    foreach ($matchingSales as $duplicate) {
+                        $duplicate->reverseMutations();
+                        $duplicate->items()->delete();
+                        $duplicate->delete();
+                    }
 
-                if ($sale) {
-                    $sale->reverseMutations();
-                    $sale->update([
-                        'user_id' => auth()->id(),
-                    ]);
-                    $sale->items()->delete();
-                } else {
-                    $sale = DailySale::create([
-                        'warehouse_id' => $this->warehouse->id,
-                        'item_category_id' => $this->selected_category_id,
-                        'market_id' => $marketId,
-                        'date' => $this->date,
-                        'user_id' => auth()->id(),
-                    ]);
-                }
-
-                $this->grid[$marketId]['daily_sale_id'] = $sale->id;
-
-                foreach ($row['items'] as $itemId => $qty) {
-                    $cleanQty = max(0, (float) ($qty ?: 0));
-                    if ($cleanQty > 0) {
-                        $sale->items()->create([
-                            'item_id' => (int) $itemId,
-                            'quantity' => $cleanQty,
+                    if ($sale) {
+                        $sale->reverseMutations();
+                        $sale->update([
+                            'user_id' => auth()->id(),
+                        ]);
+                        $sale->items()->delete();
+                    } else {
+                        $sale = DailySale::create([
+                            'warehouse_id' => $this->warehouse->id,
+                            'item_category_id' => $this->selected_category_id,
+                            'market_id' => $marketId,
+                            'date' => $this->date,
+                            'user_id' => auth()->id(),
                         ]);
                     }
-                }
 
-                $sale->unsetRelation('stockMutations');
-                $sale->unsetRelation('items');
-                $sale->load('market');
-                $sale->processMutations();
+                    $this->grid[$marketId]['daily_sale_id'] = $sale->id;
+
+                    foreach ($row['items'] as $itemId => $qty) {
+                        $cleanQty = max(0, (float) ($qty ?: 0));
+                        if ($cleanQty > 0) {
+                            $sale->items()->create([
+                                'item_id' => (int) $itemId,
+                                'quantity' => $cleanQty,
+                            ]);
+                        }
+                    }
+
+                    $sale->unsetRelation('stockMutations');
+                    $sale->unsetRelation('items');
+                    $sale->load('market');
+                    $sale->processMutations();
                 });
             });
 
@@ -222,6 +289,17 @@ class Show extends Component
                 variant: 'danger'
             );
         }
+    }
+
+    #[Computed]
+    public function availableMarkets(): array
+    {
+        $usedIds = array_keys($this->grid);
+
+        return Market::when(!empty($usedIds), fn ($q) => $q->whereNotIn('id', $usedIds))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
     }
 
     #[Computed]
@@ -243,39 +321,6 @@ class Show extends Component
             ->orderBy('weight', 'asc')
             ->orderBy('name', 'asc')
             ->get();
-    }
-
-    #[Computed]
-    public function filteredGrid(): array
-    {
-        $term = mb_strtolower(trim($this->search));
-        $result = [];
-
-        foreach ($this->grid as $marketId => $row) {
-            if ($term !== '') {
-                $haystack = mb_strtolower($row['market_name'] . ' ' . ($row['market_code'] ?? ''));
-                if (!str_contains($haystack, $term)) {
-                    continue;
-                }
-            }
-
-            if ($this->onlyFilled) {
-                $hasValue = false;
-                foreach ($row['items'] as $qty) {
-                    if ((float) ($qty ?: 0) > 0) {
-                        $hasValue = true;
-                        break;
-                    }
-                }
-                if (!$hasValue) {
-                    continue;
-                }
-            }
-
-            $result[$marketId] = $row;
-        }
-
-        return $result;
     }
 
     #[Computed]

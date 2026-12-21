@@ -26,6 +26,15 @@ class PrintNotas extends Component
         }
 
         $this->orderBook = $orderBook->load(['market', 'employee']);
+
+        if ($this->orderBook->status === 'draft') {
+            \Flux\Flux::toast(
+                heading: 'Belum Selesai Order',
+                text: 'Klik tombol "Selesai Order" terlebih dahulu sebelum mencetak nota.',
+                variant: 'warning'
+            );
+            $this->redirect(route('order-books.shipments', $this->orderBook), navigate: true);
+        }
     }
 
     public function render()

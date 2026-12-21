@@ -30,7 +30,7 @@ class Show extends Component
 
     // Navigation & Tabs
     #[Url]
-    public string $activeTab = 'daily'; // 'daily' | 'monthly' | 'ledger'
+    public string $activeTab = 'monthly'; // 'monthly' | 'ledger'
     #[Url]
     public string $monthlyMode = 'matrix_in'; // 'matrix_in' | 'matrix_out' | 'matrix_book' | 'matrix_opname' | 'matrix_diff' | 'rekap_item'
     #[Url]
@@ -101,6 +101,9 @@ class Show extends Component
 
             $this->warehouse = $resolvedWarehouse;
             $this->isGlobal = false;
+        }
+        if ($this->activeTab === 'daily') {
+            $this->activeTab = 'monthly';
         }
         if (empty($this->selectedDate)) {
             $this->selectedDate = Carbon::today()->format('Y-m-d');

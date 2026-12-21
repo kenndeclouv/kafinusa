@@ -196,7 +196,8 @@
                                             @endif
                                         </td>
                                         <td style="border: 1px solid #000; padding: 1px 2px; text-align: center; font-weight: bold; font-size: 11px;">
-                                            {{ (($isBatchShipped || $orderBook->status !== 'draft' || $ret > 0) && $muatan > 0) ? $gt : '' }}
+                                            {{-- G.T dikosongkan sementara (diisi manual) --}}
+                                            {{-- {{ (($isBatchShipped || $orderBook->status !== 'draft' || $ret > 0) && $muatan > 0) ? $gt : '' }} --}}
                                         </td>
                                     </tr>
                                 @endforeach
