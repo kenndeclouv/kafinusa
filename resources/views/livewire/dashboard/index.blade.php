@@ -169,28 +169,12 @@
                         x-data='{
                             rows: @json($chartRows),
                             hoverIdx: -1,
-                            svgW: 900,
-                            svgH: 260,
-                            padL: 58, padR: 20, padT: 26, padB: 42,
-                            get chartW() { return Math.max(1, this.svgW - this.padL - this.padR); },
-                            get chartH() { return Math.max(1, this.svgH - this.padT - this.padB); },
                             get maxAbs() {
                                 const m = Math.max(10, ...this.rows.map(r => Math.abs(Number(r.diff_pct) || 0)));
                                 return m * 1.15;
                             },
-                            get zeroY() { return this.padT + this.chartH / 2; },
-                            toY(val) {
-                                return this.zeroY - (Number(val) / this.maxAbs) * (this.chartH / 2);
-                            },
-                            barX(i) {
-                                const n = Math.max(1, this.rows.length);
-                                const slot = this.chartW / n;
-                                const bw = Math.min(54, slot * 0.58);
-                                return this.padL + i * slot + (slot - bw) / 2;
-                            },
-                            barW() {
-                                const n = Math.max(1, this.rows.length);
-                                return Math.min(54, (this.chartW / n) * 0.58);
+                            barHeightPct(val) {
+                                return Math.min(100, Math.max(3, (Math.abs(Number(val) || 0) / this.maxAbs) * 100));
                             },
                             fmtPct(v) {
                                 const n = Number(v) || 0;
@@ -199,20 +183,9 @@
                             },
                             fmtNum(v) {
                                 return new Intl.NumberFormat("id-ID").format(Math.round(Number(v) || 0));
-                            },
-                            init() {
-                                const upd = () => {
-                                    if (!this.$el) return;
-                                    const w = this.$el.getBoundingClientRect().width - 32;
-                                    if (w > 200) this.svgW = w;
-                                };
-                                upd();
-                                this._ro = new ResizeObserver(upd);
-                                this._ro.observe(this.$el);
-                            },
-                            destroy() { if (this._ro) this._ro.disconnect(); }
+                            }
                         }'>
-                        <div class="flex items-center justify-between mb-2 text-xs text-zinc-500">
+                        <div class="flex items-center justify-between mb-3 text-xs text-zinc-500">
                             <span class="font-medium">Grafik Selisih vs Target (%)</span>
                             <div class="flex items-center gap-4">
                                 <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Plus (&ge; Target)</span>
@@ -220,90 +193,96 @@
                             </div>
                         </div>
 
-                        <div class="relative w-full">
-                            <svg class="w-full overflow-visible" :viewBox="`0 0 ${svgW} ${svgH}`" :style="`height: ${svgH}px`" @mouseleave="hoverIdx = -1">
-                                {{-- Gridlines: +max, +half, 0, -half, -max --}}
-                                <line :x1="padL" :y1="toY(maxAbs * 0.8)" :x2="padL + chartW" :y2="toY(maxAbs * 0.8)" stroke="currentColor" stroke-opacity="0.08" stroke-dasharray="3 3" />
-                                <text :x="padL - 8" :y="toY(maxAbs * 0.8) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(maxAbs * 0.8)"></text>
+                        <div class="relative w-full overflow-x-auto pb-1">
+                            <div class="relative min-w-[420px] pl-14 pr-2" @mouseleave="hoverIdx = -1">
+                                {{-- Y-Axis Labels --}}
+                                <div class="absolute left-0 top-0 bottom-7 w-12 flex flex-col justify-between text-right text-[10px] font-mono text-zinc-400 pointer-events-none select-none">
+                                    <span x-text="fmtPct(maxAbs * 0.8)"></span>
+                                    <span x-text="fmtPct(maxAbs * 0.4)"></span>
+                                    <span class="font-bold text-zinc-600 dark:text-zinc-300">0%</span>
+                                    <span x-text="fmtPct(-maxAbs * 0.4)"></span>
+                                    <span x-text="fmtPct(-maxAbs * 0.8)"></span>
+                                </div>
 
-                                <line :x1="padL" :y1="toY(maxAbs * 0.4)" :x2="padL + chartW" :y2="toY(maxAbs * 0.4)" stroke="currentColor" stroke-opacity="0.06" stroke-dasharray="3 3" />
-                                <text :x="padL - 8" :y="toY(maxAbs * 0.4) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(maxAbs * 0.4)"></text>
+                                {{-- Plot Area --}}
+                                <div class="relative h-[220px]">
+                                    {{-- Horizontal Gridlines --}}
+                                    <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
+                                        <div class="border-t border-dashed border-zinc-300/60 dark:border-white/10"></div>
+                                        <div class="border-t border-dashed border-zinc-300/40 dark:border-white/[0.06]"></div>
+                                        <div class="border-t-[1.5px] border-zinc-400/80 dark:border-white/35"></div>
+                                        <div class="border-t border-dashed border-zinc-300/40 dark:border-white/[0.06]"></div>
+                                        <div class="border-t border-dashed border-zinc-300/60 dark:border-white/10"></div>
+                                    </div>
 
-                                {{-- Garis 0% (Baseline Target) --}}
-                                <line :x1="padL" :y1="zeroY" :x2="padL + chartW" :y2="zeroY" stroke="currentColor" stroke-opacity="0.35" stroke-width="1.5" />
-                                <text :x="padL - 8" :y="zeroY + 4" text-anchor="end" fill="currentColor" fill-opacity="0.7" font-size="10" font-weight="700">0%</text>
+                                    {{-- Bars Columns (Pure HTML Flexbox) --}}
+                                    <div class="relative h-full flex items-stretch gap-2">
+                                        <template x-for="(row, i) in rows" :key="row.market_id">
+                                            <div class="flex-1 flex flex-col h-full cursor-pointer group relative"
+                                                @mouseenter="hoverIdx = i">
+                                                {{-- Upper Half (>= 0%) --}}
+                                                <div class="flex-1 flex flex-col justify-end items-center pb-0.5">
+                                                    <template x-if="(Number(row.diff_pct) || 0) >= 0">
+                                                        <div class="w-full flex flex-col items-center justify-end h-full">
+                                                            <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-1 leading-none whitespace-nowrap"
+                                                                x-text="row.diff_pct !== null ? fmtPct(row.diff_pct) : '-'"></span>
+                                                            <div class="w-full max-w-[52px] rounded-t-md bg-emerald-500 transition-all duration-150"
+                                                                :class="hoverIdx >= 0 && hoverIdx !== i ? 'opacity-30' : 'opacity-95'"
+                                                                :style="`height: ${barHeightPct(row.diff_pct)}%`"></div>
+                                                        </div>
+                                                    </template>
+                                                </div>
 
-                                <line :x1="padL" :y1="toY(-maxAbs * 0.4)" :x2="padL + chartW" :y2="toY(-maxAbs * 0.4)" stroke="currentColor" stroke-opacity="0.06" stroke-dasharray="3 3" />
-                                <text :x="padL - 8" :y="toY(-maxAbs * 0.4) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(-maxAbs * 0.4)"></text>
+                                                {{-- Lower Half (< 0%) --}}
+                                                <div class="flex-1 flex flex-col justify-start items-center pt-0.5">
+                                                    <template x-if="(Number(row.diff_pct) || 0) < 0">
+                                                        <div class="w-full flex flex-col items-center justify-start h-full">
+                                                            <div class="w-full max-w-[52px] rounded-b-md bg-rose-500 transition-all duration-150"
+                                                                :class="hoverIdx >= 0 && hoverIdx !== i ? 'opacity-30' : 'opacity-95'"
+                                                                :style="`height: ${barHeightPct(row.diff_pct)}%`"></div>
+                                                            <span class="text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-1 leading-none whitespace-nowrap"
+                                                                x-text="row.diff_pct !== null ? fmtPct(row.diff_pct) : '-'"></span>
+                                                        </div>
+                                                    </template>
+                                                </div>
 
-                                <line :x1="padL" :y1="toY(-maxAbs * 0.8)" :x2="padL + chartW" :y2="toY(-maxAbs * 0.8)" stroke="currentColor" stroke-opacity="0.08" stroke-dasharray="3 3" />
-                                <text :x="padL - 8" :y="toY(-maxAbs * 0.8) + 4" text-anchor="end" fill="currentColor" fill-opacity="0.45" font-size="10" x-text="fmtPct(-maxAbs * 0.8)"></text>
-
-                                {{-- Bars --}}
-                                <template x-for="(row, i) in rows" :key="row.market_id">
-                                    <g @mouseenter="hoverIdx = i" class="cursor-pointer">
-                                        {{-- Hitbox penuh per kolom --}}
-                                        <rect :x="padL + i * (chartW / Math.max(1, rows.length))" :y="padT" :width="chartW / Math.max(1, rows.length)" :height="chartH" fill="transparent" />
-
-                                        {{-- Bar Hijau (Plus) / Merah (Minus) --}}
-                                        <rect
-                                            :x="barX(i)"
-                                            :y="(Number(row.diff_pct) || 0) >= 0 ? toY(row.diff_pct || 0) : zeroY"
-                                            :width="barW()"
-                                            :height="Math.max(3, Math.abs(toY(row.diff_pct || 0) - zeroY))"
-                                            rx="4"
-                                            :fill="(Number(row.diff_pct) || 0) >= 0 ? '#10b981' : '#f43f5e'"
-                                            :fill-opacity="hoverIdx < 0 || hoverIdx === i ? 0.95 : 0.3"
-                                            class="transition-opacity duration-150" />
-
-                                        {{-- Label persentase di ujung bar --}}
-                                        <text
-                                            :x="barX(i) + barW() / 2"
-                                            :y="(Number(row.diff_pct) || 0) >= 0 ? toY(row.diff_pct || 0) - 6 : toY(row.diff_pct || 0) + 13"
-                                            text-anchor="middle"
-                                            :fill="(Number(row.diff_pct) || 0) >= 0 ? '#10b981' : '#f43f5e'"
-                                            font-size="10"
-                                            font-weight="700"
-                                            x-text="row.diff_pct !== null ? fmtPct(row.diff_pct) : '-'"></text>
-
-                                        {{-- Label nama pasar di bawah --}}
-                                        <text
-                                            :x="barX(i) + barW() / 2"
-                                            :y="svgH - 12"
-                                            text-anchor="middle"
-                                            fill="currentColor"
-                                            fill-opacity="0.65"
-                                            font-size="10"
-                                            font-weight="600"
-                                            x-text="row.market_name.length > 10 ? row.market_name.substring(0, 9) + '…' : row.market_name"></text>
-                                    </g>
-                                </template>
-                            </svg>
-
-                            {{-- Tooltip --}}
-                            <template x-if="hoverIdx >= 0 && rows[hoverIdx]">
-                                <div class="absolute z-30 pointer-events-none rounded-xl border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm shadow-xl px-3.5 py-2.5 text-xs min-w-[190px]"
-                                    :style="`top: 8px; left: ${Math.min(Math.max(8, barX(hoverIdx) - 70), svgW - 210)}px`">
-                                    <div class="font-bold text-zinc-900 dark:text-white" x-text="rows[hoverIdx].market_name"></div>
-                                    <div class="text-[11px] text-zinc-400 mb-2" x-text="'Sales: ' + rows[hoverIdx].sales + ' • ' + rows[hoverIdx].order_count + ' pel.'"></div>
-                                    <div class="space-y-1 font-mono">
-                                        <div class="flex justify-between gap-4">
-                                            <span class="text-zinc-500 font-sans">Realisasi</span>
-                                            <span class="font-bold text-zinc-900 dark:text-white" x-text="fmtNum(rows[hoverIdx].actual_kg) + ' kg'"></span>
-                                        </div>
-                                        <div class="flex justify-between gap-4">
-                                            <span class="text-zinc-500 font-sans">Target</span>
-                                            <span class="text-zinc-600 dark:text-zinc-300" x-text="fmtNum(rows[hoverIdx].target_kg) + ' kg'"></span>
-                                        </div>
-                                        <div class="flex justify-between gap-4 pt-1 border-t border-zinc-200 dark:border-white/10">
-                                            <span class="text-zinc-500 font-sans">Selisih</span>
-                                            <span class="font-bold"
-                                                :class="rows[hoverIdx].diff_kg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
-                                                x-text="(rows[hoverIdx].diff_kg >= 0 ? '+' : '') + fmtNum(rows[hoverIdx].diff_kg) + ' kg' + (rows[hoverIdx].diff_pct !== null ? ' (' + (rows[hoverIdx].diff_kg >= 0 ? '+' : '') + Number(rows[hoverIdx].diff_pct).toFixed(1) + '%)' : '')"></span>
-                                        </div>
+                                                {{-- Hover Tooltip --}}
+                                                <template x-if="hoverIdx === i">
+                                                    <div class="absolute z-30 pointer-events-none top-2 left-1/2 -translate-x-1/2 rounded-xl border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-sm shadow-xl px-3.5 py-2.5 text-xs min-w-[190px]">
+                                                        <div class="font-bold text-zinc-900 dark:text-white" x-text="row.market_name"></div>
+                                                        <div class="text-[11px] text-zinc-400 mb-2" x-text="'Sales: ' + row.sales + ' • ' + row.order_count + ' pel.'"></div>
+                                                        <div class="space-y-1 font-mono">
+                                                            <div class="flex justify-between gap-4">
+                                                                <span class="text-zinc-500 font-sans">Realisasi</span>
+                                                                <span class="font-bold text-zinc-900 dark:text-white" x-text="fmtNum(row.actual_kg) + ' kg'"></span>
+                                                            </div>
+                                                            <div class="flex justify-between gap-4">
+                                                                <span class="text-zinc-500 font-sans">Target</span>
+                                                                <span class="text-zinc-600 dark:text-zinc-300" x-text="fmtNum(row.target_kg) + ' kg'"></span>
+                                                            </div>
+                                                            <div class="flex justify-between gap-4 pt-1 border-t border-zinc-200 dark:border-white/10">
+                                                                <span class="text-zinc-500 font-sans">Selisih</span>
+                                                                <span class="font-bold"
+                                                                    :class="row.diff_kg >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                                                                    x-text="(row.diff_kg >= 0 ? '+' : '') + fmtNum(row.diff_kg) + ' kg' + (row.diff_pct !== null ? ' (' + (row.diff_kg >= 0 ? '+' : '') + Number(row.diff_pct).toFixed(1) + '%)' : '')"></span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
                                     </div>
                                 </div>
-                            </template>
+
+                                {{-- X-Axis Market Names --}}
+                                <div class="flex items-center gap-2 mt-2 h-5">
+                                    <template x-for="row in rows" :key="'lbl-' + row.market_id">
+                                        <div class="flex-1 text-center text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate"
+                                            :title="row.market_name"
+                                            x-text="row.market_name"></div>
+                                    </template>
+                                </div>
+                            </div>
                         </div>
                     </div>
 

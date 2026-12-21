@@ -125,7 +125,18 @@ class Index extends Component
             $totalTarget = 0.0;
             $totalActual = 0.0;
 
+            $dayOfWeek = \Carbon\Carbon::parse($date)->dayOfWeek;
+            $scheduledMarketIds = \App\Models\SalesSchedule::where('day_of_week', $dayOfWeek)
+                ->pluck('market_id')
+                ->unique()
+                ->all();
+
             foreach ($grouped as $item) {
+                // Ikuti jadwal mingguan (SalesSchedule) jika tersedia untuk hari tersebut
+                if (!empty($scheduledMarketIds) && !in_array($item['market_id'], $scheduledMarketIds, true)) {
+                    continue;
+                }
+
                 $target = $item['target_kg'];
                 $actual = $item['actual_kg'];
                 $diff = $actual - $target;
