@@ -72,4 +72,46 @@ class PushNotification
 
         return $response;
     }
+
+    /**
+     * Ambil daftar perangkat/subscriber dari OneSignal REST API.
+     */
+    public static function getSubscribers(int $limit = 100): array
+    {
+        $appId = config('services.onesignal.app_id');
+        $apiKey = config('services.onesignal.rest_api_key');
+
+        if (empty($appId) || empty($apiKey)) {
+            return [];
+        }
+
+        try {
+            $http = Http::withHeaders([
+                'Authorization' => 'Key ' . $apiKey,
+                'accept' => 'application/json',
+            ])->timeout(10);
+
+            if (app()->environment('local')) {
+                $http = $http->withoutVerifying();
+            }
+
+            $response = $http->get('https://onesignal.com/api/v1/players', [
+                'app_id' => $appId,
+                'limit' => $limit,
+            ]);
+
+            if ($response->failed()) {
+                Log::error('OneSignal gagal mengambil daftar subscriber', [
+                    'status' => $response->status(),
+                    'body'   => $response->json(),
+                ]);
+                return [];
+            }
+
+            return $response->json('players') ?? [];
+        } catch (\Throwable $e) {
+            Log::error('Error mengambil subscriber OneSignal: ' . $e->getMessage());
+            return [];
+        }
+    }
 }

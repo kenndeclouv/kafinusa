@@ -51,15 +51,14 @@ class Profile extends Component
 
         if ($this->photo) {
             $this->validate([
-                'photo' => 'image|max:1024',
+                'photo' => 'image|max:10240',
             ]);
             
             if ($user->profile_photo_path) {
                 \Illuminate\Support\Facades\Storage::disk('public')->delete($user->profile_photo_path);
             }
             
-            $path = $this->photo->store('profile-photos', 'public');
-            $user->profile_photo_path = $path;
+            $user->profile_photo_path = $this->storeOptimizedAvatar($this->photo);
         }
 
         $user->fill($validated);
@@ -71,6 +70,46 @@ class Profile extends Component
         $user->save();
 
         Flux::toast(heading: 'Success', variant: 'success', text: __('Profile updated.'));
+    }
+
+    /**
+     * Center-crop, resize to 256x256, and encode as WebP using PHP GD.
+     */
+    private function storeOptimizedAvatar($uploadedFile): string
+    {
+        if (function_exists('imagecreatefromstring') && function_exists('imagewebp')) {
+            $raw = @file_get_contents($uploadedFile->getRealPath());
+            $src = $raw !== false ? @imagecreatefromstring($raw) : false;
+
+            if ($src !== false) {
+                $srcW = imagesx($src);
+                $srcH = imagesy($src);
+                $side = min($srcW, $srcH);
+                $srcX = (int) floor(($srcW - $side) / 2);
+                $srcY = (int) floor(($srcH - $side) / 2);
+
+                $dst = imagecreatetruecolor(256, 256);
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+                imagecopyresampled($dst, $src, 0, 0, $srcX, $srcY, 256, 256, $side, $side);
+
+                ob_start();
+                imagewebp($dst, null, 82);
+                $webpData = ob_get_clean();
+
+                imagedestroy($src);
+                imagedestroy($dst);
+
+                if ($webpData !== false && $webpData !== '') {
+                    $path = 'profile-photos/' . uniqid('avatar_', true) . '.webp';
+                    \Illuminate\Support\Facades\Storage::disk('public')->put($path, $webpData);
+                    return $path;
+                }
+            }
+        }
+
+        // Fallback jika GD/WebP tidak tersedia
+        return $uploadedFile->store('profile-photos', 'public');
     }
 
     /**

@@ -40,6 +40,46 @@ class Index extends Component
         ];
     }
 
+    #[Computed]
+    public function subscribers(): array
+    {
+        $players = PushNotification::getSubscribers(100);
+        if (empty($players)) {
+            return [];
+        }
+
+        $users = User::pluck('name', 'id')->all();
+
+        return collect($players)->map(function ($p) use ($users) {
+            $extId = $p['external_user_id'] ?? null;
+            $userName = ($extId !== null && isset($users[(int) $extId])) ? $users[(int) $extId] : null;
+            $isActive = empty($p['invalid_identifier']);
+            $lastActive = !empty($p['last_active']) ? \Carbon\Carbon::createFromTimestamp((int) $p['last_active'])->diffForHumans() : '-';
+
+            $rawModel = (string) ($p['device_model'] ?? '-');
+            $rawOs = (string) ($p['device_os'] ?? '-');
+            $modelLower = strtolower($rawModel);
+            $friendlyDevice = match (true) {
+                str_contains($modelLower, 'linux arm') || str_contains($modelLower, 'aarch64') || str_contains($modelLower, 'android') => 'HP (Android)',
+                str_contains($modelLower, 'win') => 'Komputer (Windows)',
+                str_contains($modelLower, 'iphone') => 'HP (iPhone)',
+                str_contains($modelLower, 'ipad') => 'Tablet (iPad)',
+                str_contains($modelLower, 'mac') => 'Mac',
+                default => $rawModel,
+            };
+            $friendlyOs = is_numeric($rawOs) ? "Chrome {$rawOs}" : $rawOs;
+
+            return [
+                'id' => $p['id'] ?? '-',
+                'user_name' => $userName ?? ($extId ? "User #{$extId}" : 'Anonim / Belum Login'),
+                'device_model' => $friendlyDevice,
+                'device_os' => $friendlyOs,
+                'active' => $isActive,
+                'last_active' => $lastActive,
+            ];
+        })->sortByDesc('active')->values()->all();
+    }
+
     public function send()
     {
         Gate::authorize('notifications:send');
