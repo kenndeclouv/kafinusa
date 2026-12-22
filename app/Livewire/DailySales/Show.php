@@ -107,6 +107,30 @@ class Show extends Component
                 'items' => $itemsMap,
             ];
         }
+
+        // Sertakan juga semua pasar yang sudah pernah ditambahkan di kategori lain pada gudang & tanggal ini (sinkron DB lintas perangkat)
+        $otherMarketIds = DailySale::where('warehouse_id', $this->warehouse->id)
+            ->whereDate('date', $this->date)
+            ->whereNotNull('market_id')
+            ->distinct()
+            ->pluck('market_id')
+            ->all();
+
+        $missingIds = array_values(array_diff(array_map('intval', $otherMarketIds), array_keys($this->grid)));
+        if (!empty($missingIds)) {
+            $missingMarkets = Market::whereIn('id', $missingIds)->orderBy('name')->get();
+            foreach ($missingMarkets as $market) {
+                $itemsMap = [];
+                foreach ($resultItems as $item) {
+                    $itemsMap[$item->id] = '';
+                }
+                $this->grid[$market->id] = [
+                    'daily_sale_id' => null,
+                    'market_name' => $market->name,
+                    'items' => $itemsMap,
+                ];
+            }
+        }
     }
 
     public function addMarket(?int $marketId = null): void
@@ -127,13 +151,29 @@ class Show extends Component
             return;
         }
 
+        $sale = null;
+        if ($this->selected_category_id && $this->date && $this->canEdit) {
+            $sale = DailySale::firstOrCreate(
+                [
+                    'warehouse_id' => $this->warehouse->id,
+                    'item_category_id' => $this->selected_category_id,
+                    'market_id' => $market->id,
+                    'date' => $this->date,
+                ],
+                [
+                    'notes' => null,
+                    'created_by' => auth()->id(),
+                ]
+            );
+        }
+
         $itemsMap = [];
         foreach ($this->result_items as $item) {
             $itemsMap[$item->id] = '';
         }
 
         $this->grid[$market->id] = [
-            'daily_sale_id' => null,
+            'daily_sale_id' => $sale?->id,
             'market_name' => $market->name,
             'items' => $itemsMap,
         ];
@@ -171,7 +211,7 @@ class Show extends Component
 
     public function draftStorageKey(): string
     {
-        return "ds_draft_{$this->warehouse->id}_{$this->selected_category_id}_{$this->date}";
+        return "ds_draft_{$this->warehouse->id}_{$this->date}";
     }
 
     public function removeRow(int $marketId): void
