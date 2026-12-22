@@ -12,7 +12,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 use App\Traits\SortsReportCategories;
 
-#[Layout('layouts.empty')]
+#[Layout('layouts.print')]
 class PrintCirculation extends Component
 {
     use SortsReportCategories;

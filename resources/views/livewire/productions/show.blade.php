@@ -1,22 +1,27 @@
-<div>
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-        <div class="flex items-center gap-4">
-            <flux:button variant="ghost" icon="arrow-left" href="{{ route('productions.index') }}" wire:navigate class="!px-2 hidden md:flex" />
-            <div>
-                <flux:heading size="xl">Produksi: {{ $warehouse->name }}</flux:heading>
-                <flux:subheading>Input Spreadsheet Harian</flux:subheading>
+<div class="space-y-4">
+    <!-- Compact Header (sama dengan Stok Gudang) -->
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <flux:button variant="filled" icon="arrow-left" href="{{ route('productions.index') }}" wire:navigate class="shrink-0" title="Kembali" />
+            <div class="min-w-0">
+                <flux:heading size="lg" class="!font-bold truncate">Produksi: {{ $warehouse->name }}</flux:heading>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">Input Spreadsheet Harian</p>
             </div>
         </div>
-        <div class="flex flex-col md:flex-row items-center gap-3 w-full lg:w-auto">
-            <x-date-picker wire:model.live="date" type="date" variant="ios" class="w-full md:w-40" />
-            <x-searchable-select wire:model.live="selected_category_id" :options="$this->categories" variant="ios" placeholder="Pilih Kategori Produksi..." class="w-full md:w-48" />
-            @if($selected_category_id)
-                <flux:button variant="primary" icon="printer" 
-                    href="{{ route('productions.print', ['warehouse' => $warehouse->id, 'date' => $date, 'category' => $selected_category_id]) }}" wire:navigate
-                    class="w-full md:w-auto">
-                    Cetak
-                </flux:button>
-            @endif
+        @if($selected_category_id)
+            <flux:button variant="outline" icon="printer" title="Cetak"
+                href="{{ route('productions.print', ['warehouse' => $warehouse->id, 'date' => $date, 'category' => $selected_category_id]) }}" wire:navigate
+                class="shrink-0" />
+        @endif
+    </div>
+
+    <!-- Filter Row (1 row compact) -->
+    <div class="grid grid-cols-2 lg:flex lg:items-center gap-2.5 bg-zinc-50 dark:bg-zinc-900/60 p-3 rounded-2xl border border-zinc-200 dark:border-white/10">
+        <div class="lg:w-44 min-w-0">
+            <x-date-picker wire:model.live="date" type="date" variant="ios" :clearable="false" />
+        </div>
+        <div class="lg:w-52 min-w-0">
+            <x-searchable-select wire:model.live="selected_category_id" :options="$this->categories" variant="ios" size="sm" placeholder="Pilih Kategori..." />
         </div>
     </div>
 

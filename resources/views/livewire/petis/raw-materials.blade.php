@@ -32,8 +32,8 @@
         </div>
     </div>
 
-    {{-- Mode Selector Tabs: Input Harian vs Tabel 1 Bulan --}}
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    {{-- Mode Selector Tabs: Input Harian vs Tabel 1 Bulan (dikomentari, langsung tampil Excel) --}}
+    {{-- <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <x-tabs :active="$viewMode" @tab-change="$wire.set('viewMode', $event.detail)">
             <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
                 <span class="font-semibold">Input Harian</span>
@@ -42,7 +42,7 @@
                 <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
             </button>
         </x-tabs>
-    </div>
+    </div> --}}
 
     @php
         $m = $monthlyData;
@@ -257,39 +257,29 @@
     {{-- MODE 2: TABEL 1 BULAN PENUH (MATRIKS SPREADSHEET EXCEL)        --}}
     {{-- ============================================================== --}}
     @else
-        {{-- Filter Toolbar Periode Bulan --}}
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10">
+        {{-- Filter Toolbar Periode Bulan (style Stok Gudang) --}}
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider shrink-0">Periode Bulan:</span>
-                <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" class="w-44" />
+                <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider shrink-0">Bulan:</span>
+                <div class="w-44">
+                    <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" />
+                </div>
             </div>
 
-            <div class="flex items-center gap-2 text-[11px] sm:text-xs text-zinc-500">
-                <flux:icon.check-circle class="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>Klik angka tanggal untuk buka harian, atau edit langsung pada spreadsheet.</span>
+            <div class="w-full lg:w-auto max-w-full overflow-x-auto">
+                <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)" class="min-w-max">
+                    <button type="button" class="x-tabs-btn" data-tab="purchase" @click="select('purchase', $el)">Pembelian</button>
+                    <button type="button" class="x-tabs-btn" data-tab="usage" @click="select('usage', $el)">Pemakaian</button>
+                    <button type="button" class="x-tabs-btn" data-tab="sale" @click="select('sale', $el)">Penjualan</button>
+                    <button type="button" class="x-tabs-btn" data-tab="stock" @click="select('stock', $el)">Stok Buku</button>
+                    <button type="button" class="x-tabs-btn" data-tab="selisih" @click="select('selisih', $el)">Opname &amp; Selisih</button>
+                </x-tabs>
             </div>
-        </div>
-
-        {{-- Sub Tabs: Filter Matrix Spreadsheet --}}
-        <div class="overflow-x-auto max-w-full pb-1 -mx-1 px-1 no-scrollbar">
-            <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)" class="min-w-max">
-                <button type="button" class="x-tabs-btn" data-tab="rekap" @click="select('rekap', $el)">Semua Matrix</button>
-                <button type="button" class="x-tabs-btn" data-tab="purchase" @click="select('purchase', $el)">Pembelian</button>
-                <button type="button" class="x-tabs-btn" data-tab="usage" @click="select('usage', $el)">Pemakaian</button>
-                <button type="button" class="x-tabs-btn" data-tab="sale" @click="select('sale', $el)">Penjualan</button>
-                <button type="button" class="x-tabs-btn" data-tab="stock" @click="select('stock', $el)">Stok Buku</button>
-                <button type="button" class="x-tabs-btn" data-tab="selisih" @click="select('selisih', $el)">Opname & Selisih</button>
-            </x-tabs>
         </div>
 
         {{-- Main Spreadsheet Table --}}
         <div class="space-y-2">
-            <div class="flex items-center gap-1.5 text-[11px] text-zinc-500 bg-zinc-100/80 dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl sm:hidden">
-                <flux:icon.arrows-right-left class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Geser tabel ke samping untuk melihat seluruh bahan baku</span>
-            </div>
-
-            <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
+            <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
                 <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left whitespace-nowrap">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">

@@ -32,17 +32,24 @@
     @ds-market-added.window="addId($event.detail.key, $event.detail.marketId)"
     @ds-market-removed.window="removeId($event.detail.key, $event.detail.marketId)"
     x-effect="let k = @js($this->draftStorageKey()); if (k !== storageKey) { storageKey = k; restore(); }">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-        <div class="flex items-center gap-4">
-            <flux:button variant="ghost" icon="arrow-left" href="{{ route('daily-sales.index') }}" wire:navigate class="!px-2 hidden md:flex" />
-            <div>
-                <flux:heading size="xl">Penjualan Harian: {{ $warehouse->name }}</flux:heading>
-                <flux:subheading>Input Barang Keluar per Pasar (otomatis memotong stok {{ $warehouse->name }})</flux:subheading>
+    <!-- Compact Header (sama dengan Stok Gudang) -->
+    <div class="flex items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3 min-w-0">
+            <flux:button variant="filled" icon="arrow-left" href="{{ route('daily-sales.index') }}" wire:navigate class="shrink-0" title="Kembali" />
+            <div class="min-w-0">
+                <flux:heading size="lg" class="!font-bold truncate">Penjualan: {{ $warehouse->name }}</flux:heading>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">Input barang keluar per pasar (potong stok {{ $warehouse->name }})</p>
             </div>
         </div>
-        <div class="flex flex-col md:flex-row items-center gap-3 w-full lg:w-auto">
-            <x-date-picker wire:model.live="date" type="date" variant="ios" class="w-full md:w-40" />
-            <x-searchable-select wire:model.live="selected_category_id" :options="$this->categories" variant="ios" placeholder="Pilih Kategori..." class="w-full md:w-48" />
+    </div>
+
+    <!-- Filter Row (1 row compact) -->
+    <div class="grid grid-cols-2 lg:flex lg:items-center gap-2.5 bg-zinc-50 dark:bg-zinc-900/60 p-3 rounded-2xl border border-zinc-200 dark:border-white/10 mb-4">
+        <div class="lg:w-44 min-w-0">
+            <x-date-picker wire:model.live="date" type="date" variant="ios" :clearable="false" />
+        </div>
+        <div class="lg:w-52 min-w-0">
+            <x-searchable-select wire:model.live="selected_category_id" :options="$this->categories" variant="ios" size="sm" placeholder="Pilih Kategori..." />
         </div>
     </div>
 

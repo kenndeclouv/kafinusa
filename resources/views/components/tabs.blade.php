@@ -1,5 +1,5 @@
 {{-- x-tabs: Segmented Control with sliding pill indicator --}}
-@props(['active' => null])
+@props(['active' => null, 'full' => false])
 
 @once
     <style>
@@ -11,6 +11,16 @@
             border-radius: var(--radius-xl);
             background: rgba(0, 0, 0, 0.07);
             border: 1px solid rgba(0, 0, 0, 0.09);
+        }
+
+        .x-tabs-track.x-tabs-full {
+            display: flex;
+            width: 100%;
+        }
+
+        .x-tabs-track.x-tabs-full .x-tabs-btn {
+            flex: 1 1 0%;
+            text-align: center;
         }
 
         .dark .x-tabs-track {
@@ -88,7 +98,7 @@
     </style>
 @endonce
 
-<div class="x-tabs-track" data-xtabs-active="{{ $active }}" {{ $attributes }} x-data="{
+<div class="x-tabs-track {{ $full ? 'x-tabs-full' : '' }}" data-xtabs-active="{{ $active }}" {{ $attributes }} x-data="{
     active: @js((string) $active),
     pill: null,
     init() {

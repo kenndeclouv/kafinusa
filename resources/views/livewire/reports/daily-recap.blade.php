@@ -34,7 +34,7 @@
                         Penjualan Gudang
                     </button>
                     <button type="button" class="x-tabs-btn" data-tab="diff" @click="select('diff', $el)">
-                        Selisih (Gudang - Sales)
+                        Selisih
                     </button>
                 </x-tabs>
             </div>

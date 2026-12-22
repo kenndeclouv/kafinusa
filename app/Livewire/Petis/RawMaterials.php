@@ -19,10 +19,10 @@ class RawMaterials extends Component
 {
     public $warehouse_id;
     public $month; // Format: 'Y-m', misal '2026-10'
-    public $viewMode = 'daily'; // 'daily' | 'monthly'
+    public $viewMode = 'monthly'; // 'monthly' (langsung Excel) | 'daily'
     public $selectedDate; // 'Y-m-d', misal '2026-10-13'
     public $dailyTab = 'usage'; // usage | purchase | sale | opname
-    public $activeTab = 'rekap'; // rekap | purchase | usage | sale | stock | selisih (untuk tab bulanan)
+    public $activeTab = 'purchase'; // purchase | usage | sale | stock | selisih (untuk tab bulanan)
 
     // Inline grid state: grid.{type}.{day}.{item_id}
     public $grid = [

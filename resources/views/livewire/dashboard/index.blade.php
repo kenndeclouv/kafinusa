@@ -638,73 +638,119 @@
         @endif
 
         @canany(['markets:read', 'customers:read', 'orders:read', 'order_books:read'])
-            <!-- Stats Section -->
-            <div class="mb-4 mt-4 flex items-center justify-between">
-                <h3 class="text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">Statistik</h3>
+            @php $mtMobTop = $this->marketTargets; @endphp
+
+            {{-- Hero Summary Card (Putih/Gelap bersih, kontras tajam di atas header hijau) --}}
+            <div class="mt-2 mb-4 rounded-3xl bg-white dark:bg-zinc-900 shadow-xl overflow-hidden">
+                <div class="p-5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tonase Hari Ini</p>
+                            <h3 class="text-[30px] font-bold tracking-tight leading-tight mt-0.5 text-zinc-900 dark:text-white">
+                                {{ formatWeight($this->stats['weight_today'] ?? 0) }}
+                            </h3>
+                        </div>
+                        @if($mtMobTop['diff_pct'] !== null)
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $mtMobTop['diff'] >= 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
+                                {{ $mtMobTop['diff'] >= 0 ? '+' : '' }}{{ number_format($mtMobTop['diff_pct'], 1, ',', '.') }}%
+                            </span>
+                        @endif
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 divide-x divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
+                    @can('order_books:read')
+                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                                <flux:icon.shopping-bag class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ $this->stats['orders_today'] ?? 0 }}</div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Pesanan</div>
+                            </div>
+                        </a>
+                    @endcan
+                    @can('productions:read')
+                        <a href="{{ route('productions.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                                <flux:icon.cube class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Produksi</div>
+                            </div>
+                        </a>
+                    @endcan
+                </div>
             </div>
 
-            @php $mtMobTop = $this->marketTargets; @endphp
-            <div class="grid grid-cols-2 gap-3 mb-8">
-                @canany(['order_books:read', 'markets:read'])
-                    <div
-                        class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between aspect-square">
-                        <div class="w-10 h-10 {{ ($mtMobTop['diff_pct'] !== null && $mtMobTop['diff'] >= 0) ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }} rounded-2xl flex items-center justify-center mb-2">
-                            <flux:icon.chart-bar class="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 class="text-[28px] font-bold tracking-tight leading-none mb-1 {{ $mtMobTop['diff_pct'] === null ? 'text-zinc-400' : ($mtMobTop['diff'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') }}">
-                                @if($mtMobTop['diff_pct'] !== null)
-                                    {{ $mtMobTop['diff'] >= 0 ? '+' : '' }}{{ number_format($mtMobTop['diff_pct'], 1, ',', '.') }}%
-                                @else
-                                    -
-                                @endif
-                            </h3>
-                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pencapaian Target</p>
-                        </div>
-                    </div>
-                @endcanany
-
-                @canany(['productions:read', 'order_books:read'])
-                    <div
-                        class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between aspect-square">
-                        <div
-                            class="w-10 h-10 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-2">
-                            <flux:icon.cube class="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 class="text-[24px] font-bold text-zinc-900 dark:text-white tracking-tight leading-none mb-1">
-                                {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
-                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Produksi Hari Ini</p>
-                        </div>
-                    </div>
-                @endcanany
-
-                @canany(['orders:read', 'order_books:read'])
-                    <div
-                        class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between aspect-square">
-                        <div
-                            class="w-10 h-10 bg-[#ffedd5] dark:bg-orange-500/20 text-orange-600 dark:text-orange-400 rounded-2xl flex items-center justify-center mb-2">
-                            <flux:icon.shopping-bag class="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 class="text-[28px] font-bold text-zinc-900 dark:text-white tracking-tight leading-none mb-1">
-                                {{ $this->stats['orders_today'] }}</h3>
-                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pesanan Hari Ini</p>
-                        </div>
-                    </div>
-
-                    <div
-                        class="bg-accent rounded-3xl p-5 border border-white/20 shadow-lg shadow-accent/20 flex flex-col justify-between aspect-square text-white">
-                        <div class="w-10 h-10 bg-white/20 rounded-2xl flex items-center justify-center mb-2 backdrop-blur-sm">
-                            <flux:icon.scale class="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                            <h3 class="text-[26px] font-bold text-white tracking-tight leading-none mb-1">
-                                {{ formatWeight($this->stats['weight_today']) }}</h3>
-                            <p class="text-xs font-medium text-white/80">Tonase Hari Ini</p>
-                        </div>
-                    </div>
-                @endcanany
+            {{-- Menu Utama: Card bersih dengan warna seragam (tidak warna-warni, tidak nabrak bg hijau) --}}
+            <div class="mb-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm p-4">
+                <div class="grid grid-cols-4 gap-y-4 gap-x-2">
+                    @can('order_books:read')
+                        <a href="{{ route('order-books.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <flux:icon.book-open class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Buku Order</span>
+                        </a>
+                    @endcan
+                    @can('daily_sales:read')
+                        <a href="{{ route('daily-sales.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <flux:icon.truck class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Penjualan</span>
+                        </a>
+                    @endcan
+                    @can('productions:read')
+                        <a href="{{ route('productions.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <flux:icon.wrench-screwdriver class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Produksi</span>
+                        </a>
+                    @endcan
+                    @can('stock_mutations:read')
+                        <a href="{{ route('stock-mutations.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <flux:icon.clipboard-document-list class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Stok Gudang</span>
+                        </a>
+                    @endcan
+                    @can('reports:daily-recap')
+                        <a href="{{ route('reports.daily-recap') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center">
+                                <flux:icon.chart-bar-square class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Rekap</span>
+                        </a>
+                    @endcan
+                    @can('reports:stock-circulation')
+                        <a href="{{ route('reports.stock-circulation') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center">
+                                <flux:icon.arrows-right-left class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Sirkulasi</span>
+                        </a>
+                    @endcan
+                    @can('markets:read')
+                        <a href="{{ route('market-targets.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center">
+                                <flux:icon.flag class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Target</span>
+                        </a>
+                    @endcan
+                    @can('sales_schedules:read')
+                        <a href="{{ route('sales-schedules.index') }}" wire:navigate class="flex flex-col items-center gap-1.5 active:scale-95 transition-transform">
+                            <div class="w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 flex items-center justify-center">
+                                <flux:icon.calendar-days class="w-5 h-5" />
+                            </div>
+                            <span class="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 text-center leading-tight">Jadwal</span>
+                        </a>
+                    @endcan
+                </div>
             </div>
 
             {{-- Mobile Card: Pencapaian Target Pasar --}}
@@ -722,6 +768,62 @@
                             <x-date-picker wire:model.live="targetDate" type="range" variant="ios" :clearable="false" />
                         </div>
                     </div>
+
+                    @php
+                        $mobChartRows = collect($mt['rows'])->filter(fn($r) => ($r['target_kg'] ?? 0) > 0 || ($r['actual_kg'] ?? 0) > 0)->values()->all();
+                    @endphp
+                    @if(!empty($mobChartRows))
+                        <div class="rounded-2xl bg-zinc-50 dark:bg-zinc-800/40 p-3 overflow-x-auto"
+                            wire:key="mob-trading-chart-{{ $targetDate }}-{{ count($mobChartRows) }}"
+                            x-data='{
+                                rows: @json($mobChartRows),
+                                get maxAbs() {
+                                    const m = Math.max(10, ...this.rows.map(r => Math.abs(Number(r.diff_pct) || 0)));
+                                    return m * 1.15;
+                                },
+                                barH(val) {
+                                    return Math.min(100, Math.max(6, (Math.abs(Number(val) || 0) / this.maxAbs) * 100));
+                                },
+                                fmtPct(v) {
+                                    const n = Number(v) || 0;
+                                    const s = Math.abs(n).toFixed(1).replace(/\.0$/, "");
+                                    return (n > 0 ? "+" : (n < 0 ? "-" : "")) + s + "%";
+                                }
+                            }'>
+                            <div class="min-w-[300px]">
+                                <div class="relative h-[130px]">
+                                    <div class="absolute inset-x-0 top-1/2 border-t border-zinc-400/70 dark:border-white/30"></div>
+                                    <div class="relative h-full flex items-stretch gap-2">
+                                        <template x-for="row in rows" :key="'mc-' + row.market_id">
+                                            <div class="flex-1 min-w-[42px] flex flex-col h-full">
+                                                <div class="flex-1 flex flex-col justify-end items-center pb-0.5">
+                                                    <template x-if="(Number(row.diff_pct) || 0) >= 0">
+                                                        <div class="w-full flex flex-col items-center justify-end h-full">
+                                                            <span class="text-[9px] font-bold text-emerald-600 dark:text-emerald-400 mb-0.5 leading-none whitespace-nowrap" x-text="fmtPct(row.diff_pct)"></span>
+                                                            <div class="w-7 rounded-t-md bg-emerald-500" :style="`height: ${barH(row.diff_pct)}%`"></div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                                <div class="flex-1 flex flex-col justify-start items-center pt-0.5">
+                                                    <template x-if="(Number(row.diff_pct) || 0) < 0">
+                                                        <div class="w-full flex flex-col items-center justify-start h-full">
+                                                            <div class="w-7 rounded-b-md bg-rose-500" :style="`height: ${barH(row.diff_pct)}%`"></div>
+                                                            <span class="text-[9px] font-bold text-rose-600 dark:text-rose-400 mt-0.5 leading-none whitespace-nowrap" x-text="fmtPct(row.diff_pct)"></span>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 mt-1.5">
+                                    <template x-for="row in rows" :key="'mcl-' + row.market_id">
+                                        <div class="flex-1 min-w-[42px] text-center text-[9px] font-semibold text-zinc-500 dark:text-zinc-400 truncate" x-text="row.market_name"></div>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
 
                     @forelse($mt['rows'] as $row)
                         @php $isOver = $row['diff_kg'] >= 0; @endphp

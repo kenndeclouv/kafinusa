@@ -1,72 +1,46 @@
-<div class="space-y-6">
-    <!-- Warehouse Info Card -->
-    <flux:card class="p-6 relative overflow-hidden">
-        <div class="absolute top-0 right-0 -mt-10 -mr-10 text-zinc-100 dark:text-zinc-800/50 pointer-events-none ">
-            <flux:icon.building-office class="w-64 h-64 opacity-40" />
-        </div>
-
-        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div class="flex items-center gap-4">
-                <flux:button href="{{ route('stock-mutations.index') }}" wire:navigate variant="ghost" icon="arrow-left" class="hidden lg:flex" />
-                <div class="rounded-2xl {{ $isGlobal ? 'bg-emerald-600 text-white' : 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900' }} p-3.5 shadow-md">
-                    @if ($isGlobal)
-                        <flux:icon.globe-alt class="w-6 h-6" />
-                    @else
-                        <flux:icon.building-office class="w-6 h-6" />
-                    @endif
-                </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        @if ($isGlobal)
-                            <flux:badge color="emerald" size="sm">Rekap Global (Semua Gudang)</flux:badge>
-                            <flux:heading size="xl" class="!font-bold">Global (Semua Gudang)</flux:heading>
-                        @else
-                            <flux:badge color="zinc" size="sm">Gudang Penyimpanan</flux:badge>
-                            <flux:heading size="xl" class="!font-bold">{{ $warehouse->name }}</flux:heading>
-                        @endif
-                    </div>
-                    <flux:text class="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        @if ($isGlobal)
-                            Gabungan total stok, mutasi, dan selisih dari seluruh gudang (Mode Baca Saja)
-                        @else
-                            {{ $warehouse->description ?: 'Pusat operasional dan sirkulasi stok barang gudang' }}
-                        @endif
-                    </flux:text>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-                <flux:button href="{{ $isGlobal ? route('stock-mutations.global.circulation.print', ['month' => $selectedMonth, 'category' => $selectedCategoryId]) : route('stock-mutations.circulation.print', ['warehouse' => $warehouse->id, 'month' => $selectedMonth, 'category' => $selectedCategoryId]) }}"
-                    target="_blank" variant="ghost" icon="printer">
-                    Cetak Matriks
-                </flux:button>
-
-                @if (!$isGlobal)
-                    @can('stock_mutations:create')
-                        <flux:button wire:click="openCreateModal" variant="primary" icon="plus">
-                            Mutasi Manual
-                        </flux:button>
-                    @endcan
-                @endif
+<div class="space-y-4">
+    <!-- Compact Header -->
+    <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <flux:button href="{{ route('stock-mutations.index') }}" wire:navigate variant="filled" icon="arrow-left" class="shrink-0" title="Kembali" />
+            <div class="min-w-0">
+                <flux:heading size="lg" class="!font-bold truncate">
+                    {{ $isGlobal ? 'Stok Global (Semua Gudang)' : $warehouse->name }}
+                </flux:heading>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    {{ $isGlobal ? 'Gabungan seluruh gudang (Mode Baca Saja)' : ($warehouse->description ?: 'Operasional & sirkulasi stok gudang') }}
+                </p>
             </div>
         </div>
-    </flux:card>
 
-    <!-- Category & Navigation Tabs -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-zinc-50 dark:bg-zinc-900/60 p-3.5 rounded-2xl border border-zinc-200 dark:border-white/10">
-        {{-- Kategori Selector menggunakan custom x-searchable-select --}}
-        <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Kategori:</span>
-            <div class="w-56">
-                <x-searchable-select wire:model.live="selectedCategoryId" :options="$this->categoriesOptions" variant="ios" size="sm" :searchable="false" placeholder="Pilih Kategori..." />
-            </div>
+        <div class="flex items-center gap-2 shrink-0">
+            {{-- <flux:button href="{{ $isGlobal ? route('stock-mutations.global.circulation.print', ['month' => $selectedMonth, 'category' => $selectedCategoryId]) : route('stock-mutations.circulation.print', ['warehouse' => $warehouse->id, 'month' => $selectedMonth, 'category' => $selectedCategoryId]) }}"
+                target="_blank" variant="outline" icon="printer" title="Cetak Matriks" /> --}}
+
+            @if (!$isGlobal)
+                @can('stock_mutations:create')
+                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="whitespace-nowrap">
+                        Mutasi Manual
+                    </flux:button>
+                @endcan
+            @endif
+        </div>
+    </div>
+
+    <!-- Main Filter & Mode Row (Compact) -->
+    <div class="grid grid-cols-2 lg:flex lg:items-center lg:justify-between gap-2.5 bg-zinc-50 dark:bg-zinc-900/60 p-3 rounded-2xl border border-zinc-200 dark:border-white/10">
+        <div class="lg:w-44 min-w-0">
+            <x-date-picker wire:model.live="selectedMonth" type="month" variant="ios" :clearable="false" />
+        </div>
+        <div class="lg:w-48 min-w-0">
+            <x-searchable-select wire:model.live="selectedCategoryId" :options="$this->categoriesOptions" variant="ios" size="sm" :searchable="false" placeholder="Kategori" />
         </div>
 
         {{-- Main Mode Tabs --}}
-        <div>
-            <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+        <div class="col-span-2 lg:ml-auto max-w-full overflow-x-auto">
+            <x-tabs :active="$activeTab" :full="true" @tab-change="$wire.set('activeTab', $event.detail)">
                 <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
-                    Sirkulasi Bulanan (Excel)
+                    Sirkulasi Bulanan
                 </button>
                 <button type="button" class="x-tabs-btn" data-tab="ledger" @click="select('ledger', $el)">
                     Buku Mutasi
@@ -92,42 +66,30 @@
         @endphp
 
         <div class="space-y-4" x-data="{ mode: @js($monthlyMode) }">
-            {{-- Toolbar Bulanan dengan x-date-picker dan x-tabs --}}
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="flex flex-wrap items-center gap-4">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Bulan:</span>
-                        <div class="w-44">
-                            <x-date-picker wire:model.live="selectedMonth" type="month" variant="ios" :clearable="false" />
-                        </div>
-                    </div>
-
-                    {{-- Mode Matriks Menggunakan Custom Component x-tabs (Instant client-side) --}}
-                    <div>
-                        <x-tabs :active="$monthlyMode" @tab-change="(() => { const m = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => mode = m)); })()">
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
-                                Masuk (In)
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
-                                Keluar (Out)
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
-                                Stok Buku
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
-                                Stok Gudang
-                            </button>
-                            <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
-                                Selisih
-                            </button>
-                        </x-tabs>
-                    </div>
+            {{-- Toolbar Mode Matriks (Instant client-side x-tabs) --}}
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="w-full lg:w-auto max-w-full overflow-x-auto">
+                    <x-tabs :active="$monthlyMode" @tab-change="(() => { const m = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => mode = m)); })()">
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
+                            Masuk (In)
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
+                            Keluar (Out)
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
+                            Stok Buku
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
+                            Stok Gudang
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
+                            Selisih
+                        </button>
+                    </x-tabs>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    @if ($isGlobal)
-                        <flux:badge color="emerald" size="sm" icon="globe-alt">Mode Global (Gabungan Semua Gudang)</flux:badge>
-                    @else
+                @if (!$isGlobal)
+                    <div class="flex items-center gap-2 shrink-0">
                         <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
                             <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
                             <span>Menyimpan...</span>
@@ -136,8 +98,8 @@
                             <flux:icon.check class="w-3.5 h-3.5" />
                             <span>Tersimpan otomatis</span>
                         </div>
-                    @endif
-                </div>
+                    </div>
+                @endif
             </div>
 
             {{-- Matriks Table Standar (5 mode instant client-side x-show) --}}
