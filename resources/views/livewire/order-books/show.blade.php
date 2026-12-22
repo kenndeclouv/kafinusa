@@ -26,21 +26,17 @@
                 Tanggal: {{ $orderBook->book_date->format('d M Y') }} &bull; Sales: {{ $orderBook->employee?->name }}
             </flux:subheading>
         </div>
-        <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
+        <div class="flex items-center gap-2 w-full lg:w-auto">
             <flux:button href="{{ route('order-books.index') }}" wire:navigate variant="filled" icon="arrow-left"
-                class="w-full lg:w-auto">
-                Kembali
-            </flux:button>
+                class="shrink-0" title="Kembali" />
 
-            <div class="flex items-center gap-2 w-full lg:w-auto">
-                @if (!$this->isLocked)
-                    @can('orders:create')
-                        <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="flex-1 lg:flex-none">
-                            Tambah Pesanan
-                        </flux:button>
-                    @endcan
-                @endif
-            </div>
+            @if (!$this->isLocked)
+                @can('orders:create')
+                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="flex-1 lg:flex-none">
+                        Tambah Pesanan
+                    </flux:button>
+                @endcan
+            @endif
         </div>
     </div>
 

@@ -1,10 +1,10 @@
 <div class="p-2 sm:p-4 print:p-0 max-w-[1400px] mx-auto">
     {{-- Print Action Bar (hidden on print) --}}
     <div
-        class="no-print flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4 mb-6 p-4 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/10 shadow-xs">
+        class="no-print flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-6 p-3 sm:p-4 bg-zinc-100 dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
 
-        {{-- Left: Navigation & Printing Actions --}}
-        <div class="flex flex-wrap items-center gap-2" x-data="{
+        {{-- Row 1: Kembali (icon) + Cetak + More (1 row compact) --}}
+        <div class="flex items-center gap-2" x-data="{
             isDownloading: false,
             downloadImage() {
                 this.isDownloading = true;
@@ -39,18 +39,14 @@
                 });
             }
         }">
-
             <flux:button href="{{ route('order-books.shipments', $orderBook) }}" wire:navigate variant="outline"
-                icon="arrow-left" class="w-full sm:w-auto">
-                Kembali & Edit
-            </flux:button>
+                icon="arrow-left" class="shrink-0" title="Kembali & Edit" />
             <flux:button onclick="window.print()" variant="primary" icon="printer"
-                class="w-full sm:w-auto hidden sm:flex">
+                class="flex-1 sm:flex-none sm:min-w-[140px]">
                 Cetak
             </flux:button>
-
             <flux:dropdown>
-                <flux:button variant="outline" icon="ellipsis-vertical" class="w-full sm:w-auto px-4" />
+                <flux:button variant="outline" icon="ellipsis-vertical" class="shrink-0" />
                 <flux:menu>
                     <flux:menu.item icon="photo" x-on:click="downloadImage()">
                         <span x-show="!isDownloading">Download Image (High-Res)</span>
@@ -59,37 +55,39 @@
                     <flux:menu.item icon="document-arrow-down" onclick="window.print()">Download PDF</flux:menu.item>
                 </flux:menu>
             </flux:dropdown>
-        </div>
 
-        {{-- Center: Retur Input & Stock Sync Controls --}}
-        <div class="flex flex-wrap items-center gap-3">
-            <div class="flex items-center gap-2 bg-white dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-white/10 shadow-xs">
-                <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 whitespace-nowrap">Gudang Retur:</span>
-                <select wire:model.live="returnWarehouseId" class="text-xs font-medium bg-transparent border-none focus:ring-0 py-0 pr-6 text-zinc-800 dark:text-zinc-100">
-                    @foreach ($this->availableWarehouses as $whId => $whName)
-                        <option value="{{ $whId }}" class="text-zinc-900 bg-white">{{ $whName }}</option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="flex items-center gap-2 bg-white dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-white/10 shadow-xs">
-                <span class="text-xs font-semibold text-zinc-600 dark:text-zinc-300 whitespace-nowrap">Tgl Retur Masuk:</span>
-                <x-date-picker wire:model.live="returnDate" type="date" variant="ios" :clearable="false" class="w-36" />
-            </div>
-
-            <flux:button wire:click="saveAllReturns" variant="primary" icon="check" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white">
-                Simpan Retur
-            </flux:button>
-
-            <div wire:loading wire:target="returns, petisReturns, saveAllReturns, returnDate" class="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1.5">
+            <div wire:loading wire:target="returns, petisReturns, returnDate, returnWarehouseId" class="ml-auto hidden sm:flex text-xs text-amber-600 dark:text-amber-400 font-medium items-center gap-1.5">
                 <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
-                <span>Menyimpan retur & stok...</span>
+                <span>Menyimpan retur...</span>
             </div>
         </div>
 
-        <span class="text-xs text-center xl:text-right text-zinc-500 dark:text-zinc-400 w-full xl:w-auto">
-            Input retur otomatis menambah stok gudang & mutasi masuk.
-        </span>
+        {{-- Row 2: Gudang Retur & Tgl Retur Masuk (1 row rapi, kontras jelas pakai variant="default") --}}
+        <div class="grid grid-cols-2 lg:flex lg:items-end gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-zinc-200/70 dark:border-white/10">
+            <div class="lg:w-56">
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-300 mb-1">
+                    Gudang Retur
+                </label>
+                <x-searchable-select wire:model.live="returnWarehouseId" :options="$this->availableWarehouses" variant="default" :searchable="false" placeholder="Pilih Gudang" />
+            </div>
+
+            <div class="lg:w-48">
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-300 mb-1">
+                    Tgl Retur Masuk
+                </label>
+                <x-date-picker wire:model.live="returnDate" type="date" variant="default" :clearable="false" />
+            </div>
+
+            {{-- <div class="col-span-2 lg:ml-auto lg:pb-1.5 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Retur otomatis tersimpan & menambah stok gudang.
+                </span>
+                <div wire:loading wire:target="returns, petisReturns, returnDate, returnWarehouseId" class="sm:hidden text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center gap-1 shrink-0">
+                    <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                    <span>Menyimpan...</span>
+                </div>
+            </div> --}}
+        </div>
     </div>
 
     {{-- The "Paper" Container for printing & mobile scrolling --}}

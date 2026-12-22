@@ -7,33 +7,30 @@
                 {{ $orderBook->employee?->name }}
             </flux:subheading>
         </div>
-        <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
+        <div class="flex items-center gap-2 w-full lg:w-auto">
             <flux:button :href="route('order-books.show', $orderBook)" wire:navigate variant="filled" icon="arrow-left"
-                class="w-full lg:w-auto">
-                Kembali
+                class="shrink-0" title="Kembali" />
+            <flux:button wire:click="addBatch" variant="primary" icon="plus" class="shrink-0" title="Tambah Muatan">
+                Muatan
             </flux:button>
-            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-                @if ($orderBook->status === 'draft')
-                    <flux:modal.trigger name="complete-order-modal">
-                        <flux:button variant="primary" icon="check-circle"
-                            class="bg-blue-600 hover:bg-blue-700 border-blue-600 flex-1 lg:flex-none">
-                            Selesai Order
-                        </flux:button>
-                    </flux:modal.trigger>
-                @elseif ($orderBook->status === 'locked_for_delivery')
-                    <flux:badge color="blue" size="lg" icon="lock-closed">Selesai Order (Terkunci)</flux:badge>
-                @else
-                    <flux:badge color="green" size="lg" icon="lock-closed">Selesai</flux:badge>
-                @endif
-                @can('daily_sales:read')
-                    <flux:button href="{{ route('daily-sales.index') }}" wire:navigate variant="outline" icon="truck" class="flex-1 lg:flex-none">
-                        Penjualan Harian
+            @if ($orderBook->status === 'draft')
+                <flux:modal.trigger name="complete-order-modal" class="flex-1 lg:flex-none">
+                    <flux:button variant="primary" icon="check-circle"
+                        class="w-full lg:w-auto bg-blue-600 hover:bg-blue-700 border-blue-600">
+                        Selesai Order
                     </flux:button>
-                @endcan
-                <flux:button wire:click="addBatch" variant="primary" icon="plus" class="flex-1 lg:flex-none">
-                    Tambah Muatan
+                </flux:modal.trigger>
+            @elseif ($orderBook->status === 'locked_for_delivery')
+                <flux:button disabled variant="outline" icon="lock-closed"
+                    class="flex-1 lg:flex-none !opacity-100 !text-blue-500 !border-blue-500/40 !bg-blue-500/10">
+                    Selesai Order
                 </flux:button>
-            </div>
+            @else
+                <flux:button disabled variant="outline" icon="lock-closed"
+                    class="flex-1 lg:flex-none !opacity-100 !text-emerald-500 !border-emerald-500/40 !bg-emerald-500/10">
+                    Terkirim
+                </flux:button>
+            @endif
         </div>
     </div>
 
@@ -146,7 +143,7 @@
     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
         <div class="overflow-auto max-h-[65vh] relative">
             <table class="w-full text-sm">
-                <thead class="sticky top-0 z-20 bg-zinc-100 dark:bg-zinc-900 shadow-xs">
+                <thead>
                     <tr class="border-b border-zinc-200 dark:border-white/10">
                         <th class="text-left px-4 py-3 font-semibold text-zinc-700 dark:text-zinc-300 min-w-[140px]">
                             Pelanggan</th>
@@ -268,8 +265,8 @@
                 </tbody>
                 {{-- Footer Total Row --}}
                 @if ($this->ordersWithItems->isNotEmpty())
-                    <tfoot class="sticky bottom-0 z-20 border-t-2 border-zinc-300 dark:border-white/15 bg-zinc-100 dark:bg-zinc-900 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
-                        <tr class="bg-zinc-100 dark:bg-zinc-900">
+                    <tfoot class="sticky bottom-0 z-20 border-t border-zinc-200 dark:border-white/10 backdrop-blur-md bg-zinc-100/90 dark:bg-zinc-800/80">
+                        <tr class="bg-zinc-100/80 dark:bg-white/[0.05]">
                             <td class="px-4 py-3 font-bold text-zinc-900 dark:text-white " colspan="4">
                                 Total per Muatan
                             </td>
@@ -284,7 +281,7 @@
                             @endfor
                             <td></td>
                         </tr>
-                        <tr class="bg-zinc-200 dark:bg-zinc-800">
+                        <tr class="bg-zinc-200/80 dark:bg-white/[0.1]">
                             <td class="px-4 py-3 font-bold text-zinc-900 dark:text-white " colspan="4">
                                 Total Keseluruhan (Semua Muatan)
                             </td>
@@ -301,8 +298,8 @@
         </div>
     </div>
 
-    {{-- Quick actions help text & Save Buttons (sticky bottom bar di desktop, normal di mobile agar tidak tertutup bottom nav) --}}
-    <div class="lg:sticky lg:bottom-0 z-30 mt-4 mb-20 lg:mb-0 -mx-2 px-4 py-3 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-lg flex flex-col lg:flex-row items-center justify-between gap-3">
+    {{-- Quick actions help text & Save Buttons --}}
+    <div class="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4">
         <p class="text-xs text-zinc-500 dark:text-zinc-400 text-center lg:text-left">
             @if ($orderBook->status === 'draft')
                 <span class="text-amber-600 dark:text-amber-400 font-medium">Status masih Draft:</span> klik <strong>Selesai Order</strong> di atas terlebih dahulu agar bisa mencetak.
@@ -311,20 +308,20 @@
             @endif
         </p>
         
-        <div class="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             @if ($orderBook->status === 'draft')
                 <flux:button wire:click="save('silent')" variant="primary" icon="check" class="w-full lg:w-auto">Simpan Muatan</flux:button>
-                <flux:button disabled variant="outline" icon="document-text" class="w-full lg:w-auto">Cetak Nota</flux:button>
+                <flux:button disabled variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
                 @can('order_books:print-deliveries')
-                    <flux:button disabled variant="outline" icon="clipboard-document-list" class="w-full lg:w-auto">Cetak Pengiriman</flux:button>
+                    <flux:button disabled variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
                 @endcan
-                <flux:button disabled variant="outline" icon="truck" class="w-full lg:w-auto">Cetak Daftar</flux:button>
+                <flux:button disabled variant="outline" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
             @else
-                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="w-full lg:w-auto">Simpan & Cetak Nota</flux:button>
+                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
                 @can('order_books:print-deliveries')
-                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="w-full lg:w-auto">Simpan & Cetak Pengiriman</flux:button>
+                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
                 @endcan
-                <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="w-full lg:w-auto">Simpan & Cetak Daftar</flux:button>
+                <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
             @endif
         </div>
     </div>

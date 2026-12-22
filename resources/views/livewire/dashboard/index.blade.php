@@ -389,7 +389,7 @@
                     <div class="mb-6">
                         <flux:heading size="md">Top 5 Barang Terlaris (Qty)</flux:heading>
                     </div>
-                    <x-chart wire:key="desk-items-{{ $timeRange }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="260" />
+                    <x-chart wire:key="desk-items-{{ $targetDate }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="260" />
                 </div>
             </div>
         @endcan
@@ -643,35 +643,41 @@
                 <h3 class="text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">Statistik</h3>
             </div>
 
+            @php $mtMobTop = $this->marketTargets; @endphp
             <div class="grid grid-cols-2 gap-3 mb-8">
-                @can('markets:read')
+                @canany(['order_books:read', 'markets:read'])
                     <div
                         class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between aspect-square">
-                        <div class="w-10 h-10 bg-accent/10 text-accent rounded-2xl flex items-center justify-center mb-2">
-                            <flux:icon.building-storefront class="w-5 h-5" />
+                        <div class="w-10 h-10 {{ ($mtMobTop['diff_pct'] !== null && $mtMobTop['diff'] >= 0) ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }} rounded-2xl flex items-center justify-center mb-2">
+                            <flux:icon.chart-bar class="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 class="text-[28px] font-bold text-zinc-900 dark:text-white tracking-tight leading-none mb-1">
-                                {{ $this->stats['total_markets'] }}</h3>
-                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Pasar</p>
+                            <h3 class="text-[28px] font-bold tracking-tight leading-none mb-1 {{ $mtMobTop['diff_pct'] === null ? 'text-zinc-400' : ($mtMobTop['diff'] >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') }}">
+                                @if($mtMobTop['diff_pct'] !== null)
+                                    {{ $mtMobTop['diff'] >= 0 ? '+' : '' }}{{ number_format($mtMobTop['diff_pct'], 1, ',', '.') }}%
+                                @else
+                                    -
+                                @endif
+                            </h3>
+                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pencapaian Target</p>
                         </div>
                     </div>
-                @endcan
+                @endcanany
 
-                @can('customers:read')
+                @canany(['productions:read', 'order_books:read'])
                     <div
                         class="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200 dark:border-zinc-800 shadow-sm flex flex-col justify-between aspect-square">
                         <div
-                            class="w-10 h-10 bg-[#dcfce7] dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-2xl flex items-center justify-center mb-2">
-                            <flux:icon.users class="w-5 h-5" />
+                            class="w-10 h-10 bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 rounded-2xl flex items-center justify-center mb-2">
+                            <flux:icon.cube class="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 class="text-[28px] font-bold text-zinc-900 dark:text-white tracking-tight leading-none mb-1">
-                                {{ $this->stats['total_customers'] }}</h3>
-                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Pelanggan Aktif</p>
+                            <h3 class="text-[24px] font-bold text-zinc-900 dark:text-white tracking-tight leading-none mb-1">
+                                {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                            <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Produksi Hari Ini</p>
                         </div>
                     </div>
-                @endcan
+                @endcanany
 
                 @canany(['orders:read', 'order_books:read'])
                     <div
@@ -713,7 +719,7 @@
                             </p>
                         </div>
                         <div class="w-36">
-                            <x-date-picker wire:model.live="targetDate" type="date" variant="ios" :clearable="false" />
+                            <x-date-picker wire:model.live="targetDate" type="range" variant="ios" :clearable="false" />
                         </div>
                     </div>
 
@@ -745,19 +751,11 @@
             @endcanany
 
             @can('order_books:read')
-                <div class="mb-4 mt-8 flex flex-col items-start gap-3">
-                    <div>
-                        <h3 class="text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">Strategi Bisnis</h3>
-                    </div>
-                    <div class="w-full">
-                        <x-searchable-select wire:model.live="timeRange" :searchable="false" :options="[
-                            '1' => 'Hari Ini',
-                            '7' => '7 Hari Terakhir',
-                            '14' => '14 Hari Terakhir',
-                            '30' => '30 Hari Terakhir',
-                            'all' => 'Semua Waktu'
-                        ]" />
-                    </div>
+                <div class="mb-4 mt-8 flex items-center justify-between gap-2">
+                    <h3 class="text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">Strategi Bisnis</h3>
+                    <flux:badge size="sm" color="zinc" class="font-medium">
+                        {{ $this->marketTargets['range_label'] ?? '' }}
+                    </flux:badge>
                 </div>
 
                 <div class="flex flex-col gap-4 mb-8">
@@ -767,7 +765,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Tren Transaksi</h3>
                         </div>
-                        <x-chart wire:key="mob-trend-{{ $timeRange }}" :series="$this->trendData" type="area" height="220" />
+                        <x-chart wire:key="mob-trend-{{ $targetDate }}" :series="$this->trendData" type="area" height="220" />
                     </div>
 
                     <!-- Top 5 Markets -->
@@ -776,7 +774,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Pasar Teraktif</h3>
                         </div>
-                        <x-chart wire:key="mob-markets-{{ $timeRange }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="220" />
+                        <x-chart wire:key="mob-markets-{{ $targetDate }}" :data="$this->topMarketsData" type="bar" color="#f59e0b" label="Pesanan" height="220" />
                     </div>
 
                     <!-- Top 5 Sales -->
@@ -785,7 +783,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Sales Teratas</h3>
                         </div>
-                        <x-chart wire:key="mob-sales-{{ $timeRange }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="220" />
+                        <x-chart wire:key="mob-sales-{{ $targetDate }}" :data="$this->topSalesData" type="bar" color="#8b5cf6" label="Pesanan" height="220" />
                     </div>
 
                     <!-- Top 5 Items -->
@@ -794,7 +792,7 @@
                         <div class="mb-4">
                             <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white">Top 5 Barang Terlaris</h3>
                         </div>
-                        <x-chart wire:key="mob-items-{{ $timeRange }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="220" />
+                        <x-chart wire:key="mob-items-{{ $targetDate }}" :data="$this->topItemsData" type="bar" color="#ec4899" label="Qty" height="220" />
                     </div>
                 </div>
             @endcan
