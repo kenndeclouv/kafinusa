@@ -144,9 +144,9 @@
 
     {{-- Main Table --}}
     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
-        <div class="overflow-x-auto">
+        <div class="overflow-auto max-h-[65vh] relative">
             <table class="w-full text-sm">
-                <thead>
+                <thead class="sticky top-0 z-20 bg-zinc-100 dark:bg-zinc-900 shadow-xs">
                     <tr class="border-b border-zinc-200 dark:border-white/10">
                         <th class="text-left px-4 py-3 font-semibold text-zinc-700 dark:text-zinc-300 min-w-[140px]">
                             Pelanggan</th>
@@ -268,8 +268,8 @@
                 </tbody>
                 {{-- Footer Total Row --}}
                 @if ($this->ordersWithItems->isNotEmpty())
-                    <tfoot class="border-t border-zinc-200 dark:border-white/10">
-                        <tr class="bg-zinc-100 dark:bg-white/[0.07]">
+                    <tfoot class="sticky bottom-0 z-20 border-t-2 border-zinc-300 dark:border-white/15 bg-zinc-100 dark:bg-zinc-900 shadow-[0_-2px_8px_rgba(0,0,0,0.08)]">
+                        <tr class="bg-zinc-100 dark:bg-zinc-900">
                             <td class="px-4 py-3 font-bold text-zinc-900 dark:text-white " colspan="4">
                                 Total per Muatan
                             </td>
@@ -284,7 +284,7 @@
                             @endfor
                             <td></td>
                         </tr>
-                        <tr class="bg-zinc-200/80 dark:bg-white/[0.1]">
+                        <tr class="bg-zinc-200 dark:bg-zinc-800">
                             <td class="px-4 py-3 font-bold text-zinc-900 dark:text-white " colspan="4">
                                 Total Keseluruhan (Semua Muatan)
                             </td>
@@ -301,8 +301,8 @@
         </div>
     </div>
 
-    {{-- Quick actions help text & Save Buttons --}}
-    <div class="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4">
+    {{-- Quick actions help text & Save Buttons (sticky bottom bar di desktop, normal di mobile agar tidak tertutup bottom nav) --}}
+    <div class="lg:sticky lg:bottom-0 z-30 mt-4 mb-20 lg:mb-0 -mx-2 px-4 py-3 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md shadow-lg flex flex-col lg:flex-row items-center justify-between gap-3">
         <p class="text-xs text-zinc-500 dark:text-zinc-400 text-center lg:text-left">
             @if ($orderBook->status === 'draft')
                 <span class="text-amber-600 dark:text-amber-400 font-medium">Status masih Draft:</span> klik <strong>Selesai Order</strong> di atas terlebih dahulu agar bisa mencetak.
