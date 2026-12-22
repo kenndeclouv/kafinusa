@@ -47,7 +47,15 @@
                 serviceWorkerParam: {
                     scope: "/"
                 },
-                serviceWorkerPath: "sw.js"
+                serviceWorkerPath: "sw.js",
+                notifyButton: {
+                    enable: false
+                },
+                promptOptions: {
+                    slidedown: {
+                        prompts: []
+                    }
+                }
             });
 
             @auth
