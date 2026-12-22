@@ -1,24 +1,24 @@
-<div>
+<div x-data="{ tab: @js($activeTab) }">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 no-print">
         <div>
             <flux:heading size="xl" level="1">Rekap Sirkulasi Petis</flux:heading>
             <flux:description>Rangkuman hasil masakan, penjualan sales, stok buku, dan audit stok opname petis.</flux:description>
         </div>
         
-        <div class="flex flex-col sm:flex-row gap-3">
-            <div class="w-full sm:w-48">
-                <x-searchable-select wire:model.live="warehouse_id" :options="$this->warehouses" variant="ios" placeholder="Pilih Gudang" />
+        <div class="grid grid-cols-3 sm:flex sm:flex-row gap-2 w-full lg:w-auto">
+            <div class="min-w-0 sm:w-44">
+                <x-searchable-select wire:model.live="warehouse_id" :options="$this->warehouses" variant="ios" placeholder="Gudang" />
             </div>
 
-            <div class="w-full sm:w-36">
+            <div class="min-w-0 sm:w-36">
                 <x-searchable-select wire:model.live="month" :options="$this->months" variant="ios" :searchable="false" />
             </div>
 
-            <div class="w-full sm:w-28">
+            <div class="min-w-0 sm:w-28">
                 <x-searchable-select wire:model.live="year" :options="$this->years" variant="ios" :searchable="false" />
             </div>
 
-            <flux:button href="{{ route('reports.print-petis-recap', ['warehouse' => $warehouse_id, 'month' => $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT)]) }}" target="_blank" variant="primary" icon="printer" class="w-full sm:w-auto">
+            <flux:button href="{{ route('reports.print-petis-recap', ['warehouse' => $warehouse_id, 'month' => $year . '-' . str_pad($month, 2, '0', STR_PAD_LEFT)]) }}" target="_blank" variant="primary" icon="printer" class="col-span-3 sm:w-auto">
                 Cetak
             </flux:button>
         </div>
@@ -26,7 +26,7 @@
 
     {{-- Tabs Segmented Control --}}
     <div class="mb-4 no-print">
-        <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+        <x-tabs :active="$activeTab" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
             <button type="button" class="x-tabs-btn" data-tab="circulation" @click="select('circulation', $el)">Sirkulasi & Rekap</button>
             <button type="button" class="x-tabs-btn" data-tab="sales" @click="select('sales', $el)">Muatan & Retur Sales</button>
         </x-tabs>
@@ -49,9 +49,9 @@
                     Pilih Gudang dan periode untuk memuat sirkulasi petis.
                 </flux:text>
             </div>
-        @elseif ($activeTab === 'circulation')
+        @else
             {{-- TAB 1: SIRKULASI & REKAP STOK --}}
-            <div class="overflow-x-auto">
+            <div x-show="tab === 'circulation'" @if($activeTab !== 'circulation') style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto">
                 <table class="w-full text-xs text-left whitespace-nowrap">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
                         <tr>
@@ -216,7 +216,7 @@
                     </tfoot>
                 </table>
             </div>
-        @else
+
             {{-- TAB 2: MUATAN & RETUR SALES --}}
             @php
                 $monthStr = str_pad($month, 2, '0', STR_PAD_LEFT);
@@ -227,7 +227,7 @@
                     ->get();
             @endphp
 
-            <div class="overflow-x-auto">
+            <div x-show="tab === 'sales'" @if($activeTab !== 'sales') style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto">
                 <table class="w-full text-xs text-left whitespace-nowrap">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
                         <tr>

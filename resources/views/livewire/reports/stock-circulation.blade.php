@@ -55,27 +55,29 @@
 
     <div class="rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/5 shadow-xs print:shadow-none print:border-none overflow-hidden print:overflow-visible">
         <!-- Info Satuan Aktif & Mode Tampilan (Excel Matrix) -->
-        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/40 border-b border-zinc-200 dark:border-white/10 text-xs no-print">
-            <div class="flex flex-wrap items-center gap-3">
-                <x-tabs :active="$viewMode" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
-                    <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
-                        Masuk (In)
-                    </button>
-                    <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
-                        Keluar (Out)
-                    </button>
-                    <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
-                        Stok Buku
-                    </button>
-                    <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
-                        Stok Gudang
-                    </button>
-                    <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
-                        Selisih
-                    </button>
-                </x-tabs>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-3 sm:px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/40 border-b border-zinc-200 dark:border-white/10 text-xs no-print">
+            <div class="flex items-center gap-3 min-w-0 max-w-full">
+                <div class="w-full sm:w-auto max-w-full overflow-x-auto pb-0.5">
+                    <x-tabs :active="$viewMode" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_in" @click="select('matrix_in', $el)">
+                            Masuk (In)
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_out" @click="select('matrix_out', $el)">
+                            Keluar (Out)
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_book" @click="select('matrix_book', $el)">
+                            Stok Buku
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_opname" @click="select('matrix_opname', $el)">
+                            Stok Gudang
+                        </button>
+                        <button type="button" class="x-tabs-btn" data-tab="matrix_diff" @click="select('matrix_diff', $el)">
+                            Selisih
+                        </button>
+                    </x-tabs>
+                </div>
 
-                <div class="flex items-center gap-2">
+                <div class="hidden sm:flex items-center gap-2 shrink-0">
                     <span class="text-zinc-500 font-medium">Satuan:</span>
                     <flux:badge size="sm" color="{{ $unit === 'kg' ? 'emerald' : 'blue' }}" class="font-bold">
                         {{ $unit === 'kg' ? 'Kg' : 'Pcs' }}

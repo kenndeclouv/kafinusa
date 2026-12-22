@@ -5,20 +5,22 @@
             <flux:heading size="xl">Buku Order</flux:heading>
             <flux:subheading>Kelola buku order harian per pasar.</flux:subheading>
         </div>
-        <div class="flex flex-col lg:flex-row items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 w-full lg:w-auto mt-3 lg:mt-0">
             <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pasar, sales, status..."
                 icon="magnifying-glass" class="w-full lg:w-64" />
-            <x-searchable-select wire:model.live="filterMonth" class="w-full lg:w-48" :options="['all' => 'Semua Bulan'] + $this->availableMonths"
-                :searchable="false" />
-            @can('order_books:create')
-                <flux:button wire:click="openGenerateModal" variant="outline" icon="calendar-days"
-                    class="ms-auto w-full lg:w-auto">
-                    Generate dari Jadwal
-                </flux:button>
-                <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="w-full lg:w-auto">
-                    Buka Buku Baru
-                </flux:button>
-            @endcan
+            <div class="flex items-center gap-2 w-full lg:w-auto">
+                <div class="flex-1 min-w-0 lg:flex-none lg:w-44">
+                    <x-searchable-select wire:model.live="filterMonth" :options="['all' => 'Semua Bulan'] + $this->availableMonths"
+                        :searchable="false" />
+                </div>
+                @can('order_books:create')
+                    <flux:button wire:click="openGenerateModal" variant="outline" icon="calendar-days"
+                        class="shrink-0" title="Generate dari Jadwal" />
+                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="shrink-0 whitespace-nowrap">
+                        Buka Buku
+                    </flux:button>
+                @endcan
+            </div>
             @can('order_books:delete')
                 @if (count($selected) > 0)
                     <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true" 

@@ -13,20 +13,20 @@
         </div>
 
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5">
-                <div class="sm:w-44">
-                    <x-searchable-select wire:model.live="month" :options="$this->availableMonths" variant="ios" :searchable="false" placeholder="Pilih Bulan" />
+            <div class="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap items-center">
+                <div class="min-w-0 sm:w-40">
+                    <x-searchable-select wire:model.live="month" :options="$this->availableMonths" variant="ios" :searchable="false" placeholder="Bulan" />
                 </div>
-                <div class="sm:w-44">
-                    <x-searchable-select wire:model.live="categoryId" :options="$this->categoriesOptions" variant="ios" :searchable="false" placeholder="Pilih Kategori" />
+                <div class="min-w-0 sm:w-36">
+                    <x-searchable-select wire:model.live="categoryId" :options="$this->categoriesOptions" variant="ios" :searchable="false" placeholder="Kategori" />
                 </div>
-                <div class="sm:w-52">
-                    <x-searchable-select wire:model.live="marketId" :options="$this->marketsOptions" variant="ios" placeholder="Semua Pasar" />
+                <div class="min-w-0 sm:w-48">
+                    <x-searchable-select wire:model.live="marketId" :options="$this->marketsOptions" variant="ios" placeholder="Pasar" />
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-3">
-                <x-tabs :active="$activeTab" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
+            <div class="w-full xl:w-auto max-w-full overflow-x-auto">
+                <x-tabs :active="$activeTab" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
                     <button type="button" class="x-tabs-btn" data-tab="sales" @click="select('sales', $el)">
                         Penjualan Sales
                     </button>

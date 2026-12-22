@@ -1,4 +1,4 @@
-<div class="space-y-6">
+<div class="space-y-6" x-data="{ tab: @js($activeTab) }">
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -61,16 +61,15 @@
         </div>
 
         <div>
-            <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+            <x-tabs :active="$activeTab" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()">
                 <button type="button" class="x-tabs-btn" data-tab="rekap" @click="select('rekap', $el)">Sirkulasi & Rekap</button>
                 <button type="button" class="x-tabs-btn" data-tab="sales" @click="select('sales', $el)">Muatan & Retur Sales</button>
             </x-tabs>
         </div>
     </div>
 
-    @if ($activeTab === 'rekap')
-        {{-- TAB 1: REKAP SIRKULASI STOK --}}
-        <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
+    {{-- TAB 1: REKAP SIRKULASI STOK --}}
+    <div x-show="tab === 'rekap'" @if($activeTab !== 'rekap') style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left whitespace-nowrap">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
@@ -243,9 +242,8 @@
             </div>
         </div>
 
-    @else
-        {{-- TAB 2: MUATAN & RETUR SALES --}}
-        @php
+    {{-- TAB 2: MUATAN & RETUR SALES --}}
+    @php
             $startOfMonth = \Carbon\Carbon::parse($month . '-01')->startOfMonth();
             $daysInMonth = $startOfMonth->daysInMonth;
             $allSales = \App\Models\PetisSale::where('warehouse_id', $warehouse_id)
@@ -253,7 +251,7 @@
                 ->get();
         @endphp
 
-        <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
+        <div x-show="tab === 'sales'" @if($activeTab !== 'sales') style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left whitespace-nowrap">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
@@ -334,7 +332,6 @@
                 </table>
             </div>
         </div>
-    @endif
 
     {{-- Modal Input Muatan & Retur Sales --}}
     <flux:modal :closable="false" scroll="body" name="sales-modal" class="md:w-[720px] !rounded-3xl">

@@ -1,4 +1,4 @@
-<div>
+<div x-data="{ tab: @js($activeTab) }">
     {{-- Header Section --}}
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
@@ -7,7 +7,7 @@
         </div>
         
         <div class="flex flex-wrap items-center gap-2">
-            @if ($activeTab === 'system')
+            <div x-show="tab === 'system'" @if($activeTab !== 'system') style="display: none;" @endif class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 @if (auth()->user()?->hasRole('superadmin'))
                     <flux:button wire:click="openUploadModal" variant="filled" icon="arrow-up-tray" class="w-full sm:w-auto !rounded-xl">
                         Upload & Restore
@@ -18,30 +18,31 @@
                         Buat Backup Baru
                     </flux:button>
                 @endcan
-            @else
+            </div>
+            <div x-show="tab === 'monthly'" @if($activeTab !== 'monthly') style="display: none;" @endif class="w-full sm:w-auto">
                 @can('backups:create')
                     <flux:button x-on:click="$flux.modal('create-backup-modal').show()" variant="primary" icon="lock-closed" class="w-full sm:w-auto !rounded-xl">
                         Tutup Buku Manual
                     </flux:button>
                 @endcan
-            @endif
+            </div>
         </div>
     </div>
 
-    {{-- Tabs Navigation --}}
+    {{-- Tabs Navigation (instant client-side x-show) --}}
     <div class="mb-6">
-        <x-tabs :active="$activeTab">
-            <button type="button" data-tab="monthly" class="x-tabs-btn" @click="select('monthly', $el)" wire:click="switchTab('monthly')">
-                <span class="flex items-center gap-2">
-                    <flux:icon.archive-box class="w-4 h-4" />
-                    <span>Tutup Buku Bulanan (Arsip)</span>
+        <x-tabs :active="$activeTab" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="tab = $event.detail">
+            <button type="button" data-tab="monthly" class="x-tabs-btn" @click="select('monthly', $el)">
+                <span class="inline-flex items-center justify-center gap-1.5">
+                    <flux:icon.archive-box class="w-4 h-4 shrink-0" />
+                    <span>Tutup Buku</span>
                 </span>
             </button>
-            <button type="button" data-tab="system" class="x-tabs-btn" @click="select('system', $el)" wire:click="switchTab('system')">
-                <span class="flex items-center gap-2">
-                    <flux:icon.server-stack class="w-4 h-4" />
-                    <span>Backup Sistem & Database</span>
-                    <span class="px-1.5 py-0.2 text-[11px] font-semibold rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
+            <button type="button" data-tab="system" class="x-tabs-btn" @click="select('system', $el)">
+                <span class="inline-flex items-center justify-center gap-1.5">
+                    <flux:icon.server-stack class="w-4 h-4 shrink-0" />
+                    <span>Backup Sistem</span>
+                    <span class="px-1.5 text-[11px] font-semibold rounded-full bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300">
                         {{ count($this->systemBackups) }}
                     </span>
                 </span>
@@ -50,7 +51,7 @@
     </div>
 
     {{-- TAB 1: BACKUP SISTEM & DATABASE --}}
-    @if ($activeTab === 'system')
+    <div x-show="tab === 'system'" @if($activeTab !== 'system') style="display: none;" @endif>
         {{-- Stats Overview --}}
         @php($scheduleInfo = $this->backupScheduleSummary)
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -203,10 +204,10 @@
                 </flux:table>
             </div>
         </div>
-    @endif
+    </div>
 
     {{-- TAB 2: TUTUP BUKU BULANAN (ARSIP) --}}
-    @if ($activeTab === 'monthly')
+    <div x-show="tab === 'monthly'" @if($activeTab !== 'monthly') style="display: none;" @endif>
         <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
             <div class="overflow-x-auto">
                 <flux:table class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
@@ -275,7 +276,7 @@
                 <flux:pagination :paginator="$this->backups" class="p-4" />
             @endif
         </div>
-    @endif
+    </div>
 
     {{-- MODAL 1: BUAT BACKUP SISTEM BARU --}}
     <flux:modal :closable="false" scroll="body" name="create-system-backup-modal" class="md:max-w-lg !rounded-3xl">

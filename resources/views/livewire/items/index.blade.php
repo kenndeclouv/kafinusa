@@ -258,16 +258,16 @@
                 </div>
                 <x-error-ios name="photo" />
 
-                {{-- Toggle is_saleable --}}
-                <div class="mt-4 bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
-                    <label class="flex flex-row items-center px-4 py-3 cursor-pointer select-none">
-                        <div class="flex-1">
-                            <div class="text-[15px] font-medium text-zinc-900 dark:text-white">Dijual ke Pelanggan</div>
-                            <div class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">Jika dimatikan, barang ini tidak muncul di form order pelanggan</div>
-                        </div>
-                        <x-switch wire:model="is_saleable" />
-                    </label>
-                </div>
+            </div>
+            {{-- Toggle is_saleable --}}
+            <div class="mt-4 bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
+                <label class="flex flex-row items-center px-4 py-3 cursor-pointer select-none">
+                    <div class="flex-1">
+                        <div class="text-[15px] font-medium text-zinc-900 dark:text-white">Dijual ke Pelanggan</div>
+                        <div class="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">Jika dimatikan, barang ini tidak muncul di form order pelanggan</div>
+                    </div>
+                    <x-switch wire:model="is_saleable" />
+                </label>
             </div>
             <!-- Harga -->
             <div>

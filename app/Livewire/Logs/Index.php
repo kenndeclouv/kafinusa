@@ -3,16 +3,55 @@
 namespace App\Livewire\Logs;
 
 use App\Services\LogService;
+use Flux\Flux;
 use Livewire\Component;
 
 class Index extends Component
 {
     public string $sortBy = 'modified';
     public string $sortDirection = 'desc';
+    public array $selected = [];
+    public bool $selectAll = false;
 
     public function mount()
     {
         $this->authorize('logs.view');
+    }
+
+    public function updatedSelectAll($value, LogService $service)
+    {
+        if ($value) {
+            $this->selected = collect($service->getLogFiles())->pluck('name')->all();
+        } else {
+            $this->selected = [];
+        }
+    }
+
+    public function updatedSelected($value, LogService $service)
+    {
+        $total = count($service->getLogFiles());
+        $this->selectAll = $total > 0 && count($this->selected) === $total;
+    }
+
+    public function deleteSelected(LogService $service)
+    {
+        $this->authorize('logs.delete');
+
+        $deleted = 0;
+        foreach ($this->selected as $filename) {
+            if ($service->deleteLogFile($filename)) {
+                $deleted++;
+            }
+        }
+
+        $this->selected = [];
+        $this->selectAll = false;
+
+        if ($deleted > 0) {
+            Flux::toast(heading: 'Berhasil', text: "{$deleted} file log berhasil dihapus.", variant: 'success');
+        } else {
+            Flux::toast(heading: 'Gagal', text: 'Tidak ada file log yang terhapus.', variant: 'danger');
+        }
     }
 
     public function sort($column)

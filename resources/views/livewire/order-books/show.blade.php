@@ -179,18 +179,18 @@
     </div>
 
     @if ($this->orders->total() > 0)
-        <div class="py-4 flex flex-col lg:flex-row items-center justify-end gap-3">
+        <div class="py-4 flex items-center justify-end gap-2">
             @can('order_books:read')
                 <flux:button href="{{ route('order-books.unordered-customers', $orderBook) }}" wire:navigate
-                    variant="outline" icon="users" class="w-full lg:w-auto">
-                    Pelanggan Tidak Beli
+                    variant="outline" icon="users" class="flex-auto lg:flex-none whitespace-nowrap">
+                    Tidak Beli
                 </flux:button>
             @endcan
 
             @can('order_books:manage-shipments')
                 <flux:button href="{{ route('order-books.shipments', $orderBook) }}" wire:navigate variant="primary"
-                    icon="truck" class="w-full lg:w-auto">
-                    Atur Pembagian Muatan
+                    icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">
+                    Atur Muatan
                 </flux:button>
             @endcan
         </div>

@@ -36,7 +36,7 @@
 
     {{-- Segmented View Mode Tabs & Lokasi --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <x-tabs :active="$viewMode" @tab-change="$wire.set('viewMode', $event.detail)">
+        <x-tabs :active="$viewMode" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="$wire.set('viewMode', $event.detail)">
             <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
                 <span class="font-semibold">Input Harian</span>
             </button>

@@ -5,7 +5,7 @@
             <flux:subheading>{{ __('Kelola dan kirim notifikasi push ke pengguna.') }}</flux:subheading>
         </div>
 
-        <x-tabs active="send" @tab-change="tab = $event.detail">
+        <x-tabs active="send" :full="true" class="lg:!inline-flex lg:!w-auto" @tab-change="tab = $event.detail">
             <button type="button" class="x-tabs-btn" data-tab="send" @click="select('send', $el)">
                 Kirim Notifikasi
             </button>

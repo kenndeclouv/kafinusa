@@ -1,32 +1,37 @@
-<div>
+<div x-data="{ tab: @js($activeTab) }">
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
             <flux:heading size="xl">Master Tim & Koki</flux:heading>
             <flux:subheading>Kelola tim produksi harian dan juru masak petis per gudang.</flux:subheading>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-            <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Cari..." class="w-full sm:w-60" />
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" placeholder="Cari..." class="w-full sm:w-56" />
 
-            <x-searchable-select wire:model.live="filter_warehouse_id" :options="$this->warehouses" variant="ios" placeholder="Semua Gudang" class="w-full sm:w-48" />
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <div class="flex-1 min-w-0 sm:flex-none sm:w-44">
+                    <x-searchable-select wire:model.live="filter_warehouse_id" :options="$this->warehouses" variant="ios" placeholder="Semua Gudang" />
+                </div>
 
-            @if ($activeTab === 'teams')
-                <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="ms-auto w-full sm:w-auto">
-                    Tambah Tim
-                </flux:button>
-            @else
-                @can('petis_cookers:create')
-                    <flux:button wire:click="openCreateCookerModal" variant="primary" icon="plus" class="ms-auto w-full sm:w-auto">
-                        Tambah Koki
+                <div x-show="tab === 'teams'" @if($activeTab !== 'teams') style="display: none;" @endif class="shrink-0">
+                    <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="whitespace-nowrap">
+                        Tim
                     </flux:button>
-                @endcan
-            @endif
+                </div>
+                <div x-show="tab === 'cookers'" @if($activeTab !== 'cookers') style="display: none;" @endif class="shrink-0">
+                    @can('petis_cookers:create')
+                        <flux:button wire:click="openCreateCookerModal" variant="primary" icon="plus" class="whitespace-nowrap">
+                            Koki
+                        </flux:button>
+                    @endcan
+                </div>
+            </div>
         </div>
     </div>
 
     {{-- Tabs Segmented Control --}}
     <div class="mb-5">
-        <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+        <x-tabs :active="$activeTab" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="tab = $event.detail">
             <button type="button" class="x-tabs-btn" data-tab="teams" @click="select('teams', $el)">
                 Tim Produksi
             </button>
@@ -37,7 +42,7 @@
     </div>
 
     {{-- TAB 1: TIM PRODUKSI --}}
-    @if ($activeTab === 'teams')
+    <div x-show="tab === 'teams'" @if($activeTab !== 'teams') style="display: none;" @endif>
         <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
             <div class="overflow-x-auto">
                 <flux:table class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
@@ -97,7 +102,8 @@
                 <flux:pagination :paginator="$this->teams" class="p-4" />
             @endif
         </div>
-    @else
+    </div>
+    <div x-show="tab === 'cookers'" @if($activeTab !== 'cookers') style="display: none;" @endif>
         {{-- TAB 2: KOKI PETIS --}}
         <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
             <div class="overflow-x-auto">
@@ -200,7 +206,7 @@
                 <flux:pagination :paginator="$this->cookers" class="p-4" />
             @endif
         </div>
-    @endif
+    </div>
 
     <!-- Modal Form Tim -->
     <flux:modal name="team-modal" class="md:w-96 !rounded-3xl" scroll="body" :closable="false">
