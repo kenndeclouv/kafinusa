@@ -636,7 +636,7 @@
 
         <div class="{{ $iconWrapperClasses }}">
             {{-- Chevron --}}
-            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-150"
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
                 :class="open ? 'rotate-180' : ''" viewBox="0 0 16 16" fill="none">
                 <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
                     stroke-linejoin="round" />
@@ -648,11 +648,11 @@
         @toggle="if ($event.newState === 'closed') { open = false; panel = 'main'; }" @click.stop popover="manual"
         class="dp-dropdown-popover" @keydown.escape.window="closeDropdown()">
         <div x-show="open" :class="type === 'range' ? 'w-[300px] sm:w-[590px]' : (type === 'week' ? 'w-80' : 'w-72')"
-            x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75"
-            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95"
+            x-transition:enter="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[350ms]" x-transition:enter-start="opacity-0 scale-95 translate-y-1.5"
+            x-transition:enter-end="opacity-100 scale-100 translate-y-0" x-transition:leave="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[250ms]"
+            x-transition:leave-start="opacity-100 scale-100 translate-y-0" x-transition:leave-end="opacity-0 scale-95 translate-y-1.5"
             class="rounded-lg border border-zinc-200 dark:border-white/10
-                   bg-white/40 dark:bg-zinc-900/60 backdrop-blur-md shadow-xl overflow-hidden"
+                   bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-xl overflow-hidden"
             style="display:none;">
 
             <div class="bg-white dark:bg-white/10 w-full h-full">

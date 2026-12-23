@@ -103,6 +103,76 @@ class Index extends Component
     public $timeRange = '7'; // 1, 7, 14, 30, 'all'
 
     #[Computed]
+    public function tonnageBreakdown(): array
+    {
+        if (!auth()->user()->can('order_books:read')) {
+            return ['categories' => [], 'total_kg' => 0, 'total_qty' => 0];
+        }
+
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_tonase_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $rows = \Illuminate\Support\Facades\DB::table('order_items')
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->join('order_books', 'order_books.id', '=', 'orders.order_book_id')
+                ->join('items', 'items.id', '=', 'order_items.item_id')
+                ->join('item_categories', 'item_categories.id', '=', 'items.item_category_id')
+                ->whereBetween('order_books.book_date', [$startDate, $endDate])
+                ->selectRaw('item_categories.id as cat_id, item_categories.name as cat_name, items.id as item_id, items.name as item_name, SUM(order_items.quantity) as total_qty, SUM(order_items.quantity * items.weight / 1000) as total_kg')
+                ->groupBy('item_categories.id', 'item_categories.name', 'items.id', 'items.name')
+                ->get();
+
+            $cats = [];
+            $grandKg = 0.0;
+            $grandQty = 0.0;
+
+            foreach ($rows as $r) {
+                $cid = (int) $r->cat_id;
+                $kg = (float) $r->total_kg;
+                $qty = (float) $r->total_qty;
+
+                if (!isset($cats[$cid])) {
+                    $cats[$cid] = [
+                        'id' => $cid,
+                        'name' => $r->cat_name,
+                        'total_kg' => 0.0,
+                        'total_qty' => 0.0,
+                        'items' => [],
+                    ];
+                }
+
+                $cats[$cid]['total_kg'] += $kg;
+                $cats[$cid]['total_qty'] += $qty;
+                $cats[$cid]['items'][] = [
+                    'name' => $r->item_name,
+                    'qty' => $qty,
+                    'kg' => $kg,
+                ];
+
+                $grandKg += $kg;
+                $grandQty += $qty;
+            }
+
+            // Urutkan kategori dari ter-ramai (kg terbesar) ke ter-sepi
+            $categories = array_values($cats);
+            usort($categories, fn ($a, $b) => $b['total_kg'] <=> $a['total_kg']);
+
+            foreach ($categories as &$c) {
+                $c['pct'] = $grandKg > 0 ? round(($c['total_kg'] / $grandKg) * 100, 1) : 0;
+                usort($c['items'], fn ($a, $b) => $b['kg'] <=> $a['kg']);
+            }
+            unset($c);
+
+            return [
+                'categories' => $categories,
+                'total_kg' => $grandKg,
+                'total_qty' => $grandQty,
+            ];
+        });
+    }
+
+    #[Computed]
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {

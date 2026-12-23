@@ -186,6 +186,62 @@ if ($dismissible === false) {
 }" @mousemove.window="onDrag" @mouseup.window="endDrag"
     @touchmove.window="onDrag" @touchend.window="endDrag">
     <style>
+        /* Smooth backdrop fade for both desktop & mobile */
+        ui-modal[data-flux-modal]>dialog::backdrop {
+            transition: opacity 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), display 0.4s allow-discrete, overlay 0.4s allow-discrete !important;
+            opacity: 0;
+        }
+
+        ui-modal[data-flux-modal]>dialog[open]::backdrop {
+            opacity: 1;
+        }
+
+        @starting-style {
+            ui-modal[data-flux-modal]>dialog[open]::backdrop {
+                opacity: 0;
+            }
+        }
+
+        ui-modal[data-flux-modal]>dialog[data-closing]::backdrop,
+        ui-modal[data-flux-modal]>dialog[closing]::backdrop,
+        ui-modal[data-flux-modal]>dialog.closing::backdrop {
+            opacity: 0 !important;
+        }
+
+        /* Desktop modal smooth scale + slide + fade */
+        @media (min-width: 769px) {
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]) {
+                transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), display 0.45s allow-discrete, overlay 0.45s allow-discrete !important;
+                animation: none !important;
+            }
+
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[open] {
+                transform: translateY(0) scale(1) !important;
+                opacity: 1 !important;
+            }
+
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]):not([open]),
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[data-closing],
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[closing],
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]).closing {
+                transform: translateY(14px) scale(0.96) !important;
+                opacity: 0 !important;
+            }
+
+            @starting-style {
+                ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[open] {
+                    transform: translateY(14px) scale(0.96) !important;
+                    opacity: 0 !important;
+                }
+            }
+
+            ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]) [data-flux-modal-content] {
+                transition: none !important;
+                transform: none !important;
+                animation: none !important;
+            }
+        }
+
         @media (max-width: 768px) {
 
             /* Target dialog element for the slide animation */

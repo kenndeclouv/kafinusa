@@ -16,13 +16,13 @@
             @if ($orderBook->status === 'draft')
                 <flux:modal.trigger name="complete-order-modal" class="flex-1 lg:flex-none">
                     <flux:button variant="primary" icon="check-circle"
-                        class="w-full lg:w-auto bg-blue-600 hover:bg-blue-700 border-blue-600">
+                        class="w-full lg:w-auto">
                         Selesai Order
                     </flux:button>
                 </flux:modal.trigger>
             @elseif ($orderBook->status === 'locked_for_delivery')
                 <flux:button disabled variant="outline" icon="lock-closed"
-                    class="flex-1 lg:flex-none !opacity-100 !text-blue-500 !border-blue-500/40 !bg-blue-500/10">
+                    class="flex-1 lg:flex-none !opacity-100 !text-emerald-600 dark:!text-emerald-400 !border-emerald-500/40 !bg-emerald-500/10">
                     Selesai Order
                 </flux:button>
             @else
@@ -334,7 +334,7 @@
                 </flux:subheading>
             </div>
             <div class="flex flex-col gap-2 pt-2">
-                <flux:button wire:click="markAsCompleted" variant="primary" class="!rounded-full w-full bg-blue-600 hover:bg-blue-700 border-blue-600">
+                <flux:button wire:click="markAsCompleted" variant="primary" class="!rounded-full w-full">
                     Ya, Selesai Order
                 </flux:button>
                 <flux:modal.close>

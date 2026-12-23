@@ -100,6 +100,26 @@ select:focus[data-flux-control] {
     z-index: 400 !important;
 }
 
+/* Smooth signature curve for custom searchable-select popover */
+.ss-dropdown-popover {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+    transform-origin: top center;
+    transition: opacity 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), display 0.32s allow-discrete, overlay 0.32s allow-discrete;
+}
+
+.ss-dropdown-popover:popover-open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+@starting-style {
+    .ss-dropdown-popover:popover-open {
+        opacity: 0;
+        transform: translateY(6px) scale(0.96);
+    }
+}
+
 button,
 [data-flux-switch],
 [data-flux-button],

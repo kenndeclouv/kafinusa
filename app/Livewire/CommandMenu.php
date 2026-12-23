@@ -27,7 +27,88 @@ class CommandMenu extends Component
                 'icon' => 'book-open',
                 'route' => 'order-books.index',
                 'permission' => ['order_books:read', 'order_books:read-self'],
+                'keywords' => 'order pesanan buku',
                 'group' => 'Transaksi',
+            ],
+            [
+                'label' => 'Jadwal Mingguan',
+                'icon' => 'calendar-days',
+                'route' => 'sales-schedules.index',
+                'permission' => 'sales_schedules:read',
+                'keywords' => 'jadwal kunjungan sales mingguan',
+                'group' => 'Transaksi',
+            ],
+            [
+                'label' => 'Stok Gudang',
+                'icon' => 'clipboard-document-list',
+                'route' => 'stock-mutations.index',
+                'permission' => ['stock_mutations:read', 'stock_mutations:read-self'],
+                'keywords' => 'mutasi stok gudang opname',
+                'group' => 'Transaksi',
+            ],
+            [
+                'label' => 'Produksi Harian',
+                'icon' => 'wrench-screwdriver',
+                'route' => 'productions.index',
+                'permission' => 'productions:read',
+                'keywords' => 'produksi harian hasil',
+                'group' => 'Transaksi',
+            ],
+            [
+                'label' => 'Penjualan Harian',
+                'icon' => 'truck',
+                'route' => 'daily-sales.index',
+                'permission' => 'daily_sales:read',
+                'keywords' => 'penjualan harian sales',
+                'group' => 'Transaksi',
+            ],
+            [
+                'label' => 'Bahan Baku Petis',
+                'icon' => 'cube',
+                'route' => 'petis.raw-materials.index',
+                'permission' => ['petis_raw_materials:read', 'petis_productions:read'],
+                'keywords' => 'bahan baku petis stok',
+                'group' => 'Produksi Petis',
+            ],
+            [
+                'label' => 'Proses Masakan Petis',
+                'icon' => 'fire',
+                'route' => 'petis.cookings.index',
+                'permission' => ['petis_cookings:read', 'petis_productions:read'],
+                'keywords' => 'proses masakan petis koki',
+                'group' => 'Produksi Petis',
+            ],
+            [
+                'label' => 'Rekap Penjualan',
+                'icon' => 'document-text',
+                'route' => 'reports.daily-recap',
+                'permission' => 'reports:daily-recap',
+                'keywords' => 'laporan rekap penjualan harian bulanan',
+                'group' => 'Laporan',
+            ],
+            [
+                'label' => 'Sirkulasi Stok',
+                'icon' => 'clipboard-document-list',
+                'route' => 'reports.stock-circulation',
+                'permission' => 'reports:stock-circulation',
+                'keywords' => 'laporan sirkulasi stok bulanan',
+                'group' => 'Laporan',
+            ],
+            [
+                'label' => 'Daftar Produksi',
+                'icon' => 'clipboard-document-check',
+                'route' => 'reports.daily-production',
+                'permission' => 'reports:daily-production',
+                'keywords' => 'laporan daftar produksi harian',
+                'group' => 'Laporan',
+            ],
+            [
+                'label' => 'Rekap Petis',
+                'icon' => 'fire',
+                'route' => 'reports.petis-recap',
+                'permission' => ['reports:petis-recap', 'petis_productions:read'],
+                'keywords' => 'laporan rekap petis',
+                'group' => 'Laporan',
             ],
             [
                 'label' => 'Pasar',
@@ -58,41 +139,6 @@ class CommandMenu extends Component
                 'group' => 'Data Master',
             ],
             [
-                'label' => 'Mutasi Stok',
-                'icon' => 'clipboard-document-list',
-                'route' => 'stock-mutations.index',
-                'permission' => ['stock_mutations:read', 'stock_mutations:read-self'],
-                'group' => 'Transaksi',
-            ],
-            [
-                'label' => 'Penjualan Harian',
-                'icon' => 'truck',
-                'route' => 'daily-sales.index',
-                'permission' => 'daily_sales:read',
-                'group' => 'Transaksi',
-            ],
-            [
-                'label' => 'Bahan Baku Petis',
-                'icon' => 'cube',
-                'route' => 'petis.raw-materials.index',
-                'permission' => 'petis_raw_materials:read',
-                'group' => 'Produksi Petis',
-            ],
-            [
-                'label' => 'Proses Masakan Petis',
-                'icon' => 'fire',
-                'route' => 'petis.cookings.index',
-                'permission' => 'petis_cookings:read',
-                'group' => 'Produksi Petis',
-            ],
-            [
-                'label' => 'Rekap Petis',
-                'icon' => 'fire',
-                'route' => 'reports.petis-recap',
-                'permission' => 'reports:petis-recap',
-                'group' => 'Laporan',
-            ],
-            [
                 'label' => 'Master Tim & Koki',
                 'icon' => 'users',
                 'route' => 'teams.index',
@@ -104,13 +150,6 @@ class CommandMenu extends Component
                 'icon' => 'identification',
                 'route' => 'employees.index',
                 'permission' => 'employees:read',
-                'group' => 'Data Master',
-            ],
-            [
-                'label' => 'Jadwal Kunjungan',
-                'icon' => 'calendar-days',
-                'route' => 'sales-schedules.index',
-                'permission' => 'sales_schedules:read',
                 'group' => 'Data Master',
             ],
             [
@@ -212,7 +251,8 @@ class CommandMenu extends Component
 
             if (!empty($item['permission'])) {
                 $permissions = is_array($item['permission']) ? $item['permission'] : [$item['permission']];
-                if (!$user->hasAnyPermission($permissions)) {
+                $allowed = collect($permissions)->contains(fn ($perm) => $user->can($perm));
+                if (!$allowed) {
                     return false;
                 }
             }

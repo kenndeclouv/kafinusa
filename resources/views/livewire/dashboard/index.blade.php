@@ -108,14 +108,26 @@
                     </div>
 
                     <!-- Stat 4 -->
-                    <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                    <div
+                        @can('order_books:read')
+                            x-on:click="$flux.modal('tonase-breakdown-modal').show()"
+                            role="button"
+                            tabindex="0"
+                            x-on:keydown.enter="$flux.modal('tonase-breakdown-modal').show()"
+                        @endcan
+                        class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm @can('order_books:read') cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-colors group @endcan">
                         <div class="flex items-center gap-4">
                             <div
                                 class="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-3 rounded-xl">
                                 <flux:icon.scale class="w-6 h-6" />
                             </div>
-                            <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Tonase Order</p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Tonase Order</p>
+                                    @can('order_books:read')
+                                        <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                    @endcan
+                                </div>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                     {{ formatWeight($this->stats['weight_today']) }}</h3>
                             </div>
@@ -676,16 +688,27 @@
 
             {{-- Hero Summary Card (Putih/Gelap bersih, kontras tajam di atas header hijau) --}}
             <div class="mt-2 mb-4 rounded-3xl bg-white dark:bg-zinc-900 shadow-xl overflow-hidden">
-                <div class="p-5">
+                <div
+                    @can('order_books:read')
+                        x-on:click="$flux.modal('tonase-breakdown-modal').show()"
+                        role="button"
+                        tabindex="0"
+                    @endcan
+                    class="p-5 @can('order_books:read') cursor-pointer active:opacity-80 transition-opacity @endcan">
                     <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tonase Order ({{ $mtMobTop['range_label'] ?? 'Hari Ini' }})</p>
-                            <h3 class="text-[30px] font-bold tracking-tight leading-tight mt-0.5 text-zinc-900 dark:text-white">
-                                {{ formatWeight($this->stats['weight_today'] ?? 0) }}
-                            </h3>
+                        <div class="min-w-0">
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 truncate">Tonase Order ({{ $mtMobTop['range_label'] ?? 'Hari Ini' }})</p>
+                            <div class="flex items-baseline gap-2 mt-0.5">
+                                <h3 class="text-[30px] font-bold tracking-tight leading-tight text-zinc-900 dark:text-white">
+                                    {{ formatWeight($this->stats['weight_today'] ?? 0) }}
+                                </h3>
+                                @can('order_books:read')
+                                    <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">Detail ›</span>
+                                @endcan
+                            </div>
                         </div>
                         @if($mtMobTop['diff_pct'] !== null)
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $mtMobTop['diff'] >= 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
+                            <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold {{ $mtMobTop['diff'] >= 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
                                 {{ $mtMobTop['diff'] >= 0 ? '+' : '' }}{{ number_format($mtMobTop['diff_pct'], 1, ',', '.') }}%
                             </span>
                         @endif
@@ -959,4 +982,96 @@
             @endcan
         @endcanany
     </div>
+
+    @can('order_books:read')
+        @php
+            $tb = $this->tonnageBreakdown;
+            $tbRangeLabel = $this->marketTargets['range_label'] ?? '';
+        @endphp
+        <flux:modal :closable="false" scroll="body" name="tonase-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Tonase per Kategori</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $tbRangeLabel }} &bull; Diurutkan ter-ramai → ter-sepi
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-zinc-900 dark:text-white font-mono">
+                            {{ number_format((float) $tb['total_kg'], 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) $tb['total_qty']) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-0.5">
+                    @forelse($tb['categories'] as $idx => $cat)
+                        <x-accordion :open="$idx === 0">
+                            <x-slot:header>
+                                <div class="w-full p-3.5 flex flex-col gap-2">
+                                    <div class="flex items-center justify-between gap-3 w-full">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span class="w-6 h-6 rounded-lg text-[11px] font-bold flex items-center justify-center shrink-0 {{ $idx === 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300' }}">
+                                                {{ $idx + 1 }}
+                                            </span>
+                                            <div class="min-w-0">
+                                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                                    {{ $cat['name'] }}
+                                                </div>
+                                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                    {{ count($cat['items']) }} item &bull; {{ formatQuantity((float) $cat['total_qty']) }} pcs
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <div class="text-right">
+                                                <div class="text-sm font-bold text-zinc-900 dark:text-white font-mono">
+                                                    {{ number_format((float) $cat['total_kg'], 0, ',', '.') }} Kg
+                                                </div>
+                                                <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 font-mono">
+                                                    {{ number_format((float) $cat['pct'], 1, ',', '.') }}%
+                                                </div>
+                                            </div>
+                                            <flux:icon.chevron-down class="w-4 h-4 text-zinc-400 transition-transform duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]" x-bind:class="open ? 'rotate-180' : ''" />
+                                        </div>
+                                    </div>
+                                    <div class="w-full h-1.5 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
+                                        <div class="h-full rounded-full bg-emerald-500" style="width: {{ max(2, min(100, (float) $cat['pct'])) }}%"></div>
+                                    </div>
+                                </div>
+                            </x-slot:header>
+
+                            <div class="border-t border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-950/40 divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                                @foreach($cat['items'] as $iIdx => $item)
+                                    <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="text-[10px] font-mono text-zinc-400 w-4 text-right shrink-0">{{ $iIdx + 1 }}.</span>
+                                            <span class="font-medium text-zinc-800 dark:text-zinc-200 truncate">{{ $item['name'] }}</span>
+                                        </div>
+                                        <div class="flex items-center gap-3 shrink-0 font-mono">
+                                            <span class="text-zinc-500 dark:text-zinc-400">{{ formatQuantity((float) $item['qty']) }} pcs</span>
+                                            <span class="font-bold text-zinc-900 dark:text-white w-16 text-right">{{ number_format((float) $item['kg'], 1, ',', '.') }} Kg</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </x-accordion>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data pesanan pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcan
 </div>

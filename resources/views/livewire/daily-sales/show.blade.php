@@ -62,19 +62,127 @@
             <flux:text class="mt-2 text-sm text-zinc-500">Pilih kategori barang di atas untuk mulai mengisi penjualan harian.</flux:text>
         </div>
     @else
-        <div class="rounded-2xl border border-zinc-200 dark:border-white/10 overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
-            <div class="bg-zinc-50 dark:bg-zinc-800/80 px-6 py-4 border-b border-zinc-200 dark:border-white/5 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <flux:icon.truck class="w-5 h-5 text-zinc-400" />
-                    <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm">{{ $this->spreadsheet_title }} — {{ $warehouse->name }}</span>
+        <div x-data="{ layout: localStorage.getItem('ds_layout_mode') || 'item_rows' }"
+             x-init="$watch('layout', v => localStorage.setItem('ds_layout_mode', v))"
+             class="rounded-2xl border border-zinc-200 dark:border-white/10 overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
+            <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-6 py-3 border-b border-zinc-200 dark:border-white/5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                    <flux:icon.truck class="w-4 h-4 text-zinc-400 shrink-0" />
+                    <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate">{{ $this->spreadsheet_title }} — {{ $warehouse->name }}</span>
                 </div>
-                <div class="flex items-center gap-2 text-xs text-zinc-500">
-                    <flux:icon.check-circle class="w-4 h-4 text-green-500" />
-                    Tersimpan Otomatis (Enter / Blur)
+                <div class="flex items-center gap-3">
+                    <div class="shrink-0">
+                        <x-tabs active="item_rows" @tab-change="layout = $event.detail" x-init="$nextTick(() => { active = layout; sync(); })">
+                            <button type="button" class="x-tabs-btn !py-1 !px-2.5 !text-xs" data-tab="item_rows" @click="select('item_rows', $el)">
+                                Item ↓ Pasar →
+                            </button>
+                            <button type="button" class="x-tabs-btn !py-1 !px-2.5 !text-xs" data-tab="market_rows" @click="select('market_rows', $el)">
+                                Pasar ↓ Item →
+                            </button>
+                        </x-tabs>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500 shrink-0">
+                        <flux:icon.check-circle class="w-4 h-4 text-green-500" />
+                        <span>Auto-save</span>
+                    </div>
                 </div>
             </div>
 
-            <div class="overflow-x-auto max-h-[650px] relative">
+            {{-- MODE 1 (DEFAULT): Item atas ke bawah (rows), Pasar kiri ke kanan (columns) --}}
+            <div x-show="layout === 'item_rows'" class="overflow-x-auto max-h-[650px] relative" style="contain: layout paint;">
+                <table class="w-auto text-xs text-left border-r border-zinc-200 dark:border-zinc-700/60">
+                    <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
+                        <tr>
+                            <th class="px-2.5 py-2.5 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 w-[112px] min-w-[104px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">ITEM</th>
+                            @foreach($grid as $marketId => $row)
+                                <th wire:key="ds-th-m-{{ $marketId }}" class="px-1.5 py-2 font-semibold text-center w-[92px] min-w-[84px] max-w-[110px] border-r border-zinc-200 dark:border-zinc-700/60">
+                                    <div class="flex items-center justify-center gap-0.5">
+                                        <span class="truncate">{{ $row['market_name'] }}</span>
+                                        @if($this->canEdit)
+                                            <button type="button"
+                                                wire:click="removeRow({{ $marketId }})"
+                                                title="Hapus pasar {{ $row['market_name'] }}"
+                                                class="p-0.5 rounded text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors shrink-0 cursor-pointer">
+                                                <flux:icon.trash class="w-3 h-3" />
+                                            </button>
+                                        @endif
+                                    </div>
+                                </th>
+                            @endforeach
+                            @if($this->canEdit && count($this->availableMarkets) > 0)
+                                <th class="px-1.5 py-1.5 w-[140px] min-w-[135px] bg-zinc-50 dark:bg-zinc-800/60">
+                                    <x-searchable-select
+                                        wire:key="ds-add-market-tr-{{ count($grid) }}-{{ $date }}-{{ $selected_category_id }}"
+                                        wire:model.live="addMarketId"
+                                        :options="$this->availableMarkets"
+                                        size="sm"
+                                        placeholder="+ Pasar..."
+                                    />
+                                </th>
+                            @endif
+                            <th class="px-2 py-2.5 font-semibold text-center border-l border-zinc-200 dark:border-zinc-700 w-[68px] min-w-[64px] bg-accent/5">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                        @foreach($this->result_items as $item)
+                            @php
+                                $itemRowTotal = collect($grid)->sum(fn($r) => (float)($r['items'][$item->id] ?? 0));
+                            @endphp
+                            <tr wire:key="ds-item-row-{{ $item->id }}-{{ $date }}-{{ $selected_category_id }}"
+                                class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors">
+                                <td class="px-2.5 py-1.5 sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700 font-medium whitespace-nowrap">
+                                    <div>{{ $item->name }}</div>
+                                    <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                </td>
+                                @foreach($grid as $marketId => $row)
+                                    <td class="px-1 py-1 border-r border-zinc-200/60 dark:border-zinc-800">
+                                        @if($this->canEdit)
+                                            <input type="number" step="1" min="0"
+                                                wire:key="ds-cell-tr-{{ $marketId }}-{{ $item->id }}"
+                                                wire:model.live.blur="grid.{{ $marketId }}.items.{{ $item->id }}"
+                                                x-on:keydown.enter.prevent="$el.blur()"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-accent focus:ring-1 focus:ring-accent rounded-md transition-all py-1 text-sm"
+                                                placeholder="" />
+                                        @else
+                                            <div class="text-center py-1 text-sm text-zinc-700 dark:text-zinc-300">
+                                                {{ (float)($row['items'][$item->id] ?? 0) > 0 ? $row['items'][$item->id] : '' }}
+                                            </div>
+                                        @endif
+                                    </td>
+                                @endforeach
+                                @if($this->canEdit && count($this->availableMarkets) > 0)
+                                    <td class="px-1 py-1 text-center text-xs text-zinc-300 dark:text-zinc-700"></td>
+                                @endif
+                                <td class="px-2 py-1 text-center font-bold border-l border-zinc-200 dark:border-zinc-700 bg-accent/5 text-zinc-800 dark:text-zinc-100">
+                                    {{ $itemRowTotal > 0 ? $itemRowTotal : '' }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
+                        <tr>
+                            <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
+                            @php $grandTotalTr = 0; @endphp
+                            @foreach($grid as $marketId => $row)
+                                @php
+                                    $mColTotal = collect($row['items'])->sum(fn($q) => (float)($q ?: 0));
+                                    $grandTotalTr += $mColTotal;
+                                @endphp
+                                <td class="px-2 py-3 text-center text-accent border-r border-zinc-200 dark:border-zinc-700/60">{{ $mColTotal > 0 ? $mColTotal : '' }}</td>
+                            @endforeach
+                            @if($this->canEdit && count($this->availableMarkets) > 0)
+                                <td></td>
+                            @endif
+                            <td class="px-3 py-3 text-center bg-accent/10 border-l border-zinc-200 dark:border-zinc-700 text-accent">
+                                {{ $grandTotalTr > 0 ? $grandTotalTr : '' }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            {{-- MODE 2: Pasar atas ke bawah (rows), Item kiri ke kanan (columns) --}}
+            <div x-show="layout === 'market_rows'" style="display: none; contain: layout paint;" class="overflow-x-auto max-h-[650px] relative">
                 <table class="w-full text-sm text-left">
                     <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
                         <tr>

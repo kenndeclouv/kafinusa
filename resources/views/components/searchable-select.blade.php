@@ -316,7 +316,7 @@
         </div>
 
         <div class="{{ $iconWrapperClasses }}">
-            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-150"
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-[350ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
                 :class="open ? 'rotate-180' : ''" viewBox="0 0 16 16" fill="none">
                 <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
                     stroke-linejoin="round" />
@@ -333,7 +333,7 @@
         class="ss-dropdown-popover min-w-[10rem]" @keydown.escape.window="closeDropdown()">
         {{-- Inner wrapper carries all visual styling — keeps rounded corners intact --}}
         <div
-            class="rounded-lg border border-zinc-200 dark:border-white/10 bg-white/40 dark:bg-zinc-900/60 backdrop-blur-md shadow-xl overflow-hidden">
+            class="rounded-lg border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-xl overflow-hidden">
             {{-- Search --}}
             <template x-if="searchable">
                 <div class="p-2 border-b border-zinc-100 bg-white dark:bg-white/10 dark:border-white/10">
