@@ -184,29 +184,7 @@ class Show extends Component
 
     public function restoreDraftMarkets(array $marketIds): void
     {
-        if (empty($marketIds) || !$this->selected_category_id || !$this->date) {
-            return;
-        }
-
-        $missingIds = array_values(array_diff(array_map('intval', $marketIds), array_keys($this->grid)));
-        if (empty($missingIds)) {
-            return;
-        }
-
-        $markets = Market::whereIn('id', $missingIds)->get();
-        $resultItems = $this->result_items;
-
-        foreach ($markets as $market) {
-            $itemsMap = [];
-            foreach ($resultItems as $item) {
-                $itemsMap[$item->id] = '';
-            }
-            $this->grid[$market->id] = [
-                'daily_sale_id' => null,
-                'market_name' => $market->name,
-                'items' => $itemsMap,
-            ];
-        }
+        // Sudah 100% tersimpan di DB (daily_sales), tidak perlu restore dari localStorage lagi.
     }
 
     public function draftStorageKey(): string
@@ -244,6 +222,13 @@ class Show extends Component
                         $sale->items()->delete();
                         $sale->delete();
                     }
+
+                    // Bersihkan juga header kosong (tanpa item) pasar ini di kategori lain pada tanggal & gudang yang sama
+                    DailySale::where('warehouse_id', $this->warehouse->id)
+                        ->where('market_id', $marketId)
+                        ->whereDate('date', $this->date)
+                        ->doesntHave('items')
+                        ->delete();
                 });
             });
 
