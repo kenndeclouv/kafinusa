@@ -54,7 +54,7 @@
 
         @canany(['markets:read', 'customers:read', 'orders:read', 'order_books:read'])
             @php $mtTop = $this->marketTargets; @endphp
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-5">
                 @canany(['order_books:read', 'markets:read'])
                     <!-- Stat 1: Pencapaian Target -->
                     <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
@@ -84,7 +84,7 @@
                                 <flux:icon.cube class="w-6 h-6" />
                             </div>
                             <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi Hari Ini</p>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi</p>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                     {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
                             </div>
@@ -100,7 +100,7 @@
                                 <flux:icon.shopping-bag class="w-6 h-6" />
                             </div>
                             <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Pesanan Hari Ini</p>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Pesanan</p>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">{{ $this->stats['orders_today'] }}
                                 </h3>
                             </div>
@@ -115,9 +115,43 @@
                                 <flux:icon.scale class="w-6 h-6" />
                             </div>
                             <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Tonase Hari Ini</p>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Tonase Order</p>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                     {{ formatWeight($this->stats['weight_today']) }}</h3>
+                            </div>
+                        </div>
+                    </div>
+                @endcanany
+
+                @canany(['daily_sales:read', 'order_books:read'])
+                    <!-- Stat 5: Penjualan Hari Ini (Gudang) -->
+                    <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 p-3 rounded-xl">
+                                <flux:icon.truck class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Penjualan (Gudang)</p>
+                                <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
+                                    {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                            </div>
+                        </div>
+                    </div>
+                @endcanany
+
+                @canany(['stock_mutations:read', 'stock_mutations:read-global', 'order_books:read'])
+                    <!-- Stat 6: Selisih Stok (Gudang - Buku) -->
+                    @php $sDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
+                    <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center gap-4">
+                            <div class="{{ $sDiff == 0 ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400' }} p-3 rounded-xl">
+                                <flux:icon.arrows-right-left class="w-6 h-6" />
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Selisih Stok (Gudang - Buku)</p>
+                                <h3 class="text-2xl font-bold {{ $sDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($sDiff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
+                                    {{ $sDiff > 0 ? '+' : '' }}{{ formatQuantity($sDiff) }}
+                                </h3>
                             </div>
                         </div>
                     </div>
@@ -645,7 +679,7 @@
                 <div class="p-5">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tonase Hari Ini</p>
+                            <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Tonase Order ({{ $mtMobTop['range_label'] ?? 'Hari Ini' }})</p>
                             <h3 class="text-[30px] font-bold tracking-tight leading-tight mt-0.5 text-zinc-900 dark:text-white">
                                 {{ formatWeight($this->stats['weight_today'] ?? 0) }}
                             </h3>
@@ -657,7 +691,7 @@
                         @endif
                     </div>
                 </div>
-                <div class="grid grid-cols-2 divide-x divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
+                <div class="grid grid-cols-2 divide-x divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
                     @can('order_books:read')
                         <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
@@ -680,6 +714,31 @@
                             </div>
                         </a>
                     @endcan
+                    @can('daily_sales:read')
+                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                                <flux:icon.truck class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
+                            </div>
+                        </a>
+                    @endcan
+                    @canany(['stock_mutations:read', 'stock_mutations:read-global'])
+                        @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
+                        <a href="{{ route('stock-mutations.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
+                                <flux:icon.arrows-right-left class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold leading-tight {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($mobSDiff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
+                                    {{ $mobSDiff > 0 ? '+' : '' }}{{ formatQuantity($mobSDiff) }}
+                                </div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Selisih Stok</div>
+                            </div>
+                        </a>
+                    @endcanany
                 </div>
             </div>
 

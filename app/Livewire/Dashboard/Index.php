@@ -32,9 +32,12 @@ class Index extends Component
             'orders_today' => null,
             'weight_today' => null,
             'production_today_kg' => null,
+            'sales_today_kg' => null,
+            'stock_diff_pcs' => null,
         ];
         
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+        [$startDate, $endDate] = $this->resolveTargetRange();
         
         if ($user->can('markets:read')) {
             $stats['total_markets'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_total_markets_v{$v}", function () {
@@ -49,28 +52,48 @@ class Index extends Component
         }
         
         if ($user->can('order_books:read')) {
-            $today = now()->format('Y-m-d');
-            
-            $stats['orders_today'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_orders_today_{$today}_v{$v}", function () use ($today) {
-                return OrderBook::whereDate('book_date', $today)->withCount('orders')->get()->sum('orders_count');
+            $stats['orders_today'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_orders_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                return (int) \Illuminate\Support\Facades\DB::table('orders')
+                    ->join('order_books', 'order_books.id', '=', 'orders.order_book_id')
+                    ->whereBetween('order_books.book_date', [$startDate, $endDate])
+                    ->count('orders.id');
             });
             
-            $stats['weight_today'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_weight_today_{$today}_v{$v}", function () use ($today) {
-                return Order::whereHas('orderBook', function ($q) use ($today) {
-                    $q->whereDate('book_date', $today);
-                })->sum('total_calculated_weight');
+            $stats['weight_today'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_weight_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                return (float) \Illuminate\Support\Facades\DB::table('orders')
+                    ->join('order_books', 'order_books.id', '=', 'orders.order_book_id')
+                    ->whereBetween('order_books.book_date', [$startDate, $endDate])
+                    ->sum('orders.total_calculated_weight');
             });
         }
 
         if ($user->can('productions:read') || $user->can('order_books:read')) {
-            $today = now()->format('Y-m-d');
-            $stats['production_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_production_today_{$today}_v{$v}", function () use ($today) {
+            $stats['production_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_production_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
                 return (float) \Illuminate\Support\Facades\DB::table('production_results')
                     ->join('productions', 'productions.id', '=', 'production_results.production_id')
                     ->join('items', 'items.id', '=', 'production_results.item_id')
-                    ->whereDate('productions.date', $today)
+                    ->whereBetween('productions.date', [$startDate, $endDate])
                     ->selectRaw('COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as total_kg')
                     ->value('total_kg');
+            });
+        }
+
+        if ($user->can('daily_sales:read') || $user->can('order_books:read')) {
+            $stats['sales_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_sales_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                return (float) \Illuminate\Support\Facades\DB::table('daily_sale_items')
+                    ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
+                    ->join('items', 'items.id', '=', 'daily_sale_items.item_id')
+                    ->whereBetween('daily_sales.date', [$startDate, $endDate])
+                    ->selectRaw('COALESCE(SUM(daily_sale_items.quantity * items.weight / 1000), 0) as total_kg')
+                    ->value('total_kg');
+            });
+        }
+
+        if ($user->can('stock_mutations:read') || $user->can('stock_mutations:read-global') || $user->can('order_books:read')) {
+            $stats['stock_diff_pcs'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_stock_diff_pcs_v{$v}", function () {
+                return (float) \Illuminate\Support\Facades\DB::table('warehouse_stocks')
+                    ->selectRaw('COALESCE(SUM(physical_stock - current_stock), 0) as diff_total')
+                    ->value('diff_total');
             });
         }
 

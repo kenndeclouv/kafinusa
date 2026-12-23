@@ -36,14 +36,16 @@
 
     {{-- Segmented View Mode Tabs & Lokasi --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <x-tabs :active="$viewMode" :full="true" class="sm:!inline-flex sm:!w-auto" @tab-change="$wire.set('viewMode', $event.detail)">
-            <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
-                <span class="font-semibold">Input Harian</span>
-            </button>
-            <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
-                <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
-            </button>
-        </x-tabs>
+        <div class="w-full sm:w-fit">
+            <x-tabs :active="$viewMode" :full="true" @tab-change="$wire.set('viewMode', $event.detail)">
+                <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
+                    <span class="font-semibold">Input Harian</span>
+                </button>
+                <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
+                    <span class="font-semibold">Tabel 1 Bulan (Excel)</span>
+                </button>
+            </x-tabs>
+        </div>
 
         {{-- <div class="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/60 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 w-fit">
             <flux:icon.building-office-2 class="w-4 h-4 text-amber-500" />
@@ -493,62 +495,56 @@
         </div>
 
         {{-- Main Inline Spreadsheet Table --}}
-        <div class="space-y-2">
-            <div class="flex items-center gap-1.5 text-[11px] text-zinc-500 bg-zinc-100/80 dark:bg-zinc-800/80 px-3 py-1.5 rounded-xl sm:hidden">
-                <flux:icon.arrows-right-left class="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>Geser tabel ke samping untuk melihat koki & hasil</span>
-            </div>
-
-            <div class="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-white/10 overflow-hidden shadow-xs">
-                <div class="overflow-x-auto">
+        <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+            <div class="overflow-x-auto max-h-[650px] relative">
                 <table class="w-full text-xs text-left whitespace-nowrap">
-                    <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
+                    <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-white/10 sticky top-0 z-20">
                         <tr>
-                            <th rowspan="2" class="px-3 py-3 font-bold border-r border-zinc-200 dark:border-white/10 text-center sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 w-14">
+                            <th rowspan="2" class="px-3 py-3 font-bold border-r border-zinc-200 dark:border-white/10 text-center sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-14">
                                 TGL
                             </th>
                             {{-- PROSES MASAKAN --}}
-                            <th colspan="{{ $cookers->count() + 1 }}" class="px-3 py-2 text-center font-bold text-amber-700 dark:text-amber-400 border-r border-zinc-200 dark:border-white/10 bg-amber-50/50 dark:bg-amber-950/20">
+                            <th colspan="{{ $cookers->count() + 1 }}" class="px-3 py-2 text-center font-bold border-r border-zinc-200 dark:border-white/10">
                                 PROSES MASAKAN (SESI)
                             </th>
                             {{-- HASIL MASAKAN --}}
-                            <th colspan="3" class="px-3 py-2 text-center font-bold text-blue-700 dark:text-blue-400 border-r border-zinc-200 dark:border-white/10 bg-blue-50/50 dark:bg-blue-950/20">
+                            <th colspan="3" class="px-3 py-2 text-center font-bold border-r border-zinc-200 dark:border-white/10">
                                 HASIL MASAKAN
                             </th>
                             {{-- KONVERSI (KG) --}}
-                            <th colspan="4" class="px-3 py-2 text-center font-bold text-emerald-700 dark:text-emerald-400 border-r border-zinc-200 dark:border-white/10 bg-emerald-50/50 dark:bg-emerald-950/20">
+                            <th colspan="4" class="px-3 py-2 text-center font-bold border-r border-zinc-200 dark:border-white/10">
                                 KONVERSI HASIL (KG)
                             </th>
                             {{-- STOCK NYATA --}}
-                            <th colspan="2" class="px-3 py-2 text-center font-bold text-purple-700 dark:text-purple-400 bg-purple-50/50 dark:bg-purple-950/20">
-                                STOCK NYATA (OPNAME)
+                            <th colspan="2" class="px-3 py-2 text-center font-bold">
+                                STOK GUDANG (OPNAME)
                             </th>
                         </tr>
                         <tr class="border-t border-zinc-200 dark:border-white/10 text-[10px]">
                             {{-- Kolom tiap Koki --}}
                             @foreach ($cookers as $c)
-                                <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-amber-50/30 dark:bg-amber-950/10">
+                                <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px]">
                                     {{ $c->name }}
                                 </th>
                             @endforeach
-                            <th class="px-2 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-amber-100/60 dark:bg-amber-900/30 text-amber-900 dark:text-amber-300">
+                            <th class="px-2 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-zinc-200/70 dark:bg-zinc-700/70 text-zinc-900 dark:text-white">
                                 TOTAL
                             </th>
 
                             {{-- Hasil Masakan --}}
-                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-blue-50/30 dark:bg-blue-950/10">KALENG</th>
-                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-blue-50/30 dark:bg-blue-950/10">BAL (RF)</th>
-                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-blue-50/30 dark:bg-blue-950/10">SISA (KG)</th>
+                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">KALENG</th>
+                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">BAL (RF)</th>
+                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">SISA (KG)</th>
 
                             {{-- Konversi --}}
-                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-emerald-50/30 dark:bg-emerald-950/10">KL (KG)</th>
-                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-emerald-50/30 dark:bg-emerald-950/10">RF (KG)</th>
-                            <th class="px-2 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[70px] bg-emerald-100/60 dark:bg-emerald-900/30 text-emerald-900 dark:text-emerald-300">TOTAL KG</th>
-                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[70px] bg-emerald-50/30 dark:bg-emerald-950/10">RATA-RATA</th>
+                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">KL (KG)</th>
+                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">RF (KG)</th>
+                            <th class="px-2 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[70px] bg-zinc-200/70 dark:bg-zinc-700/70 text-zinc-900 dark:text-white">TOTAL KG</th>
+                            <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[70px]">RATA-RATA</th>
 
                             {{-- Opname --}}
-                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px] bg-purple-50/30 dark:bg-purple-950/10">KALENG</th>
-                            <th class="px-1 py-1.5 font-medium text-center min-w-[65px] bg-purple-50/30 dark:bg-purple-950/10">REFILL</th>
+                            <th class="px-1 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[65px]">KALENG</th>
+                            <th class="px-1 py-1.5 font-medium text-center min-w-[65px]">REFILL</th>
                         </tr>
                     </thead>
 
@@ -720,7 +716,6 @@
                     </tfoot>
                 </table>
             </div>
-        </div>
         </div>
     @endif
 </div>

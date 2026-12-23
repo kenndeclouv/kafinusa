@@ -88,22 +88,30 @@
                     </x-tabs>
                 </div>
 
-                @if (!$isGlobal)
-                    <div class="flex items-center gap-2 shrink-0">
-                        <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-medium">
-                            <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
-                            <span>Menyimpan...</span>
-                        </div>
-                        <div wire:loading.remove wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-                            <flux:icon.check class="w-3.5 h-3.5" />
-                            <span>Tersimpan otomatis</span>
-                        </div>
-                    </div>
-                @endif
             </div>
 
             {{-- Matriks Table Standar (5 mode instant client-side x-show) --}}
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+                {{-- Header Judul Tab Aktif + Status Auto-save --}}
+                <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <flux:icon.table-cells class="w-4 h-4 text-zinc-400 shrink-0" />
+                        <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate"
+                            x-text="({ matrix_in: 'Masuk (In)', matrix_out: 'Keluar (Out)', matrix_book: 'Stok Buku', matrix_opname: 'Stok Gudang', matrix_diff: 'Selisih (Buku - Fisik)' }[mode] || mode)"></span>
+                    </div>
+                    @if (!$isGlobal)
+                        <div class="shrink-0">
+                            <div wire:loading wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                                <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                                <span>Menyimpan...</span>
+                            </div>
+                            <div wire:loading.remove wire:target="saveSingleMatrixOpname,saveSingleMatrixIn,saveSingleMatrixOut,saveSingleMatrixInitial,saveMatrixOpnames,saveMatrixIn,saveMatrixOut" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                                <flux:icon.check-circle class="w-4 h-4" />
+                                <span class="hidden sm:inline">Tersimpan otomatis</span>
+                            </div>
+                        </div>
+                    @endif
+                </div>
                 @foreach (['matrix_in', 'matrix_out', 'matrix_book', 'matrix_opname', 'matrix_diff'] as $modeKey)
                     <div x-show="mode === '{{ $modeKey }}'" @if($modeKey !== $monthlyMode) style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto max-h-[650px] relative">
                         <table class="w-full text-xs text-center border-collapse whitespace-nowrap">

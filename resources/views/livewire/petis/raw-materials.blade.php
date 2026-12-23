@@ -257,424 +257,141 @@
     {{-- MODE 2: TABEL 1 BULAN PENUH (MATRIKS SPREADSHEET EXCEL)        --}}
     {{-- ============================================================== --}}
     @else
-        {{-- Filter Toolbar Periode Bulan (style Stok Gudang) --}}
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider shrink-0">Bulan:</span>
-                <div class="w-44">
-                    <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" />
+        <div class="space-y-4" x-data="{ tab: @js(in_array($activeTab, ['purchase','usage','sale','stock','opname','selisih']) ? $activeTab : 'purchase') }">
+            {{-- Toolbar Bulan & Tabs (Persis Stok Gudang, Instant 0 ms Alpine x-show) --}}
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider shrink-0">Bulan:</span>
+                    <div class="w-44">
+                        <x-date-picker wire:model.live="month" type="month" variant="ios" :clearable="false" />
+                    </div>
+                </div>
+
+                <div class="w-full lg:w-auto max-w-full overflow-x-auto pb-0.5">
+                    <x-tabs :active="in_array($activeTab, ['purchase','usage','sale','stock','opname','selisih']) ? $activeTab : 'purchase'" @tab-change="(() => { const t = $event.detail; requestAnimationFrame(() => requestAnimationFrame(() => tab = t)); })()" class="min-w-max">
+                        <button type="button" class="x-tabs-btn" data-tab="purchase" @click="select('purchase', $el)">Pembelian</button>
+                        <button type="button" class="x-tabs-btn" data-tab="usage" @click="select('usage', $el)">Pemakaian</button>
+                        <button type="button" class="x-tabs-btn" data-tab="sale" @click="select('sale', $el)">Penjualan</button>
+                        <button type="button" class="x-tabs-btn" data-tab="stock" @click="select('stock', $el)">Stok Buku</button>
+                        <button type="button" class="x-tabs-btn" data-tab="opname" @click="select('opname', $el)">Stok Gudang</button>
+                        <button type="button" class="x-tabs-btn" data-tab="selisih" @click="select('selisih', $el)">Selisih</button>
+                    </x-tabs>
                 </div>
             </div>
 
-            <div class="w-full lg:w-auto max-w-full overflow-x-auto">
-                <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)" class="min-w-max">
-                    <button type="button" class="x-tabs-btn" data-tab="purchase" @click="select('purchase', $el)">Pembelian</button>
-                    <button type="button" class="x-tabs-btn" data-tab="usage" @click="select('usage', $el)">Pemakaian</button>
-                    <button type="button" class="x-tabs-btn" data-tab="sale" @click="select('sale', $el)">Penjualan</button>
-                    <button type="button" class="x-tabs-btn" data-tab="stock" @click="select('stock', $el)">Stok Buku</button>
-                    <button type="button" class="x-tabs-btn" data-tab="selisih" @click="select('selisih', $el)">Opname &amp; Selisih</button>
-                </x-tabs>
-            </div>
-        </div>
-
-        {{-- Main Spreadsheet Table --}}
-        <div class="space-y-2">
+            {{-- Matriks Table Standar (Persis Stok Gudang — 6 tab instant client-side x-show) --}}
             <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
-                <div class="overflow-x-auto">
-                <table class="w-full text-xs text-left whitespace-nowrap">
-                    <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/80 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10">
-                        @if ($activeTab === 'rekap')
-                            <tr>
-                                <th rowspan="2" class="px-3 py-3 font-bold border-r border-zinc-200 dark:border-white/10 text-center sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 w-14">
-                                    TGL
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-emerald-700 dark:text-emerald-400 border-r border-zinc-200 dark:border-white/10 bg-emerald-50/50 dark:bg-emerald-950/20">
-                                    PEMBELIAN
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-purple-700 dark:text-purple-400 border-r border-zinc-200 dark:border-white/10 bg-purple-50/50 dark:bg-purple-950/20">
-                                    PEMAKAIAN PRODUKSI
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-blue-700 dark:text-blue-400 border-r border-zinc-200 dark:border-white/10 bg-blue-50/50 dark:bg-blue-950/20">
-                                    PENJUALAN
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-teal-700 dark:text-teal-400 border-r border-zinc-200 dark:border-white/10 bg-teal-50/50 dark:bg-teal-950/20">
-                                    STOK BUKU
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-amber-700 dark:text-amber-400 border-r border-zinc-200 dark:border-white/10 bg-amber-50/50 dark:bg-amber-950/20">
-                                    STOK OPNAME (FISIK)
-                                </th>
-                                <th colspan="{{ $items->count() }}" class="px-3 py-2 text-center font-bold text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/20">
-                                    SELISIH STOK
-                                </th>
-                            </tr>
-                            <tr class="border-t border-zinc-200 dark:border-white/10 text-[10px]">
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-emerald-50/30 dark:bg-emerald-950/10">{{ $item->name }}</th>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-purple-50/30 dark:bg-purple-950/10">{{ $item->name }}</th>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-blue-50/30 dark:bg-blue-950/10">{{ $item->name }}</th>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-teal-50/40 dark:bg-teal-950/20 text-teal-800 dark:text-teal-300">{{ $item->name }}</th>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-medium border-r border-zinc-200 dark:border-white/10 text-center min-w-[55px] bg-amber-50/30 dark:bg-amber-950/10">{{ $item->name }}</th>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-1.5 font-bold text-center min-w-[55px] bg-rose-50/30 dark:bg-rose-950/10 {{ !$loop->last ? 'border-r border-zinc-200 dark:border-white/10' : '' }}">{{ $item->name }}</th>
-                                @endforeach
-                            </tr>
-                        @else
-                            <tr>
-                                <th class="px-3 py-3 font-bold border-r border-zinc-200 dark:border-white/10 text-center sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 w-14">
-                                    TGL
-                                </th>
-                                @foreach ($items as $item)
-                                    <th class="px-2 py-2 font-bold border-r border-zinc-200 dark:border-white/10 text-center min-w-[70px]">
-                                        {{ $item->name }}
-                                        <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->unit }})</div>
+                {{-- Header Judul Tab Aktif + Status Auto-save --}}
+                <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <flux:icon.table-cells class="w-4 h-4 text-zinc-400 shrink-0" />
+                        <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate"
+                            x-text="({ purchase: 'Pembelian (Masuk)', usage: 'Pemakaian Masak', sale: 'Penjualan Keluar', stock: 'Stok Buku', opname: 'Stok Gudang', selisih: 'Selisih (Buku - Fisik)' }[tab] || tab)"></span>
+                    </div>
+                    <div class="shrink-0">
+                        <div wire:loading wire:target="grid,initial_stocks" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                            <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                            <span>Menyimpan...</span>
+                        </div>
+                        <div wire:loading.remove wire:target="grid,initial_stocks" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                            <flux:icon.check-circle class="w-4 h-4" />
+                            <span class="hidden sm:inline">Tersimpan otomatis</span>
+                        </div>
+                    </div>
+                </div>
+                @foreach (['purchase', 'usage', 'sale', 'stock', 'opname', 'selisih'] as $tabKey)
+                    <div x-show="tab === '{{ $tabKey }}'" @if($tabKey !== (in_array($activeTab, ['purchase','usage','sale','stock','opname','selisih']) ? $activeTab : 'purchase')) style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto max-h-[650px] relative">
+                        <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                            <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
+                                <tr>
+                                    <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">
+                                        TGL
                                     </th>
-                                @endforeach
-                            </tr>
-                        @endif
-                    </thead>
-
-                    <tbody class="divide-y divide-zinc-200 dark:divide-white/10 font-mono text-[11px]">
-                        {{-- Baris S AWAL (Stok Awal Bulan) --}}
-                        <tr class="bg-zinc-100/90 dark:bg-zinc-800/90 font-bold">
-                            <td class="px-3 py-2 text-center sticky left-0 z-10 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-200">
-                                S AWAL
-                            </td>
-                            @if ($activeTab === 'rekap')
-                                {{-- 1. Pembelian (Dash) --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-emerald-50/10">-</td>
-                                @endforeach
-                                {{-- 2. Pemakaian (Dash) --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-purple-50/10">-</td>
-                                @endforeach
-                                {{-- 3. Penjualan (Dash) --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-blue-50/10">-</td>
-                                @endforeach
-                                {{-- 4. STOK BUKU (S AWAL Input, Sesuai Baris 16 S AWAL di Excel Sheet BAHAN BAKU) --}}
-                                @foreach ($items as $item)
-                                    <td class="p-0.5 border-r border-zinc-200 dark:border-white/10 bg-teal-50/50 dark:bg-teal-950/30">
-                                        <input type="number" step="0.5" min="0"
-                                            wire:key="init-stock-rekap-{{ $item->id }}"
-                                            wire:model.live.blur="initial_stocks.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                            placeholder="0"
-                                            title="Saldo Awal Buku: {{ $item->name }}"
-                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
-                                    </td>
-                                @endforeach
-                                {{-- 5. STOK OPNAME (Dash, Tidak ada S AWAL untuk opname di Excel) --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-amber-50/10">-</td>
-                                @endforeach
-                                {{-- 6. SELISIH STOK (Dash) --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center text-zinc-400 bg-rose-50/10 {{ !$loop->last ? 'border-r border-zinc-200 dark:border-white/10' : '' }}">-</td>
-                                @endforeach
-                            @elseif ($activeTab === 'stock')
-                                {{-- Tab Stok Buku: Baris S AWAL berisi input saldo awal --}}
-                                @foreach ($items as $item)
-                                    <td class="p-0.5 border-r border-zinc-200 dark:border-white/10 bg-teal-50/50 dark:bg-teal-950/30">
-                                        <input type="number" step="0.5" min="0"
-                                            wire:key="init-stock-tab-{{ $item->id }}"
-                                            wire:model.live.blur="initial_stocks.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                            placeholder="0"
-                                            title="Saldo Awal Buku: {{ $item->name }}"
-                                            class="w-full text-center bg-transparent border-transparent hover:border-teal-400 dark:hover:border-teal-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 rounded-md py-1 px-1 text-xs font-mono font-bold text-teal-800 dark:text-teal-300" />
-                                    </td>
-                                @endforeach
-                            @else
-                                {{-- Tab Lainnya (Pembelian, Pemakaian, Penjualan, Opname & Selisih): S AWAL berupa strip --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                @endforeach
-                            @endif
-                        </tr>
-
-                        {{-- Baris Tanggal 1 .. 31 --}}
-                        @foreach ($days as $day => $dData)
-                            @php
-                                $rowBg = $dData['is_friday'] ? 'bg-rose-50/30 dark:bg-rose-950/10' : 'hover:bg-zinc-50 dark:hover:bg-white/[0.02]';
-                            @endphp
-                            <tr class="{{ $rowBg }}">
-                                <td class="px-3 py-1 text-center sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-white/10 font-medium">
-                                    <button type="button" wire:click="selectDay({{ $day }})" title="Buka Input Harian Tanggal {{ $day }}"
-                                        class="cursor-pointer {{ $dData['is_friday'] ? 'text-rose-600 dark:text-rose-400 font-bold' : 'text-zinc-700 dark:text-zinc-300' }} hover:underline hover:text-amber-600 font-bold">
-                                        {{ $day }}
-                                    </button>
-                                </td>
-
-                                @if ($activeTab === 'rekap')
-                                    {{-- Pembelian --}}
                                     @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="cell-pur-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
+                                        <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[88px]">
+                                            <div>{{ $item->name }}</div>
+                                            <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->unit ?: ($item->code ?? '-') }})</div>
+                                        </th>
                                     @endforeach
-
-                                    {{-- Pemakaian --}}
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="cell-use-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
-                                                placeholder="" />
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
+                                {{-- Baris AWAL hanya di tab Stok Buku (persis Stok Gudang, bisa langsung diedit) --}}
+                                @if ($tabKey === 'stock')
+                                    <tr class="bg-amber-50/70 dark:bg-amber-950/20 text-[10px] text-amber-900 dark:text-amber-300 font-bold border-b border-zinc-200 dark:border-white/10">
+                                        <td class="px-2 py-1.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-amber-100/80 dark:bg-amber-900/40">
+                                            AWAL
                                         </td>
-                                    @endforeach
-
-                                    {{-- Penjualan --}}
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="cell-sal-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
-                                    @endforeach
-
-                                    {{-- Stok Buku --}}
-                                    @foreach ($items as $item)
-                                        <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-teal-800 dark:text-teal-300 bg-teal-50/20 font-medium">
-                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? formatQuantity($dData['book_stock'][$item->id]) : '' }}
-                                        </td>
-                                    @endforeach
-
-                                    {{-- Opname --}}
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="cell-op-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.opname.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-amber-800 dark:text-amber-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
-                                    @endforeach
-
-                                    {{-- Selisih --}}
-                                    @foreach ($items as $item)
-                                        @php $diff = $dData['diff'][$item->id]; @endphp
-                                        <td class="px-2 py-1 text-center {{ !$loop->last ? 'border-r border-zinc-200 dark:border-white/10' : '' }} font-bold {{ $diff === null ? 'text-zinc-300' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400')) }}">
-                                            {{ $diff !== null ? ($diff == 0 ? '0' : formatQuantity($diff)) : '-' }}
-                                        </td>
-                                    @endforeach
-
-                                @elseif ($activeTab === 'purchase')
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="tab-pur-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.purchase.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-emerald-800 dark:text-emerald-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
-                                    @endforeach
-
-                                @elseif ($activeTab === 'usage')
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="tab-use-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.usage.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-purple-800 dark:text-purple-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
-                                    @endforeach
-
-                                @elseif ($activeTab === 'sale')
-                                    @foreach ($items as $item)
-                                        <td class="p-0.5 border-r border-zinc-200 dark:border-white/10">
-                                            <input type="number" step="0.5" min="0"
-                                                wire:key="tab-sal-{{ $day }}-{{ $item->id }}"
-                                                wire:model.live.blur="grid.sale.{{ $day }}.{{ $item->id }}" x-on:keydown.enter.prevent="$el.blur()"
-                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 rounded-md py-1 px-1 text-xs font-mono font-medium text-blue-800 dark:text-blue-300 placeholder-transparent"
-                                                placeholder="" />
-                                        </td>
-                                    @endforeach
-
-                                @elseif ($activeTab === 'stock')
-                                    @foreach ($items as $item)
-                                        <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-teal-800 dark:text-teal-300 bg-teal-50/20 font-medium">
-                                            {{ ($dData['book_stock'][$item->id] ?? 0) > 0 ? formatQuantity($dData['book_stock'][$item->id]) : '' }}
-                                        </td>
-                                    @endforeach
-
-                                @elseif ($activeTab === 'selisih')
-                                    @foreach ($items as $item)
-                                        @php $diff = $dData['diff'][$item->id]; @endphp
-                                        <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 font-bold {{ $diff === null ? 'text-zinc-300' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-blue-500/15 text-blue-600 dark:text-blue-400')) }}">
-                                            {{ $diff !== null ? ($diff == 0 ? '0' : formatQuantity($diff)) : '-' }}
-                                        </td>
-                                    @endforeach
+                                        @foreach ($items as $item)
+                                            <td class="px-1 py-0.5 border-r border-zinc-200 dark:border-white/10">
+                                                <input type="number" step="any" min="0"
+                                                    wire:key="petis-awal-{{ $item->id }}"
+                                                    wire:model.live.blur="initial_stocks.{{ $item->id }}"
+                                                    x-on:keydown.enter.prevent="$el.blur()"
+                                                    placeholder="0"
+                                                    class="w-full text-center py-1 text-[11px] font-bold rounded-lg border border-transparent hover:border-amber-400/60 focus:border-amber-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-amber-900 dark:text-amber-200" />
+                                            </td>
+                                        @endforeach
+                                    </tr>
                                 @endif
-                            </tr>
-                        @endforeach
-                    </tbody>
 
-                    {{-- Footer TOTAL, FREKUENSI, & S AKHIR (Persis Baris 12, 13, dan 25 di Excel) --}}
-                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 text-[11px] font-bold font-mono border-t-2 border-zinc-300 dark:border-zinc-700 divide-y divide-zinc-200 dark:divide-white/10">
-                        {{-- 1. Baris TOTAL --}}
-                        <tr class="bg-zinc-200/80 dark:bg-zinc-800">
-                            <td class="px-3 py-1.5 text-center sticky left-0 z-10 bg-zinc-200 dark:bg-zinc-800 border-r border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 font-extrabold">
-                                TOTAL
-                            </td>
-                            @if ($activeTab === 'rekap')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400 bg-emerald-50/40">
-                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? formatQuantity($totals['purchase'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-purple-800 dark:text-purple-400 bg-purple-50/40">
-                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? formatQuantity($totals['usage'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-blue-800 dark:text-blue-400 bg-blue-50/40">
-                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-teal-50/20">-</td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400 bg-amber-50/20">-</td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center text-zinc-400 bg-rose-50/20 {{ !$loop->last ? 'border-r border-zinc-200 dark:border-white/10' : '' }}">-</td>
-                                @endforeach
-                            @elseif ($activeTab === 'purchase')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-800 dark:text-emerald-400 bg-emerald-50/40">
-                                        {{ ($totals['purchase'][$item->id] ?? 0) > 0 ? formatQuantity($totals['purchase'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                            @elseif ($activeTab === 'usage')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-purple-800 dark:text-purple-400 bg-purple-50/40">
-                                        {{ ($totals['usage'][$item->id] ?? 0) > 0 ? formatQuantity($totals['usage'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                            @elseif ($activeTab === 'sale')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-blue-800 dark:text-blue-400 bg-blue-50/40">
-                                        {{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '-' }}
-                                    </td>
-                                @endforeach
-                            @elseif ($activeTab === 'stock')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                @endforeach
-                            @else
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1.5 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                @endforeach
-                            @endif
-                        </tr>
+                                @foreach ($days as $day => $dData)
+                                    <tr wire:key="petis-row-{{ $tabKey }}-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
+                                        <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900 {{ $dData['is_friday'] ? 'text-rose-500' : '' }}">
+                                            {{ $day }}
+                                        </td>
 
-                        {{-- 2. Baris FREKUENSI (Jumlah Hari Transaksi / Kali) --}}
-                        <tr class="bg-zinc-100 dark:bg-zinc-800/80 text-[10px]">
-                            <td class="px-3 py-1 text-center sticky left-0 z-10 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-300 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 font-semibold">
-                                FREKUENSI
-                            </td>
-                            @if ($activeTab === 'rekap')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-700 dark:text-emerald-400 font-normal">
-                                        {{ $totals['count_purchase'][$item->id] ?? 0 }} Kali
-                                    </td>
+                                        @foreach ($items as $item)
+                                            <td class="px-1.5 py-1 border-r border-zinc-200 dark:border-white/10">
+                                                @if (in_array($tabKey, ['purchase', 'usage', 'sale', 'opname'], true))
+                                                    <input type="number" step="any" min="0"
+                                                        wire:key="petis-cell-{{ $tabKey }}-{{ $day }}-{{ $item->id }}"
+                                                        wire:model.live.blur="grid.{{ $tabKey }}.{{ $day }}.{{ $item->id }}"
+                                                        x-on:keydown.enter.prevent="$el.blur()"
+                                                        placeholder=""
+                                                        class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                @elseif ($tabKey === 'stock')
+                                                    @php $b = $dData['book_stock'][$item->id] ?? 0; @endphp
+                                                    <span class="font-medium text-zinc-900 dark:text-zinc-100">
+                                                        {{ formatQuantity($b) }}
+                                                    </span>
+                                                @elseif ($tabKey === 'selisih')
+                                                    @php $diff = $dData['diff'][$item->id] ?? null; @endphp
+                                                    <span class="font-semibold {{ $diff === null ? 'text-zinc-400' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400')) }}">
+                                                        {{ $diff === null ? '-' : ($diff > 0 ? '+' . formatQuantity($diff) : formatQuantity($diff)) }}
+                                                    </span>
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
                                 @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-purple-700 dark:text-purple-400 font-normal">
-                                        {{ $totals['count_usage'][$item->id] ?? 0 }} Kali
+                            </tbody>
+                            <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
+                                <tr>
+                                    <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
+                                        {{ $tabKey === 'stock' ? 'AKHIR' : 'TOTAL' }}
                                     </td>
-                                @endforeach
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-blue-700 dark:text-blue-400 font-normal">
-                                        {{ $totals['count_sale'][$item->id] ?? 0 }} Kali
-                                    </td>
-                                @endforeach
-                                @for ($s = 0; $s < 3; $s++)
                                     @foreach ($items as $item)
-                                        <td class="px-2 py-1 text-center text-zinc-400 {{ ($s === 2 && $loop->last) ? '' : 'border-r border-zinc-200 dark:border-white/10' }}">-</td>
+                                        <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
+                                            @if ($tabKey === 'purchase')
+                                                <span class="text-zinc-900 dark:text-white">{{ ($totals['purchase'][$item->id] ?? 0) > 0 ? formatQuantity($totals['purchase'][$item->id]) : '' }}</span>
+                                            @elseif ($tabKey === 'usage')
+                                                <span class="text-zinc-900 dark:text-white">{{ ($totals['usage'][$item->id] ?? 0) > 0 ? formatQuantity($totals['usage'][$item->id]) : '' }}</span>
+                                            @elseif ($tabKey === 'sale')
+                                                <span class="text-zinc-900 dark:text-white">{{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '' }}</span>
+                                            @elseif ($tabKey === 'stock')
+                                                <span class="text-teal-700 dark:text-teal-400">{{ formatQuantity($finalStocks[$item->id] ?? 0) }}</span>
+                                            @else
+                                                <span class="text-zinc-400">-</span>
+                                            @endif
+                                        </td>
                                     @endforeach
-                                @endfor
-                            @elseif ($activeTab === 'purchase')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-emerald-700 dark:text-emerald-400 font-normal">
-                                        {{ $totals['count_purchase'][$item->id] ?? 0 }} Kali
-                                    </td>
-                                @endforeach
-                            @elseif ($activeTab === 'usage')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-purple-700 dark:text-purple-400 font-normal">
-                                        {{ $totals['count_usage'][$item->id] ?? 0 }} Kali
-                                    </td>
-                                @endforeach
-                            @elseif ($activeTab === 'sale')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-blue-700 dark:text-blue-400 font-normal">
-                                        {{ $totals['count_sale'][$item->id] ?? 0 }} Kali
-                                    </td>
-                                @endforeach
-                            @else
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                @endforeach
-                            @endif
-                        </tr>
-
-                        {{-- 3. Baris S AKHIR (Saldo Akhir Stok Buku) --}}
-                        <tr class="bg-teal-50/70 dark:bg-teal-950/40 text-[11px] font-bold">
-                            <td class="px-3 py-2 text-center sticky left-0 z-10 bg-teal-100 dark:bg-teal-900 border-r border-zinc-300 dark:border-zinc-700 text-teal-950 dark:text-teal-200 font-extrabold">
-                                S AKHIR
-                            </td>
-                            @if ($activeTab === 'rekap')
-                                @for ($s = 0; $s < 3; $s++)
-                                    @foreach ($items as $item)
-                                        <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                    @endforeach
-                                @endfor
-                                {{-- STOK BUKU AKHIR --}}
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-teal-950 dark:text-teal-200 bg-teal-200/60 dark:bg-teal-900/60 font-black text-xs">
-                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? formatQuantity($finalStocks[$item->id]) : '0' }}
-                                    </td>
-                                @endforeach
-                                @for ($s = 0; $s < 2; $s++)
-                                    @foreach ($items as $item)
-                                        <td class="px-2 py-1 text-center text-zinc-400 {{ ($s === 1 && $loop->last) ? '' : 'border-r border-zinc-200 dark:border-white/10' }}">-</td>
-                                    @endforeach
-                                @endfor
-                            @elseif ($activeTab === 'stock')
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-2 text-center border-r border-zinc-200 dark:border-white/10 text-teal-950 dark:text-teal-200 bg-teal-200/60 dark:bg-teal-900/60 font-black text-xs">
-                                        {{ ($finalStocks[$item->id] ?? 0) > 0 ? formatQuantity($finalStocks[$item->id]) : '0' }}
-                                    </td>
-                                @endforeach
-                            @else
-                                @foreach ($items as $item)
-                                    <td class="px-2 py-1 text-center border-r border-zinc-200 dark:border-white/10 text-zinc-400">-</td>
-                                @endforeach
-                            @endif
-                        </tr>
-                    </tfoot>
-                </table>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                @endforeach
             </div>
-        </div>
         </div>
     @endif
 </div>

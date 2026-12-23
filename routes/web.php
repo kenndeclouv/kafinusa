@@ -60,6 +60,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Productions
     Route::prefix('productions')->name('productions.')->group(function () {
         Route::get('/', \App\Livewire\Productions\Index::class)->middleware('can:productions:read')->name('index');
+        Route::get('/global', \App\Livewire\Productions\GlobalRecap::class)->middleware('can:productions:read')->name('global');
         Route::get('/{warehouse}', \App\Livewire\Productions\Show::class)->middleware('can:productions:read')->name('show');
         Route::get('/{warehouse}/print/{date}/{category}', \App\Livewire\Productions\PrintProduction::class)->middleware('can:productions:read')->name('print');
     });
@@ -67,6 +68,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Daily Sales (Split gudang barang keluar per pasar)
     Route::prefix('daily-sales')->name('daily-sales.')->group(function () {
         Route::get('/', \App\Livewire\DailySales\Index::class)->middleware('can:daily_sales:read')->name('index');
+        Route::get('/global', \App\Livewire\DailySales\GlobalRecap::class)->middleware('can:daily_sales:read')->name('global');
         Route::get('/{warehouse}', \App\Livewire\DailySales\Show::class)->middleware('can:daily_sales:read')->name('show');
     });
 

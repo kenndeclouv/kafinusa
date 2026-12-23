@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Market;
 use App\Models\Warehouse;
+use App\Traits\SortsReportCategories;
 use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
@@ -18,6 +19,8 @@ use Livewire\Component;
 
 class Show extends Component
 {
+    use SortsReportCategories;
+
     public Warehouse $warehouse;
     public $date;
     public $selected_category_id;
@@ -376,10 +379,10 @@ class Show extends Component
             return collect();
         }
 
-        return Item::where('item_category_id', $this->selected_category_id)
-            ->orderBy('weight', 'asc')
-            ->orderBy('name', 'asc')
-            ->get();
+        $cat = ItemCategory::find($this->selected_category_id);
+        $items = Item::where('item_category_id', $this->selected_category_id)->get();
+
+        return $cat ? $this->sortItems($items, $cat->name) : $items;
     }
 
     #[Computed]
