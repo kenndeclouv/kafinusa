@@ -1,11 +1,29 @@
-<div>
+@php
+    $pageIds = $this->orderBooks->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
+@endphp
+<div x-data="{
+        selected: @entangle('selected'),
+        pageIds: @js($pageIds),
+        get allChecked() {
+            return this.pageIds.length > 0 && this.pageIds.every(id => this.selected.map(String).includes(String(id)));
+        },
+        toggleAll() {
+            if (this.allChecked) {
+                this.selected = this.selected.map(String).filter(id => !this.pageIds.includes(id));
+            } else {
+                const set = new Set([...this.selected.map(String), ...this.pageIds]);
+                this.selected = Array.from(set);
+            }
+        }
+     }"
+     x-effect="pageIds = @js($pageIds)">
 
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
         <div>
             <flux:heading size="xl">Buku Order</flux:heading>
             <flux:subheading>Kelola buku order harian per pasar.</flux:subheading>
         </div>
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 w-full lg:w-auto mt-3 lg:mt-0">
+        <div class="flex flex-col lg:flex-row lg:flex-wrap lg:justify-end items-stretch lg:items-center gap-2.5 w-full lg:w-auto mt-3 lg:mt-0">
             <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pasar, sales, status..."
                 icon="magnifying-glass" class="w-full lg:w-64" />
             <div class="flex items-center gap-2 w-full lg:w-auto">
@@ -22,15 +40,15 @@
                 @endcan
             </div>
             @can('order_books:delete')
-                @if (count($selected) > 0)
-                    <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true" 
-                        title="Hapus {{ count($selected) }} Buku Order?" 
-                        description="Menghapus buku ini akan menghapus semua pesanan pelanggan di dalamnya. Tindakan ini tidak dapat dibatalkan.">
-                        <flux:button variant="danger" icon="trash" class="w-full lg:w-auto">
-                            Hapus ({{ count($selected) }})
+                <div x-show="selected.length > 0" x-cloak class="w-full lg:w-auto">
+                    <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true"
+                        title="Hapus Buku Order Terpilih?"
+                        description="Menghapus buku yang dipilih akan menghapus semua pesanan pelanggan di dalamnya. Tindakan ini tidak dapat dibatalkan.">
+                        <flux:button variant="danger" icon="trash" class="w-full lg:w-auto whitespace-nowrap">
+                            Hapus (<span x-text="selected.length"></span>)
                         </flux:button>
                     </x-delete-modal>
-                @endif
+                </div>
             @endcan
         </div>
     </div>
@@ -41,7 +59,7 @@
                 class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
                 <flux:table.columns>
                     <flux:table.column class="w-10">
-                        <x-checkbox wire:model.live="selectAll" id="checkbox-all" />
+                        <x-checkbox id="checkbox-all" x-bind:checked="allChecked" x-on:change="toggleAll()" />
                     </flux:table.column>
                     <flux:table.column sortable :sorted="$sortBy === 'book_date'" :direction="$sortDirection"
                         wire:click="sort('book_date')">Tanggal</flux:table.column>
@@ -60,11 +78,12 @@
                 <flux:table.rows>
                     @forelse ($this->orderBooks as $book)
                         <flux:table.row :key="$book->id"
-                            class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors {{ in_array($book->id, $selected) ? 'bg-zinc-50 dark:bg-zinc-800/50' : '' }}"
+                            class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+                            x-bind:class="selected.map(String).includes('{{ $book->id }}') ? 'bg-zinc-50 dark:bg-zinc-800/50' : ''"
                             x-on:click="Livewire.navigate('{{ route('order-books.show', $book->id) }}')">
                             
                             <flux:table.cell x-on:click.stop>
-                                <x-checkbox wire:model.live="selected" value="{{ $book->id }}" id="checkbox-{{ $book->id }}" />
+                                <x-checkbox x-model="selected" value="{{ $book->id }}" id="checkbox-{{ $book->id }}" />
                             </flux:table.cell>
 
                             <flux:table.cell>{{ $book->book_date->format('d M Y') }}</flux:table.cell>

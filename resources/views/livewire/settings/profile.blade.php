@@ -46,9 +46,9 @@
     <!-- Tabs Segmented Control -->
     <div class="flex justify-center mb-8" wire:ignore>
         <x-tabs active="profile" @tab-change="currentTab = $event.detail">
-            <x-tab value="profile">Profil</x-tab>
-            <x-tab value="security">Keamanan</x-tab>
-            <x-tab value="appearance">Tampilan</x-tab>
+            <button type="button" class="x-tabs-btn" data-tab="profile" @click="select('profile', $el)">Profil</button>
+            <button type="button" class="x-tabs-btn" data-tab="security" @click="select('security', $el)">Keamanan</button>
+            <button type="button" class="x-tabs-btn" data-tab="appearance" @click="select('appearance', $el)">Tampilan</button>
         </x-tabs>
     </div>
 

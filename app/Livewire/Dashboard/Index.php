@@ -236,6 +236,96 @@ class Index extends Component
     }
 
     #[Computed]
+    public function productionBalanceBreakdown(): array
+    {
+        if (!auth()->user()->can('productions:read') && !auth()->user()->can('order_books:read')) {
+            return ['lebih' => [], 'kurang' => [], 'seimbang' => []];
+        }
+
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_prod_balance_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $productions = \Illuminate\Support\Facades\DB::table('productions')
+                ->join('warehouses', 'warehouses.id', '=', 'productions.warehouse_id')
+                ->leftJoin('items as raw_items', 'raw_items.id', '=', 'productions.raw_item_id')
+                ->whereBetween('productions.date', [$startDate, $endDate])
+                ->selectRaw('productions.id, DATE(productions.date) as prod_date, productions.warehouse_id, warehouses.name as warehouse_name, COALESCE(productions.raw_quantity * raw_items.weight / 1000, 0) as bb_kg')
+                ->get();
+
+            if ($productions->isEmpty()) {
+                return ['lebih' => [], 'kurang' => [], 'seimbang' => []];
+            }
+
+            $prodIds = $productions->pluck('id')->all();
+
+            $resultRows = \Illuminate\Support\Facades\DB::table('production_results')
+                ->join('items', 'items.id', '=', 'production_results.item_id')
+                ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
+                ->whereIn('production_results.production_id', $prodIds)
+                ->selectRaw('production_results.production_id, item_categories.name as category_name, COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as bj_kg')
+                ->groupBy('production_results.production_id', 'item_categories.name')
+                ->get()
+                ->groupBy('production_id');
+
+            $grouped = [];
+
+            foreach ($productions as $p) {
+                $resList = $resultRows->get($p->id);
+                $catName = $resList && $resList->isNotEmpty() ? ($resList->first()->category_name ?? '-') : '-';
+                $bjKg = $resList ? (float) $resList->sum('bj_kg') : 0.0;
+                $bbKg = (float) $p->bb_kg;
+
+                if ($bjKg <= 0 && $bbKg <= 0) {
+                    continue;
+                }
+
+                $key = "{$p->prod_date}|{$p->warehouse_id}|{$catName}";
+                if (!isset($grouped[$key])) {
+                    $grouped[$key] = [
+                        'date' => $p->prod_date,
+                        'date_label' => \Carbon\Carbon::parse($p->prod_date)->translatedFormat('d M Y'),
+                        'warehouse_name' => $p->warehouse_name,
+                        'category_name' => $catName,
+                        'bj_kg' => 0.0,
+                        'bb_kg' => 0.0,
+                    ];
+                }
+
+                $grouped[$key]['bj_kg'] += $bjKg;
+                $grouped[$key]['bb_kg'] += $bbKg;
+            }
+
+            $lebih = [];
+            $kurang = [];
+            $seimbang = [];
+
+            foreach ($grouped as $row) {
+                $diff = round($row['bj_kg'] - $row['bb_kg'], 2);
+                $row['diff_kg'] = $diff;
+
+                if ($diff > 0.001) {
+                    $lebih[] = $row;
+                } elseif ($diff < -0.001) {
+                    $kurang[] = $row;
+                } else {
+                    $seimbang[] = $row;
+                }
+            }
+
+            usort($lebih, fn ($a, $b) => strcmp($b['date'], $a['date']));
+            usort($kurang, fn ($a, $b) => strcmp($b['date'], $a['date']));
+            usort($seimbang, fn ($a, $b) => strcmp($b['date'], $a['date']));
+
+            return [
+                'lebih' => $lebih,
+                'kurang' => $kurang,
+                'seimbang' => $seimbang,
+            ];
+        });
+    }
+
+    #[Computed]
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {

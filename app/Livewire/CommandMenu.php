@@ -103,6 +103,14 @@ class CommandMenu extends Component
                 'group' => 'Laporan',
             ],
             [
+                'label' => 'Min Plus Produksi',
+                'icon' => 'scale',
+                'route' => 'reports.production-balance',
+                'permission' => 'reports:daily-production',
+                'keywords' => 'rekap min plus produksi bj bb bahan jadi baku selisih',
+                'group' => 'Laporan',
+            ],
+            [
                 'label' => 'Rekap Petis',
                 'icon' => 'fire',
                 'route' => 'reports.petis-recap',

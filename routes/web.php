@@ -145,6 +145,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Reports
     Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('production-balance', \App\Livewire\Reports\ProductionBalance::class)->middleware('can:reports:daily-production')->name('production-balance');
         Route::get('daily-recap', \App\Livewire\Reports\DailyRecap::class)->middleware('can:reports:daily-recap')->name('daily-recap');
         Route::get('print-daily-recap', \App\Livewire\Reports\PrintDailyRecap::class)->middleware('can:reports:daily-recap')->name('print-daily-recap');
         Route::get('stock-circulation', \App\Livewire\Reports\StockCirculation::class)->middleware('can:reports:stock-circulation')->name('stock-circulation');

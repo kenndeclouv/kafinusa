@@ -78,13 +78,21 @@
 
                 @canany(['productions:read', 'order_books:read'])
                     <!-- Stat 2: Produksi Hari Ini -->
-                    <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                    <div
+                        x-on:click="$flux.modal('production-balance-modal').show()"
+                        role="button"
+                        tabindex="0"
+                        x-on:keydown.enter="$flux.modal('production-balance-modal').show()"
+                        class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 p-3 rounded-xl">
                                 <flux:icon.cube class="w-6 h-6" />
                             </div>
-                            <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi</p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi</p>
+                                    <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                </div>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                     {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
                             </div>
@@ -735,7 +743,7 @@
                         </a>
                     @endcan
                     @can('productions:read')
-                        <a href="{{ route('productions.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
+                        <button type="button" x-on:click="$flux.modal('production-balance-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.cube class="w-4 h-4" />
                             </div>
@@ -743,7 +751,7 @@
                                 <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Produksi</div>
                             </div>
-                        </a>
+                        </button>
                     @endcan
                     @can('daily_sales:read')
                         <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
@@ -1084,43 +1092,129 @@
     @endcan
 
     @canany(['stock_mutations:read', 'stock_mutations:read-global', 'order_books:read'])
-        @php $sd = $this->stockDiffBreakdown; @endphp
+        @php
+            $sd = $this->stockDiffBreakdown;
+            $sdPlus = array_values(array_filter($sd['items'], fn ($r) => $r['diff'] > 0));
+            $sdMinus = array_values(array_filter($sd['items'], fn ($r) => $r['diff'] < 0));
+        @endphp
         <flux:modal :closable="false" scroll="body" name="stock-diff-modal" class="md:max-w-lg !rounded-3xl">
-            <div class="space-y-4" x-data="{ copied: false, copyWa() { navigator.clipboard?.writeText(@js($sd['wa_text'])); this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <flux:heading size="lg">Detail Selisih Stok</flux:heading>
-                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {{ count($sd['items']) }} item berselisih (Gudang &minus; Buku)
-                        </p>
-                    </div>
-                    @if(count($sd['items']) > 0)
-                        <flux:button size="sm" variant="filled" icon="clipboard-document" x-on:click="copyWa()" class="shrink-0">
-                            <span x-text="copied ? 'Tersalin!' : 'Salin WA'"></span>
-                        </flux:button>
-                    @endif
+            <div class="space-y-4" x-data="{ sdTab: 'all' }">
+                <div>
+                    <flux:heading size="lg">Detail Selisih Stok</flux:heading>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {{ count($sd['items']) }} item berselisih (Gudang &minus; Buku)
+                    </p>
                 </div>
 
-                <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-0.5">
-                    @forelse($sd['items'] as $row)
-                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
-                                    {{ $row['item_name'] }}
+                @if(count($sd['items']) > 0)
+                    <x-tabs active="all" :full="true" @tab-change="sdTab = $event.detail">
+                        <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="all" @click="select('all', $el)">
+                            Semua ({{ count($sd['items']) }})
+                        </button>
+                        <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="plus" @click="select('plus', $el)">
+                            Plus ({{ count($sdPlus) }})
+                        </button>
+                        <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="minus" @click="select('minus', $el)">
+                            Minus ({{ count($sdMinus) }})
+                        </button>
+                    </x-tabs>
+                @endif
+
+                <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
+                    @foreach(['all' => $sd['items'], 'plus' => $sdPlus, 'minus' => $sdMinus] as $tabKey => $tabItems)
+                        <div x-show="sdTab === '{{ $tabKey }}'" x-cloak class="space-y-2">
+                            @forelse($tabItems as $row)
+                                <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                            {{ $row['item_name'] }}
+                                        </div>
+                                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                            {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; Buku {{ formatQuantity($row['book_stock']) }} &rarr; Gudang {{ formatQuantity($row['physical_stock']) }}
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 {{ $row['diff'] > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
+                                        {{ $row['diff_formatted'] }}
+                                    </span>
                                 </div>
-                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; Buku {{ formatQuantity($row['book_stock']) }} &rarr; Gudang {{ formatQuantity($row['physical_stock']) }}
+                            @empty
+                                <div class="py-10 text-center text-sm {{ $tabKey === 'all' ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-zinc-500 dark:text-zinc-400' }}">
+                                    {{ $tabKey === 'all' ? 'Semua stok sesuai — tidak ada selisih!' : 'Tidak ada item selisih pada kategori ini.' }}
                                 </div>
-                            </div>
-                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 {{ $row['diff'] > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
-                                {{ $row['diff_formatted'] }}
-                            </span>
+                            @endforelse
                         </div>
-                    @empty
-                        <div class="py-10 text-center text-sm text-emerald-600 dark:text-emerald-400 font-medium">
-                            Semua stok sesuai — tidak ada selisih!
+                    @endforeach
+                </div>
+
+                <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcanany
+
+    @canany(['productions:read', 'order_books:read'])
+        @php
+            $pb = $this->productionBalanceBreakdown;
+            $pbRangeLabel = $this->marketTargets['range_label'] ?? '';
+        @endphp
+        <flux:modal :closable="false" scroll="body" name="production-balance-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4" x-data="{ pbTab: 'lebih' }">
+                <div>
+                    <flux:heading size="lg">Rekap BJ vs BB Produksi</flux:heading>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {{ $pbRangeLabel }} &bull; Perbandingan Bahan Jadi (BJ) terhadap Bahan Baku (BB)
+                    </p>
+                </div>
+
+                <x-tabs active="lebih" :full="true" @tab-change="pbTab = $event.detail">
+                    <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="lebih" @click="select('lebih', $el)">
+                        Lebih ({{ count($pb['lebih']) }})
+                    </button>
+                    <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="kurang" @click="select('kurang', $el)">
+                        Kurang ({{ count($pb['kurang']) }})
+                    </button>
+                    <button type="button" class="x-tabs-btn !py-1.5 !text-xs" data-tab="seimbang" @click="select('seimbang', $el)">
+                        Seimbang ({{ count($pb['seimbang']) }})
+                    </button>
+                </x-tabs>
+
+                <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
+                    @foreach(['lebih', 'kurang', 'seimbang'] as $tabKey)
+                        <div x-show="pbTab === '{{ $tabKey }}'" x-cloak class="space-y-2">
+                            @forelse($pb[$tabKey] as $row)
+                                <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                            {{ $row['category_name'] }} &bull; {{ $row['warehouse_name'] }}
+                                        </div>
+                                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                            {{ $row['date_label'] }} &bull; BJ {{ number_format($row['bj_kg'], 0, ',', '.') }} kg &bull; BB {{ number_format($row['bb_kg'], 0, ',', '.') }} kg
+                                        </div>
+                                    </div>
+                                    @if($tabKey === 'lebih')
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                            +{{ number_format($row['diff_kg'], 0, ',', '.') }} kg
+                                        </span>
+                                    @elseif($tabKey === 'kurang')
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                                            {{ number_format($row['diff_kg'], 0, ',', '.') }} kg
+                                        </span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                                            Seimbang
+                                        </span>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                    Tidak ada data produksi kategori ini pada periode terpilih.
+                                </div>
+                            @endforelse
                         </div>
-                    @endforelse
+                    @endforeach
                 </div>
 
                 <div class="pt-1 flex justify-end">

@@ -100,6 +100,14 @@ select:focus[data-flux-control] {
     z-index: 400 !important;
 }
 
+@media (min-width: 1024px) {
+    [data-flux-sidebar] {
+        top: 0 !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+    }
+}
+
 /* Smooth signature curve for custom searchable-select popover */
 .ss-dropdown-popover {
     opacity: 0;

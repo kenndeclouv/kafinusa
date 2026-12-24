@@ -102,6 +102,92 @@ class GlobalRecap extends Component
         ];
     }
 
+    #[Computed]
+    public function balanceMatrix(): array
+    {
+        if (!$this->selected_category_id || !$this->date) {
+            return ['days' => 30, 'month_label' => '', 'rows' => [], 'total_bj' => 0, 'total_bb' => 0, 'total_diff' => 0];
+        }
+
+        $dt = \Carbon\Carbon::parse($this->date)->startOfMonth();
+        $daysInMonth = $dt->daysInMonth;
+        $startDate = $dt->format('Y-m-d');
+        $endDate = $dt->copy()->endOfMonth()->format('Y-m-d');
+        $monthLabel = $dt->translatedFormat('F Y');
+        $catId = (int) $this->selected_category_id;
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("prod_global_balance_{$dt->format('Y-m')}_{$catId}_v{$v}", function () use ($startDate, $endDate, $daysInMonth, $monthLabel, $catId) {
+            $productions = DB::table('productions')
+                ->leftJoin('items as raw_items', 'raw_items.id', '=', 'productions.raw_item_id')
+                ->leftJoin('item_categories as raw_cats', 'raw_cats.id', '=', 'raw_items.item_category_id')
+                ->where('productions.item_category_id', $catId)
+                ->whereBetween('productions.date', [$startDate, $endDate])
+                ->selectRaw('productions.id, DAY(productions.date) as day_num, raw_cats.name as raw_cat_name, raw_items.name as raw_item_name, COALESCE(productions.raw_quantity * raw_items.weight / 1000, 0) as bb_kg')
+                ->get();
+
+            $bjByDay = [];
+            $bbByDay = [];
+            $rawNamesByDay = [];
+
+            if ($productions->isNotEmpty()) {
+                $prodIds = $productions->pluck('id')->all();
+
+                $resRows = DB::table('production_results')
+                    ->join('items', 'items.id', '=', 'production_results.item_id')
+                    ->whereIn('production_results.production_id', $prodIds)
+                    ->selectRaw('production_results.production_id, COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as bj_kg')
+                    ->groupBy('production_results.production_id')
+                    ->pluck('bj_kg', 'production_id');
+
+                foreach ($productions as $p) {
+                    $d = (int) $p->day_num;
+                    $bjVal = (float) ($resRows[$p->id] ?? 0);
+                    $bbVal = (float) $p->bb_kg;
+                    $bjByDay[$d] = ($bjByDay[$d] ?? 0) + $bjVal;
+                    $bbByDay[$d] = ($bbByDay[$d] ?? 0) + $bbVal;
+
+                    if (($bbVal > 0 || $bjVal > 0) && $p->raw_item_name) {
+                        $label = trim(($p->raw_cat_name ? $p->raw_cat_name . ' ' : '') . $p->raw_item_name);
+                        if (!isset($rawNamesByDay[$d])) {
+                            $rawNamesByDay[$d] = [];
+                        }
+                        if (!in_array($label, $rawNamesByDay[$d], true)) {
+                            $rawNamesByDay[$d][] = $label;
+                        }
+                    }
+                }
+            }
+
+            $rows = [];
+            $totBj = 0.0;
+            $totBb = 0.0;
+            for ($d = 1; $d <= $daysInMonth; $d++) {
+                $bj = round((float) ($bjByDay[$d] ?? 0), 2);
+                $bb = round((float) ($bbByDay[$d] ?? 0), 2);
+                $diff = round($bj - $bb, 2);
+                $rows[$d] = [
+                    'raw_names' => !empty($rawNamesByDay[$d]) ? implode(', ', $rawNamesByDay[$d]) : '-',
+                    'bj' => $bj,
+                    'bb' => $bb,
+                    'diff' => $diff,
+                    'has_data' => ($bj > 0 || $bb > 0),
+                ];
+                $totBj += $bj;
+                $totBb += $bb;
+            }
+
+            return [
+                'days' => $daysInMonth,
+                'month_label' => $monthLabel,
+                'rows' => $rows,
+                'total_bj' => round($totBj, 2),
+                'total_bb' => round($totBb, 2),
+                'total_diff' => round($totBj - $totBb, 2),
+            ];
+        });
+    }
+
     public function render()
     {
         return view('livewire.productions.global-recap')
