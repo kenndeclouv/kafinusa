@@ -123,12 +123,12 @@
                                     <td rowspan="{{ count($grid) }}" style="border: 1px solid #000; padding: 6px; vertical-align: top; width: 220px;">
                                         <table style="width: 100%; border: none; text-align: left; font-size: 13px; font-weight: 600;">
                                             <tr>
-                                                <td style="width: 25px;">L</td>
+                                                <td style="width: 30px;">BJ</td>
                                                 <td style="width: 15px; text-align: center;">=</td>
                                                 <td>{{ $this->formatQty($this->summary['L']) }}</td>
                                             </tr>
                                             <tr>
-                                                <td>P</td>
+                                                <td>BB</td>
                                                 <td style="text-align: center;">=</td>
                                                 <td style="white-space: nowrap;">
                                                     {{ $this->formatQty($this->summary['P']) }}

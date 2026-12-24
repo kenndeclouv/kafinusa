@@ -101,14 +101,14 @@
                                     @if($loop->first)
                                         <td rowspan="{{ count($grid) }}" class="p-4 align-top border-l border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 min-w-[200px] w-[240px]">
                                             <div class="flex flex-col gap-1.5 font-medium text-[15px] tracking-tight text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
-                                                <div class="flex items-center">
-                                                    <span class="w-8 shrink-0">L</span>
+                                                <div class="flex items-center" title="Bahan Jadi">
+                                                    <span class="w-8 shrink-0">BJ</span>
                                                     <span class="w-4 text-center">=</span>
                                                     <span class="ml-2 flex-1">{{ $this->formatQty($this->summary['L']) }} kg</span>
                                                 </div>
                                                 
-                                                <div class="flex items-center">
-                                                    <span class="w-8 shrink-0">P</span>
+                                                <div class="flex items-center" title="Bahan Baku">
+                                                    <span class="w-8 shrink-0">BB</span>
                                                     <span class="w-4 text-center">=</span>
                                                     <span class="ml-2 flex-1">{{ $this->formatQty($this->summary['P']) }} kg</span>
                                                 </div>
