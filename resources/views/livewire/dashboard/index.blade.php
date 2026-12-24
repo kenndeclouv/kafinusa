@@ -154,13 +154,21 @@
                 @canany(['stock_mutations:read', 'stock_mutations:read-global', 'order_books:read'])
                     <!-- Stat 6: Selisih Stok (Gudang - Buku) -->
                     @php $sDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                    <div class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                    <div
+                        x-on:click="$flux.modal('stock-diff-modal').show()"
+                        role="button"
+                        tabindex="0"
+                        x-on:keydown.enter="$flux.modal('stock-diff-modal').show()"
+                        class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="{{ $sDiff == 0 ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400' }} p-3 rounded-xl">
                                 <flux:icon.arrows-right-left class="w-6 h-6" />
                             </div>
-                            <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Selisih Stok (Gudang - Buku)</p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Selisih Stok (Gudang - Buku)</p>
+                                    <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                </div>
                                 <h3 class="text-2xl font-bold {{ $sDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($sDiff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
                                     {{ $sDiff > 0 ? '+' : '' }}{{ formatQuantity($sDiff) }}
                                 </h3>
@@ -750,7 +758,7 @@
                     @endcan
                     @canany(['stock_mutations:read', 'stock_mutations:read-global'])
                         @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                        <a href="{{ route('stock-mutations.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.arrows-right-left class="w-4 h-4" />
                             </div>
@@ -760,7 +768,7 @@
                                 </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Selisih Stok</div>
                             </div>
-                        </a>
+                        </button>
                     @endcanany
                 </div>
             </div>
@@ -1074,4 +1082,53 @@
             </div>
         </flux:modal>
     @endcan
+
+    @canany(['stock_mutations:read', 'stock_mutations:read-global', 'order_books:read'])
+        @php $sd = $this->stockDiffBreakdown; @endphp
+        <flux:modal :closable="false" scroll="body" name="stock-diff-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4" x-data="{ copied: false, copyWa() { navigator.clipboard?.writeText(@js($sd['wa_text'])); this.copied = true; setTimeout(() => this.copied = false, 2000); } }">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Selisih Stok</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ count($sd['items']) }} item berselisih (Gudang &minus; Buku)
+                        </p>
+                    </div>
+                    @if(count($sd['items']) > 0)
+                        <flux:button size="sm" variant="filled" icon="clipboard-document" x-on:click="copyWa()" class="shrink-0">
+                            <span x-text="copied ? 'Tersalin!' : 'Salin WA'"></span>
+                        </flux:button>
+                    @endif
+                </div>
+
+                <div class="space-y-2 max-h-[60vh] overflow-y-auto pr-0.5">
+                    @forelse($sd['items'] as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['warehouse_name'] }} &bull; Buku {{ formatQuantity($row['book_stock']) }} &rarr; Gudang {{ formatQuantity($row['physical_stock']) }}
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 {{ $row['diff'] > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
+                                {{ $row['diff_formatted'] }}
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+                            Semua stok sesuai — tidak ada selisih!
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcanany
 </div>

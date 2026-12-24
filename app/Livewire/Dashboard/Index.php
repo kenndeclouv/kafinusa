@@ -173,6 +173,62 @@ class Index extends Component
     }
 
     #[Computed]
+    public function stockDiffBreakdown(): array
+    {
+        if (!auth()->user()->can('stock_mutations:read') && !auth()->user()->can('stock_mutations:read-global') && !auth()->user()->can('order_books:read')) {
+            return ['items' => [], 'total_diff' => 0, 'wa_text' => ''];
+        }
+
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_stock_diff_breakdown_v{$v}", function () {
+            $rows = \Illuminate\Support\Facades\DB::table('warehouse_stocks')
+                ->join('warehouses', 'warehouses.id', '=', 'warehouse_stocks.warehouse_id')
+                ->join('items', 'items.id', '=', 'warehouse_stocks.item_id')
+                ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
+                ->whereRaw('(warehouse_stocks.physical_stock - warehouse_stocks.current_stock) != 0')
+                ->selectRaw('
+                    warehouses.id as warehouse_id,
+                    warehouses.name as warehouse_name,
+                    items.name as item_name,
+                    item_categories.name as category_name,
+                    warehouse_stocks.current_stock as book_stock,
+                    warehouse_stocks.physical_stock as physical_stock,
+                    (warehouse_stocks.physical_stock - warehouse_stocks.current_stock) as diff
+                ')
+                ->orderByRaw('ABS(warehouse_stocks.physical_stock - warehouse_stocks.current_stock) DESC')
+                ->get();
+
+            $items = [];
+            $totalDiff = 0.0;
+            $waLines = [];
+
+            foreach ($rows as $r) {
+                $diff = (float) $r->diff;
+                $sign = $diff > 0 ? '+' : '';
+                $formattedDiff = $sign . formatQuantity($diff);
+                $items[] = [
+                    'warehouse_name' => $r->warehouse_name,
+                    'item_name' => $r->item_name,
+                    'category_name' => $r->category_name ?? '-',
+                    'book_stock' => (float) $r->book_stock,
+                    'physical_stock' => (float) $r->physical_stock,
+                    'diff' => $diff,
+                    'diff_formatted' => $formattedDiff,
+                ];
+                $totalDiff += $diff;
+                $waLines[] = "{$r->item_name} = {$formattedDiff} ({$r->warehouse_name})";
+            }
+
+            return [
+                'items' => $items,
+                'total_diff' => $totalDiff,
+                'wa_text' => implode("\n", $waLines),
+            ];
+        });
+    }
+
+    #[Computed]
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {
