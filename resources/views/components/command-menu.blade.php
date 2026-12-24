@@ -2,19 +2,19 @@
     x-data="{
         open: false,
         search: '',
-        selectedIndex: 0,
+        selectedKey: '',
         hasResults: true,
         updateResults() {
             const q = this.search.trim().toLowerCase();
-            if (!q) {
-                this.hasResults = true;
-                return;
-            }
-            const items = this.$el.querySelectorAll('.command-item');
-            this.hasResults = Array.from(items).some(el => (el.dataset.search || '').includes(q));
+            const items = Array.from(this.$el.querySelectorAll('.command-item'));
+            const matched = !q ? items : items.filter(el => (el.dataset.search || '').includes(q));
+            this.hasResults = matched.length > 0;
+            this.selectedKey = matched.length ? matched[0].dataset.key : '';
         },
-        visibleItems() {
-            return Array.from(this.$el.querySelectorAll('.command-item')).filter(el => el.offsetParent !== null);
+        matchedItems() {
+            const q = this.search.trim().toLowerCase();
+            const items = Array.from(this.$el.querySelectorAll('.command-item'));
+            return !q ? items : items.filter(el => (el.dataset.search || '').includes(q));
         },
         groupHasMatch(groupEl) {
             const q = this.search.trim().toLowerCase();
@@ -25,15 +25,13 @@
             this.$watch('open', value => {
                 if (value) {
                     this.search = '';
-                    this.selectedIndex = 0;
-                    this.hasResults = true;
                     this.$nextTick(() => {
+                        this.updateResults();
                         this.$refs.searchInput?.focus();
                     });
                 }
             });
             this.$watch('search', () => {
-                this.selectedIndex = 0;
                 this.updateResults();
             });
 
@@ -45,26 +43,26 @@
             });
         },
         navigate(direction) {
-            const items = this.visibleItems();
+            const items = this.matchedItems();
             if (!items.length) return;
+            let idx = items.findIndex(el => el.dataset.key === this.selectedKey);
+            if (idx === -1) idx = 0;
             if (direction === 'down') {
-                this.selectedIndex = (this.selectedIndex + 1) % items.length;
+                idx = (idx + 1) % items.length;
             } else if (direction === 'up') {
-                this.selectedIndex = (this.selectedIndex - 1 + items.length) % items.length;
+                idx = (idx - 1 + items.length) % items.length;
             }
+            this.selectedKey = items[idx].dataset.key;
             this.$nextTick(() => {
-                items[this.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+                items[idx]?.scrollIntoView({ block: 'nearest' });
             });
         },
         selectItem() {
-            const items = this.visibleItems();
-            if (items[this.selectedIndex]) {
-                items[this.selectedIndex].click();
+            const items = this.matchedItems();
+            const active = items.find(el => el.dataset.key === this.selectedKey) || items[0];
+            if (active) {
+                active.click();
             }
-        },
-        isItemSelected(el) {
-            const items = this.visibleItems();
-            return items[this.selectedIndex] === el;
         }
     }"
     @open-command-menu.window="open = true"
@@ -130,9 +128,11 @@
                         <div class="space-y-1">
                             @foreach($items as $item)
                                 @php
+                                    $itemKey = md5($group . '|' . ($item['route'] ?? 'calc') . '|' . $item['label']);
                                     $searchText = mb_strtolower($item['label'] . ' ' . $group . ' ' . ($item['keywords'] ?? ''));
                                 @endphp
                                 <a
+                                    data-key="{{ $itemKey }}"
                                     data-search="{{ $searchText }}"
                                     x-show="!search.trim() || $el.dataset.search.includes(search.trim().toLowerCase())"
                                     @if($item['route'])
@@ -143,18 +143,18 @@
                                         @click.prevent="$dispatch('modal-show', { name: 'calculator' }); open = false;"
                                     @endif
                                     class="command-item flex items-center gap-3 px-3 py-3 rounded-lg text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer transition-colors"
-                                    :class="{ 'bg-accent/10 text-accent': isItemSelected($el) }"
-                                    @mouseenter="selectedIndex = visibleItems().indexOf($el)"
+                                    :class="{ 'bg-accent/10 text-accent': selectedKey === '{{ $itemKey }}' }"
+                                    @mouseenter="selectedKey = '{{ $itemKey }}'"
                                     @click="open = false"
                                 >
                                     <div class="flex items-center justify-center w-8 h-8 rounded-md bg-zinc-100 dark:bg-white/5"
-                                         :class="{ 'bg-accent/20': isItemSelected($el) }">
+                                         :class="{ 'bg-accent/20': selectedKey === '{{ $itemKey }}' }">
                                         <flux:icon :name="$item['icon']" class="w-5 h-5" />
                                     </div>
                                     <span class="font-medium">{{ $item['label'] }}</span>
 
                                     <!-- Enter icon indicator -->
-                                    <span x-show="isItemSelected($el)" class="ml-auto text-xs text-accent flex items-center gap-1" style="display: none;">
+                                    <span x-show="selectedKey === '{{ $itemKey }}'" class="ml-auto text-xs text-accent flex items-center gap-1" style="display: none;">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
                                     </span>
                                 </a>

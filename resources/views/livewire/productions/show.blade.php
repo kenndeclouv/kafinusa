@@ -1,4 +1,39 @@
-<div class="space-y-4">
+@php
+    $hasMissingRaw = $selected_category_id && collect($grid)->contains(function ($row) {
+        $resTotal = collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0));
+        $rawQty = (float) ($row['raw_quantity'] ?? 0);
+        return $resTotal > 0 && $rawQty <= 0;
+    });
+@endphp
+
+<div class="space-y-4"
+     data-missing-raw="{{ $hasMissingRaw ? '1' : '0' }}"
+     x-data="{
+        isBlocked() {
+            return this.$el.dataset.missingRaw === '1';
+        },
+        init() {
+            this._onBeforeUnload = (e) => {
+                if (this.isBlocked()) {
+                    e.preventDefault();
+                    e.returnValue = '';
+                }
+            };
+            this._onNavigate = (e) => {
+                if (!this.isBlocked()) return;
+                e.preventDefault();
+                // Pastikan global loading spinner langsung mati saat navigasi dibatalkan
+                document.dispatchEvent(new CustomEvent('livewire:navigated'));
+                $flux.modal('missing-raw-modal').show();
+            };
+            window.addEventListener('beforeunload', this._onBeforeUnload);
+            document.addEventListener('livewire:navigate', this._onNavigate);
+            this.$cleanup?.(() => {
+                window.removeEventListener('beforeunload', this._onBeforeUnload);
+                document.removeEventListener('livewire:navigate', this._onNavigate);
+            });
+        }
+     }">
     <!-- Compact Header (sama dengan Stok Gudang) -->
     <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -92,10 +127,19 @@
                                         <x-searchable-select wire:model.live="grid.{{ $teamId }}.raw_item_id" :options="$this->raw_items->mapWithKeys(fn($i) => [$i->id => ($i->category?->name ?? '') . ' ' . $i->name])" size="sm" placeholder="Pilih..." />
                                     </td>
                                     
-                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 bg-accent/5">
+                                    @php
+                                        $rowResTotal = collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0));
+                                        $rowMissingRaw = $rowResTotal > 0 && (float) ($row['raw_quantity'] ?? 0) <= 0;
+                                    @endphp
+                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 {{ $rowMissingRaw ? 'bg-rose-500/10 ring-1 ring-inset ring-rose-500/50' : 'bg-accent/5' }}">
                                         <div class="w-[100px] mx-auto">
                                             <x-stepper step="1" min="0" variant="inside" wire:key="raw-{{ $teamId }}" wire:model.live.blur="grid.{{ $teamId }}.raw_quantity" />
                                         </div>
+                                        @if($rowMissingRaw)
+                                            <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 text-center mt-0.5">
+                                                Wajib diisi
+                                            </div>
+                                        @endif
                                     </td>
                                     
                                     @if($loop->first)
@@ -150,4 +194,23 @@
             </div>
         </div>
     @endif
+
+    <flux:modal :closable="false" scroll="body" name="missing-raw-modal" class="md:w-96 !rounded-3xl">
+        <div class="space-y-4 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
+                <flux:icon.exclamation-triangle class="w-6 h-6" />
+            </div>
+            <div>
+                <flux:heading size="lg">TTL Bahan Belum Diisi!</flux:heading>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1.5">
+                    Ada baris produksi yang sudah diisi hasilnya (<strong>BJ</strong>), tetapi kolom <strong>TTL BAHAN (BB)</strong> masih kosong. Lengkapi terlebih dahulu sebelum keluar.
+                </p>
+            </div>
+            <div class="pt-2">
+                <flux:modal.close>
+                    <flux:button variant="primary" class="w-full !rounded-full">Mengerti, Isi Sekarang</flux:button>
+                </flux:modal.close>
+            </div>
+        </div>
+    </flux:modal>
 </div>

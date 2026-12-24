@@ -115,7 +115,7 @@
                             tabindex="0"
                             x-on:keydown.enter="$flux.modal('tonase-breakdown-modal').show()"
                         @endcan
-                        class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm @can('order_books:read') cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-colors group @endcan">
+                        class="bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm @can('order_books:read') cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group @endcan">
                         <div class="flex items-center gap-4">
                             <div
                                 class="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-3 rounded-xl">

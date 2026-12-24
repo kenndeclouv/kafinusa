@@ -7,7 +7,7 @@
     </div>
 
     <a wire:key="ds-warehouse-global" href="{{ route('daily-sales.global') }}" wire:navigate class="block mb-5">
-        <flux:card class="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/[0.06] hover:border-emerald-500 hover:shadow-md relative overflow-hidden group cursor-pointer transition-[border-color,box-shadow]">
+        <flux:card class="border-emerald-500/30 bg-emerald-50/40 dark:bg-emerald-500/[0.06] hover:border-emerald-500 hover:shadow-md relative overflow-hidden group cursor-pointer transition-[box-shadow]">
             <div class="absolute right-0 top-1/2 -translate-y-1/2 -mr-6 text-emerald-500/10 pointer-events-none group-hover:scale-110 transition-transform duration-300">
                 <flux:icon.globe-alt class="w-40 h-40" />
             </div>

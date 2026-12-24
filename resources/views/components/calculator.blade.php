@@ -15,6 +15,8 @@
     waitingForOperand: false,
     fromUnit: 'l',
     toUnit: 'ml',
+    showHistory: false,
+    history: JSON.parse(localStorage.getItem('calc_history') || '[]'),
 
     unitDefs: {
         volume: {
@@ -48,6 +50,24 @@
         this.$watch('showCalculator', val => localStorage.setItem('calc_show', val));
         this.$watch('x', val => localStorage.setItem('calc_x', val));
         this.$watch('y', val => localStorage.setItem('calc_y', val));
+        this.$watch('history', val => localStorage.setItem('calc_history', JSON.stringify(val)));
+    },
+
+    pushHistory(expr, result) {
+        if (!expr || result === 'Error') return;
+        this.history.unshift({ expr, result, ts: Date.now() });
+        if (this.history.length > 30) this.history = this.history.slice(0, 30);
+    },
+
+    clearHistory() {
+        this.history = [];
+    },
+
+    useHistory(item) {
+        this.display = String(item.result);
+        this.equation = '';
+        this.waitingForOperand = true;
+        this.showHistory = false;
     },
 
     get modeTitle() {
@@ -125,6 +145,7 @@
         const res = this.compute(this.prevValue, current, this.operator);
         this.equation = `${this.formatNum(this.prevValue)} ${sym} ${this.formatNum(current)} =`;
         this.display = this.formatNum(res);
+        this.pushHistory(this.equation, this.display);
         this.prevValue = null;
         this.operator = null;
         this.waitingForOperand = true;
@@ -216,13 +237,43 @@
                     <flux:icon.calculator class="w-4 h-4" />
                     <span class="font-medium text-xs">Calculator</span>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex gap-1">
+                    <button type="button" @click="showHistory = !showHistory" title="Riwayat"
+                        class="text-zinc-500 dark:text-zinc-400 hover:bg-black/10 dark:hover:bg-white/10 p-1 rounded-sm transition-colors"
+                        :class="showHistory ? 'bg-black/10 dark:bg-white/10 text-accent' : ''">
+                        <flux:icon.clock class="w-4 h-4" />
+                    </button>
                     <button type="button" @click="showCalculator = false"
                         class="text-zinc-500 dark:text-zinc-400 hover:bg-red-500 hover:text-white dark:hover:text-white p-1 rounded-sm transition-colors">
                         <flux:icon.x-mark class="w-4 h-4" />
                     </button>
                 </div>
             </div>
+
+            <!-- History Panel (localStorage) -->
+            <div x-show="showHistory" x-cloak class="px-3 pb-3 max-h-[340px] flex flex-col gap-2">
+                <div class="flex items-center justify-between px-1">
+                    <span class="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Riwayat</span>
+                    <button type="button" x-show="history.length > 0" @click="clearHistory()"
+                        class="text-xs text-rose-500 hover:text-rose-400 font-medium cursor-pointer">
+                        Hapus Semua
+                    </button>
+                </div>
+                <div class="overflow-y-auto space-y-1 pr-0.5 max-h-[280px]">
+                    <template x-if="history.length === 0">
+                        <div class="py-10 text-center text-xs text-zinc-400">Belum ada riwayat perhitungan.</div>
+                    </template>
+                    <template x-for="item in history" :key="item.ts + item.expr">
+                        <button type="button" @click="useHistory(item)"
+                            class="w-full text-right px-3 py-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer">
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate" x-text="item.expr"></div>
+                            <div class="text-lg font-semibold text-zinc-900 dark:text-white font-mono" x-text="item.result"></div>
+                        </button>
+                    </template>
+                </div>
+            </div>
+
+            <div x-show="!showHistory">
 
             <!-- Mode -->
             <div class="px-3 py-1 flex items-center justify-between">
@@ -412,6 +463,7 @@
                     </div>
                 </div>
             </template>
+            </div>
         </div>
     </div>
 </div>
