@@ -90,9 +90,10 @@ class Index extends Component
         }
 
         if ($user->can('stock_mutations:read') || $user->can('stock_mutations:read-global') || $user->can('order_books:read')) {
-            $stats['stock_diff_pcs'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_stock_diff_pcs_v{$v}", function () {
-                return (float) \Illuminate\Support\Facades\DB::table('warehouse_stocks')
-                    ->selectRaw('COALESCE(SUM(physical_stock - current_stock), 0) as diff_total')
+            $stats['stock_diff_pcs'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_stock_diff_pcs_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                return (float) \Illuminate\Support\Facades\DB::table('stock_opnames')
+                    ->whereBetween('date', [$startDate, $endDate])
+                    ->selectRaw('COALESCE(SUM(actual_stock - system_stock), 0) as diff_total')
                     ->value('diff_total');
             });
         }
@@ -179,24 +180,28 @@ class Index extends Component
             return ['items' => [], 'total_diff' => 0, 'wa_text' => ''];
         }
 
+        [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_stock_diff_breakdown_v{$v}", function () {
-            $rows = \Illuminate\Support\Facades\DB::table('warehouse_stocks')
-                ->join('warehouses', 'warehouses.id', '=', 'warehouse_stocks.warehouse_id')
-                ->join('items', 'items.id', '=', 'warehouse_stocks.item_id')
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_stock_diff_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $rows = \Illuminate\Support\Facades\DB::table('stock_opnames')
+                ->join('warehouses', 'warehouses.id', '=', 'stock_opnames.warehouse_id')
+                ->join('items', 'items.id', '=', 'stock_opnames.item_id')
                 ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
-                ->whereRaw('(warehouse_stocks.physical_stock - warehouse_stocks.current_stock) != 0')
+                ->whereBetween('stock_opnames.date', [$startDate, $endDate])
+                ->whereRaw('(stock_opnames.actual_stock - stock_opnames.system_stock) != 0')
                 ->selectRaw('
+                    stock_opnames.date as opname_date,
                     warehouses.id as warehouse_id,
                     warehouses.name as warehouse_name,
                     items.name as item_name,
                     item_categories.name as category_name,
-                    warehouse_stocks.current_stock as book_stock,
-                    warehouse_stocks.physical_stock as physical_stock,
-                    (warehouse_stocks.physical_stock - warehouse_stocks.current_stock) as diff
+                    stock_opnames.system_stock as book_stock,
+                    stock_opnames.actual_stock as physical_stock,
+                    (stock_opnames.actual_stock - stock_opnames.system_stock) as diff
                 ')
-                ->orderByRaw('ABS(warehouse_stocks.physical_stock - warehouse_stocks.current_stock) DESC')
+                ->orderByDesc('stock_opnames.date')
+                ->orderByRaw('ABS(stock_opnames.actual_stock - stock_opnames.system_stock) DESC')
                 ->get();
 
             $items = [];
@@ -207,7 +212,9 @@ class Index extends Component
                 $diff = (float) $r->diff;
                 $sign = $diff > 0 ? '+' : '';
                 $formattedDiff = $sign . formatQuantity($diff);
+                $dateLabel = \Carbon\Carbon::parse($r->opname_date)->translatedFormat('d M');
                 $items[] = [
+                    'date_label' => $dateLabel,
                     'warehouse_name' => $r->warehouse_name,
                     'item_name' => $r->item_name,
                     'category_name' => $r->category_name ?? '-',

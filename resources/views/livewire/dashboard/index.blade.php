@@ -456,7 +456,7 @@
                         besok.</p>
                 </div>
                 @canany(['order_books:read', 'order_books:read-self'])
-                    <a class="mt-4 lg:mt-0 text-sm font-semibold text-accent hover:text-accent/80 transition-colors"
+                    <a class="mt-4 lg:mt-0 text-sm font-semibold text-accent hover:text-accent/80"
                         href="{{ route('order-books.index') }}" wire:navigate>Lihat Semua Riwayat</a>
                 @endcanany
             </div>
@@ -673,7 +673,7 @@
 
                         <!-- Action Button -->
                         <a href="{{ route('order-books.show', $book->id) }}" wire:navigate
-                            class="w-full py-3.5 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 transition-colors active:scale-[0.98] shadow-sm">
+                            class="w-full py-3.5 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm">
                             Buka Tugas
                         </a>
                     </div>
@@ -724,7 +724,7 @@
                 </div>
                 <div class="grid grid-cols-2 divide-x divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
                     @can('order_books:read')
-                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.shopping-bag class="w-4 h-4" />
                             </div>
@@ -735,7 +735,7 @@
                         </a>
                     @endcan
                     @can('productions:read')
-                        <a href="{{ route('productions.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                        <a href="{{ route('productions.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.cube class="w-4 h-4" />
                             </div>
@@ -746,7 +746,7 @@
                         </a>
                     @endcan
                     @can('daily_sales:read')
-                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors">
+                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
@@ -758,7 +758,7 @@
                     @endcan
                     @canany(['stock_mutations:read', 'stock_mutations:read-global'])
                         @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 transition-colors cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.arrows-right-left class="w-4 h-4" />
                             </div>
@@ -1109,7 +1109,7 @@
                                     {{ $row['item_name'] }}
                                 </div>
                                 <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                                    {{ $row['warehouse_name'] }} &bull; Buku {{ formatQuantity($row['book_stock']) }} &rarr; Gudang {{ formatQuantity($row['physical_stock']) }}
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; Buku {{ formatQuantity($row['book_stock']) }} &rarr; Gudang {{ formatQuantity($row['physical_stock']) }}
                                 </div>
                             </div>
                             <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 {{ $row['diff'] > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400' }}">
