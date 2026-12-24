@@ -146,7 +146,18 @@
                                 {{ $d }}
                             </td>
                             <td class="px-3 py-2 text-left font-sans text-[11px] border-r border-zinc-200 dark:border-white/10 {{ $r['has_data'] ? 'text-zinc-700 dark:text-zinc-300 font-medium' : 'text-zinc-300 dark:text-zinc-700' }}">
-                                {{ $r['has_data'] ? $r['raw_names'] : '-' }}
+                                @if ($r['has_data'] && !empty($r['raw_list']))
+                                    <div class="space-y-0.5">
+                                        @foreach ($r['raw_list'] as $ri)
+                                            <div class="whitespace-nowrap">
+                                                <span>{{ $ri['name'] }}</span>
+                                                <span class="text-zinc-400 font-mono">({{ number_format($ri['kg'], 0, ',', '.') }} kg)</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    -
+                                @endif
                             </td>
                             <td class="px-3 py-2 border-r border-zinc-200 dark:border-white/10 {{ $r['has_data'] ? 'text-zinc-900 dark:text-zinc-100 font-medium' : 'text-zinc-300 dark:text-zinc-700' }}">
                                 {{ $r['has_data'] ? number_format($r['bj'], 0, ',', '.') : '-' }}

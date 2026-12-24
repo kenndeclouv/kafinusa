@@ -8,7 +8,7 @@
             display: inline-flex;
             align-items: center;
             padding: 3px;
-            border-radius: var(--radius-xl);
+            border-radius: 100px;
             background: rgba(0, 0, 0, 0.07);
             border: 1px solid rgba(0, 0, 0, 0.09);
         }
@@ -33,7 +33,7 @@
             top: 3px;
             bottom: 3px;
             left: 0;
-            border-radius: var(--radius-xl);
+            border-radius: 100px;
             pointer-events: none;
             z-index: 0;
             will-change: transform, width;
@@ -51,7 +51,7 @@
             content: '';
             position: absolute;
             inset: 0;
-            border-radius: var(--radius-xl);
+            border-radius: 100px;
             border: 1px solid rgba(255, 255, 255, 0.5);
             pointer-events: none;
         }
@@ -71,7 +71,7 @@
             position: relative;
             z-index: 1;
             padding: 5px 16px;
-            border-radius: var(--radius-xl);
+            border-radius: 100px;
             font-size: 0.875rem;
             font-weight: 500;
             cursor: pointer;

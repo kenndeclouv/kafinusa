@@ -128,7 +128,7 @@ class GlobalRecap extends Component
 
             $bjByDay = [];
             $bbByDay = [];
-            $rawNamesByDay = [];
+            $rawTotalsByDay = [];
 
             if ($productions->isNotEmpty()) {
                 $prodIds = $productions->pluck('id')->all();
@@ -149,12 +149,7 @@ class GlobalRecap extends Component
 
                     if (($bbVal > 0 || $bjVal > 0) && $p->raw_item_name) {
                         $label = trim(($p->raw_cat_name ? $p->raw_cat_name . ' ' : '') . $p->raw_item_name);
-                        if (!isset($rawNamesByDay[$d])) {
-                            $rawNamesByDay[$d] = [];
-                        }
-                        if (!in_array($label, $rawNamesByDay[$d], true)) {
-                            $rawNamesByDay[$d][] = $label;
-                        }
+                        $rawTotalsByDay[$d][$label] = ($rawTotalsByDay[$d][$label] ?? 0) + $bbVal;
                     }
                 }
             }
@@ -166,8 +161,12 @@ class GlobalRecap extends Component
                 $bj = round((float) ($bjByDay[$d] ?? 0), 2);
                 $bb = round((float) ($bbByDay[$d] ?? 0), 2);
                 $diff = round($bj - $bb, 2);
+                $rawList = [];
+                foreach (($rawTotalsByDay[$d] ?? []) as $name => $kg) {
+                    $rawList[] = ['name' => $name, 'kg' => round((float) $kg, 2)];
+                }
                 $rows[$d] = [
-                    'raw_names' => !empty($rawNamesByDay[$d]) ? implode(', ', $rawNamesByDay[$d]) : '-',
+                    'raw_list' => $rawList,
                     'bj' => $bj,
                     'bb' => $bb,
                     'diff' => $diff,
