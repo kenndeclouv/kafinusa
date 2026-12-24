@@ -764,7 +764,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save data harian item {$itemId}: " . $e->getMessage());
             Flux::toast(
@@ -801,7 +801,7 @@ class Show extends Component
             $this->saveSingleItemDaily($item->id);
         }
 
-        Cache::put('dashboard_cache_version', time());
+        Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
 
         Flux::toast(
             heading: 'Tersimpan',
@@ -882,7 +882,7 @@ class Show extends Component
                 unset($this->matrixOpnames[$key]);
             }
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks opname {$key}: " . $e->getMessage());
             Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
@@ -964,7 +964,7 @@ class Show extends Component
                 unset($this->matrixInInputs[$key]);
             }
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks masuk {$key}: " . $e->getMessage());
             Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
@@ -1046,7 +1046,7 @@ class Show extends Component
                 unset($this->matrixOutInputs[$key]);
             }
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save matriks keluar {$key}: " . $e->getMessage());
             Flux::toast(heading: 'Gagal Menyimpan', text: $e->getMessage(), variant: 'danger');
@@ -1125,7 +1125,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
         } catch (\Throwable $e) {
             Log::error("Gagal auto-save stok awal item {$itemId}: " . $e->getMessage());
             Flux::toast(heading: 'Gagal Menyimpan Stok Awal', text: $e->getMessage(), variant: 'danger');
@@ -1295,6 +1295,7 @@ class Show extends Component
         $dailyBook = [];
         $dailyActual = [];
         $dailyDiff = [];
+        $lastActual = array_fill_keys($itemIds, null);
 
         $totalIn = array_fill_keys($itemIds, 0);
         $totalOut = array_fill_keys($itemIds, 0);
@@ -1318,7 +1319,11 @@ class Show extends Component
                 $actual = $op ? (float) $op->actual_stock : null;
 
                 $dailyActual[$day][$item->id] = $actual;
-                $dailyDiff[$day][$item->id] = $actual !== null ? ($actual - $book) : null;
+                if ($actual !== null) {
+                    $lastActual[$item->id] = $actual;
+                }
+                // Selisih = Stok Gudang terakhir - Stok Buku hari berjalan
+                $dailyDiff[$day][$item->id] = $lastActual[$item->id] !== null ? ($lastActual[$item->id] - $book) : null;
             }
         }
 
@@ -1385,7 +1390,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
 
             Flux::toast(
                 heading: 'Tersimpan',
@@ -1479,7 +1484,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
             Flux::toast(heading: 'Tersimpan', text: 'Perubahan Masuk (In) pada matriks berhasil disimpan.', variant: 'success');
             $this->loadMatrixData();
             $this->loadDailyOpnames();
@@ -1563,7 +1568,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
             Flux::toast(heading: 'Tersimpan', text: 'Perubahan Keluar (Out) pada matriks berhasil disimpan.', variant: 'success');
             $this->loadMatrixData();
             $this->loadDailyOpnames();
@@ -1680,7 +1685,7 @@ class Show extends Component
                 }
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
 
             $this->modal('create-mutation-modal')->close();
             Flux::toast(heading: 'Berhasil', text: 'Mutasi stok berhasil disimpan.', variant: 'success');
@@ -1753,7 +1758,7 @@ class Show extends Component
                 ]);
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
             $this->modal('edit-mutation-modal')->close();
             $this->reset(['editingMutationId', 'editMutationDate', 'editQuantity', 'editNotes']);
             $this->loadMatrixData();
@@ -1792,7 +1797,7 @@ class Show extends Component
                 $mutation->delete();
             });
 
-            Cache::put('dashboard_cache_version', time());
+            Cache::put('dashboard_cache_version', time()); unset($this->monthlyCirculationData);
             $this->loadMatrixData();
             unset($this->ledgerMutations);
             Flux::toast(heading: 'Berhasil', text: 'Mutasi manual berhasil dihapus.', variant: 'success');

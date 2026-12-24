@@ -208,6 +208,38 @@
                                                 <span class="text-blue-700 dark:text-blue-400">
                                                     {{ ($totals['out'][$item->id] ?? 0) > 0 ? number_format($totals['out'][$item->id]) : '' }}
                                                 </span>
+                                            @elseif ($modeKey === 'matrix_opname')
+                                                @php
+                                                    $lastActual = null;
+                                                    foreach ($days as $dy) {
+                                                        $v = $dailyActual[$dy][$item->id] ?? null;
+                                                        if ($v !== null) {
+                                                            $lastActual = (float) $v;
+                                                        }
+                                                    }
+                                                @endphp
+                                                <span class="text-teal-700 dark:text-teal-400">
+                                                    {{ $lastActual !== null ? number_format($lastActual) : '-' }}
+                                                </span>
+                                            @elseif ($modeKey === 'matrix_diff')
+                                                @php
+                                                    $lastDiffVal = null;
+                                                    foreach ($days as $dy) {
+                                                        $dv = $dailyDiff[$dy][$item->id] ?? null;
+                                                        if ($dv !== null) {
+                                                            $lastDiffVal = (float) $dv;
+                                                        }
+                                                    }
+                                                @endphp
+                                                @if ($lastDiffVal === null)
+                                                    <span class="text-zinc-400">-</span>
+                                                @elseif ($lastDiffVal > 0)
+                                                    <span class="text-amber-600 dark:text-amber-400">+{{ number_format($lastDiffVal) }}</span>
+                                                @elseif ($lastDiffVal < 0)
+                                                    <span class="text-rose-600 dark:text-rose-400">{{ number_format($lastDiffVal) }}</span>
+                                                @else
+                                                    <span class="text-zinc-500 dark:text-zinc-400">0</span>
+                                                @endif
                                             @else
                                                 <span class="text-teal-700 dark:text-teal-400">
                                                     {{ number_format($totals['ending_book'][$item->id] ?? 0) }}

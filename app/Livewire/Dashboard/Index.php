@@ -108,12 +108,7 @@ class Index extends Component
         }
 
         if ($user->can('stock_mutations:read') || $user->can('stock_mutations:read-global') || $user->can('order_books:read')) {
-            $stats['stock_diff_pcs'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_stock_diff_pcs_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
-                return (float) \Illuminate\Support\Facades\DB::table('stock_opnames')
-                    ->whereBetween('date', [$startDate, $endDate])
-                    ->selectRaw('COALESCE(SUM(actual_stock - system_stock), 0) as diff_total')
-                    ->value('diff_total');
-            });
+            $stats['stock_diff_pcs'] = $this->computeStockDiffSummary($startDate, $endDate)['total_diff'];
         }
 
         return $stats;
@@ -195,60 +190,130 @@ class Index extends Component
     public function stockDiffBreakdown(): array
     {
         if (!auth()->user()->can('stock_mutations:read') && !auth()->user()->can('stock_mutations:read-global') && !auth()->user()->can('order_books:read')) {
-            return ['items' => [], 'total_diff' => 0, 'wa_text' => ''];
+            return ['items' => [], 'total_diff' => 0];
         }
 
         [$startDate, $endDate] = $this->resolveTargetRange();
+
+        return $this->computeStockDiffSummary($startDate, $endDate);
+    }
+
+    private function computeStockDiffSummary(string $startDate, string $endDate): array
+    {
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_stock_diff_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
-            $rows = \Illuminate\Support\Facades\DB::table('stock_opnames')
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_stock_diff_v2_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $pairs = \Illuminate\Support\Facades\DB::table('stock_opnames')
                 ->join('warehouses', 'warehouses.id', '=', 'stock_opnames.warehouse_id')
                 ->join('items', 'items.id', '=', 'stock_opnames.item_id')
                 ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
-                ->whereBetween('stock_opnames.date', [$startDate, $endDate])
-                ->whereRaw('(stock_opnames.actual_stock - stock_opnames.system_stock) != 0')
-                ->selectRaw('
-                    stock_opnames.date as opname_date,
-                    warehouses.id as warehouse_id,
-                    warehouses.name as warehouse_name,
-                    items.name as item_name,
-                    item_categories.name as category_name,
-                    stock_opnames.system_stock as book_stock,
-                    stock_opnames.actual_stock as physical_stock,
-                    (stock_opnames.actual_stock - stock_opnames.system_stock) as diff
-                ')
-                ->orderByDesc('stock_opnames.date')
-                ->orderByRaw('ABS(stock_opnames.actual_stock - stock_opnames.system_stock) DESC')
+                ->where('stock_opnames.date', '<=', $endDate)
+                ->select(
+                    'stock_opnames.warehouse_id',
+                    'stock_opnames.item_id',
+                    'warehouses.name as warehouse_name',
+                    'items.name as item_name',
+                    'item_categories.name as category_name'
+                )
+                ->distinct()
                 ->get();
 
-            $items = [];
-            $totalDiff = 0.0;
-            $waLines = [];
-
-            foreach ($rows as $r) {
-                $diff = (float) $r->diff;
-                $sign = $diff > 0 ? '+' : '';
-                $formattedDiff = $sign . formatQuantity($diff);
-                $dateLabel = \Carbon\Carbon::parse($r->opname_date)->translatedFormat('d M');
-                $items[] = [
-                    'date_label' => $dateLabel,
-                    'warehouse_name' => $r->warehouse_name,
-                    'item_name' => $r->item_name,
-                    'category_name' => $r->category_name ?? '-',
-                    'book_stock' => (float) $r->book_stock,
-                    'physical_stock' => (float) $r->physical_stock,
-                    'diff' => $diff,
-                    'diff_formatted' => $formattedDiff,
-                ];
-                $totalDiff += $diff;
-                $waLines[] = "{$r->item_name} = {$formattedDiff} ({$r->warehouse_name})";
+            if ($pairs->isEmpty()) {
+                return ['items' => [], 'total_diff' => 0];
             }
 
+            $events = [];
+            $endingTotalDiff = 0.0;
+
+            foreach ($pairs as $pair) {
+                $wId = (int) $pair->warehouse_id;
+                $iId = (int) $pair->item_id;
+
+                // Saldo buku awal sebelum $startDate
+                $book = (float) \Illuminate\Support\Facades\DB::table('stock_mutations')
+                    ->where('warehouse_id', $wId)
+                    ->where('item_id', $iId)
+                    ->where('mutation_date', '<', $startDate)
+                    ->selectRaw("COALESCE(SUM(CASE WHEN type = 'in' THEN quantity WHEN type = 'out' THEN -quantity ELSE 0 END), 0) as qty")
+                    ->value('qty');
+
+                // Opname fisik terakhir sebelum $startDate
+                $lastOpBefore = \Illuminate\Support\Facades\DB::table('stock_opnames')
+                    ->where('warehouse_id', $wId)
+                    ->where('item_id', $iId)
+                    ->where('date', '<', $startDate)
+                    ->orderByDesc('date')
+                    ->value('actual_stock');
+
+                $lastActual = $lastOpBefore !== null ? (float) $lastOpBefore : null;
+                $prevDiff = $lastActual !== null ? round($lastActual - $book, 2) : null;
+
+                // Ambil opname & delta mutasi harian dalam rentang [$startDate, $endDate]
+                $opByDate = \Illuminate\Support\Facades\DB::table('stock_opnames')
+                    ->where('warehouse_id', $wId)
+                    ->where('item_id', $iId)
+                    ->whereBetween('date', [$startDate, $endDate])
+                    ->pluck('actual_stock', 'date')
+                    ->mapWithKeys(fn ($val, $d) => [substr((string) $d, 0, 10) => (float) $val])
+                    ->all();
+
+                $mutByDate = \Illuminate\Support\Facades\DB::table('stock_mutations')
+                    ->where('warehouse_id', $wId)
+                    ->where('item_id', $iId)
+                    ->whereBetween('mutation_date', [$startDate, $endDate])
+                    ->selectRaw("DATE(mutation_date) as d, COALESCE(SUM(CASE WHEN type = 'in' THEN quantity WHEN type = 'out' THEN -quantity ELSE 0 END), 0) as delta")
+                    ->groupByRaw('DATE(mutation_date)')
+                    ->pluck('delta', 'd')
+                    ->mapWithKeys(fn ($val, $d) => [substr((string) $d, 0, 10) => (float) $val])
+                    ->all();
+
+                $allDates = array_unique(array_merge(array_keys($opByDate), array_keys($mutByDate)));
+                sort($allDates);
+
+                foreach ($allDates as $d) {
+                    if (isset($mutByDate[$d])) {
+                        $book = round($book + $mutByDate[$d], 2);
+                    }
+                    if (array_key_exists($d, $opByDate)) {
+                        $lastActual = $opByDate[$d];
+                    }
+                    if ($lastActual === null) {
+                        continue;
+                    }
+
+                    $diff = round($lastActual - $book, 2);
+                    // Catat setiap kali muncul selisih baru atau angkanya berubah (akibat opname baru / mutasi baru)
+                    if ($diff != 0.0 && ($prevDiff === null || $diff !== $prevDiff)) {
+                        $sign = $diff > 0 ? '+' : '';
+                        $events[] = [
+                            'date' => $d,
+                            'date_label' => \Carbon\Carbon::parse($d)->translatedFormat('d M'),
+                            'warehouse_name' => $pair->warehouse_name,
+                            'item_name' => $pair->item_name,
+                            'category_name' => $pair->category_name ?? '-',
+                            'book_stock' => $book,
+                            'physical_stock' => $lastActual,
+                            'diff' => $diff,
+                            'diff_formatted' => $sign . formatQuantity($diff),
+                        ];
+                    }
+                    $prevDiff = $diff;
+                }
+
+                // Total selisih akhir di kartu KPI = posisi terakhir pada $endDate
+                if ($lastActual !== null) {
+                    $endingTotalDiff += ($lastActual - $book);
+                }
+            }
+
+            usort($events, function ($a, $b) {
+                $cmp = strcmp($b['date'], $a['date']);
+                return $cmp !== 0 ? $cmp : (abs($b['diff']) <=> abs($a['diff']));
+            });
+
             return [
-                'items' => $items,
-                'total_diff' => $totalDiff,
-                'wa_text' => implode("\n", $waLines),
+                'items' => $events,
+                'total_diff' => round($endingTotalDiff, 2),
             ];
         });
     }
