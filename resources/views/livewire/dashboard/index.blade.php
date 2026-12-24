@@ -93,8 +93,14 @@
                                     <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Produksi</p>
                                     <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
                                 </div>
-                                <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
-                                    {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                                <div class="flex items-baseline gap-2">
+                                    <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
+                                        {{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                                    @php $pDiff = (float) ($this->stats['production_diff_kg'] ?? 0); @endphp
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono {{ $pDiff > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($pDiff < 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400') }}">
+                                        {{ $pDiff > 0 ? '+' : '' }}{{ number_format($pDiff, 0, ',', '.') }}
+                                    </span>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -732,50 +738,60 @@
                 </div>
                 <div class="grid grid-cols-2 divide-x divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
                     @can('order_books:read')
-                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
+                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.shopping-bag class="w-4 h-4" />
                             </div>
-                            <div class="min-w-0">
+                            <div class="min-w-0 flex-1">
                                 <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ $this->stats['orders_today'] ?? 0 }}</div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Pesanan</div>
                             </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </a>
                     @endcan
                     @can('productions:read')
-                        <button type="button" x-on:click="$flux.modal('production-balance-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('production-balance-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.cube class="w-4 h-4" />
                             </div>
-                            <div class="min-w-0">
-                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-baseline gap-1.5">
+                                    <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['production_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                                    @php $mobPDiff = (float) ($this->stats['production_diff_kg'] ?? 0); @endphp
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono {{ $mobPDiff > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($mobPDiff < 0 ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400' : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400') }}">
+                                        {{ $mobPDiff > 0 ? '+' : '' }}{{ number_format($mobPDiff, 0, ',', '.') }}
+                                    </span>
+                                </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Produksi</div>
                             </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </button>
                     @endcan
                     @can('daily_sales:read')
-                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5">
+                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
-                            <div class="min-w-0">
+                            <div class="min-w-0 flex-1">
                                 <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
                             </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </a>
                     @endcan
                     @canany(['stock_mutations:read', 'stock_mutations:read-global'])
                         @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.arrows-right-left class="w-4 h-4" />
                             </div>
-                            <div class="min-w-0">
+                            <div class="min-w-0 flex-1">
                                 <div class="text-sm font-bold leading-tight {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($mobSDiff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
                                     {{ $mobSDiff > 0 ? '+' : '' }}{{ formatQuantity($mobSDiff) }}
                                 </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Selisih Stok</div>
                             </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </button>
                     @endcanany
                 </div>

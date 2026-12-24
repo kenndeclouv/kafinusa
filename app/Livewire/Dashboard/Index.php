@@ -32,6 +32,7 @@ class Index extends Component
             'orders_today' => null,
             'weight_today' => null,
             'production_today_kg' => null,
+            'production_diff_kg' => null,
             'sales_today_kg' => null,
             'stock_diff_pcs' => null,
         ];
@@ -75,6 +76,23 @@ class Index extends Component
                     ->whereBetween('productions.date', [$startDate, $endDate])
                     ->selectRaw('COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as total_kg')
                     ->value('total_kg');
+            });
+
+            $stats['production_diff_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_production_diff_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                $bj = (float) \Illuminate\Support\Facades\DB::table('production_results')
+                    ->join('productions', 'productions.id', '=', 'production_results.production_id')
+                    ->join('items', 'items.id', '=', 'production_results.item_id')
+                    ->whereBetween('productions.date', [$startDate, $endDate])
+                    ->selectRaw('COALESCE(SUM(production_results.quantity * items.weight / 1000), 0) as total_kg')
+                    ->value('total_kg');
+
+                $bb = (float) \Illuminate\Support\Facades\DB::table('productions')
+                    ->leftJoin('items as raw_items', 'raw_items.id', '=', 'productions.raw_item_id')
+                    ->whereBetween('productions.date', [$startDate, $endDate])
+                    ->selectRaw('COALESCE(SUM(productions.raw_quantity * raw_items.weight / 1000), 0) as total_kg')
+                    ->value('total_kg');
+
+                return round($bj - $bb, 2);
             });
         }
 
