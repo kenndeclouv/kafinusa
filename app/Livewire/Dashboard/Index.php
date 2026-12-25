@@ -448,6 +448,64 @@ class Index extends Component
     }
 
     #[Computed]
+    public function purchaseBreakdown(): array
+    {
+        if (!auth()->user()->can('stock_mutations:read') && !auth()->user()->can('order_books:read')) {
+            return ['items' => [], 'total_kg' => 0, 'total_qty' => 0];
+        }
+
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_purchase_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $rows = \Illuminate\Support\Facades\DB::table('stock_mutations')
+                ->join('warehouses', 'warehouses.id', '=', 'stock_mutations.warehouse_id')
+                ->join('items', 'items.id', '=', 'stock_mutations.item_id')
+                ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
+                ->whereBetween('stock_mutations.mutation_date', [$startDate, $endDate])
+                ->where('stock_mutations.type', 'in')
+                ->where('stock_mutations.transaction_category', 'Pembelian')
+                ->selectRaw('
+                    DATE(stock_mutations.mutation_date) as mut_date,
+                    warehouses.name as warehouse_name,
+                    items.name as item_name,
+                    item_categories.name as category_name,
+                    SUM(stock_mutations.quantity) as total_qty,
+                    SUM(stock_mutations.quantity * items.weight / 1000) as total_kg
+                ')
+                ->groupByRaw('DATE(stock_mutations.mutation_date), warehouses.name, items.name, item_categories.name')
+                ->orderByDesc('mut_date')
+                ->orderByDesc('total_kg')
+                ->get();
+
+            $items = [];
+            $grandKg = 0.0;
+            $grandQty = 0.0;
+
+            foreach ($rows as $r) {
+                $kg = (float) $r->total_kg;
+                $qty = (float) $r->total_qty;
+                $items[] = [
+                    'date_label' => \Carbon\Carbon::parse($r->mut_date)->translatedFormat('d M'),
+                    'warehouse_name' => $r->warehouse_name,
+                    'item_name' => $r->item_name,
+                    'category_name' => $r->category_name ?? '-',
+                    'qty' => $qty,
+                    'kg' => $kg,
+                ];
+                $grandKg += $kg;
+                $grandQty += $qty;
+            }
+
+            return [
+                'items' => $items,
+                'total_kg' => round($grandKg, 2),
+                'total_qty' => round($grandQty, 2),
+            ];
+        });
+    }
+
+    #[Computed]
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {
