@@ -37,9 +37,9 @@
             pointer-events: none;
             z-index: 0;
             will-change: transform, width;
-            transition: transform 0.16s cubic-bezier(0.2, 0, 0, 1),
-                width 0.16s cubic-bezier(0.2, 0, 0, 1),
-                opacity 0.1s ease;
+            transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
+                width 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
+                opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
             background: rgba(255, 255, 255, 0.95);
             box-shadow: inset 0 1.5px 0 0 rgba(255, 255, 255, 1),
                 inset 0 -1px 0 0 rgba(0, 0, 0, 0.04),
@@ -80,7 +80,7 @@
             border: none;
             outline: none;
             white-space: nowrap;
-            /* transition: color 0.18s ease; */
+            transition: color 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
             color: #52525b; /* zinc-600 */
         }
         
