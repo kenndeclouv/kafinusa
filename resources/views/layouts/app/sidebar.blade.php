@@ -341,6 +341,10 @@
 
     <livewire:command-menu />
 
+    @if(config('services.gemini.enabled') && auth()->user()?->can('ai_assistant:use'))
+        <livewire:ai-assistant />
+    @endif
+
     @fluxScripts
 
     <!-- Global Loading Overlay -->
@@ -372,7 +376,8 @@
         }
     });
     
-    Livewire.hook('commit', ({ commit, succeed, fail }) => {
+    Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
+        if (component?.name === 'ai-assistant') return;
         const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync');
         if (hasRealCall) {
             startLoading();

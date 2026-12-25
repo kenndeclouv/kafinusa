@@ -65,6 +65,7 @@ class PermissionSeeder extends Seeder
             'reports:daily-production',
             'reports:petis-recap',
             'app_reset:execute',
+            'ai_assistant:use',
         ];
 
         foreach ($customPermissions as $permission) {

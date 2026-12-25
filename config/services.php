@@ -40,4 +40,10 @@ return [
         'rest_api_key' => env('ONESIGNAL_REST_API_KEY'),
     ],
 
+    'gemini' => [
+        'enabled' => (bool) env('AI_ENABLED', false),
+        'api_key' => env('GEMINI_API_KEY', env('GEMINI_API_KEYS', '')),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+    ],
+
 ];

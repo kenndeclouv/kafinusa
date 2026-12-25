@@ -78,6 +78,7 @@ class RoleSeeder extends Seeder
             'petis_cookers:update',
             'petis_cookers:delete',
             'reports:petis-recap',
+            'ai_assistant:use',
         ]);
 
         $sales = Role::firstOrCreate(['name' => 'sales']);
