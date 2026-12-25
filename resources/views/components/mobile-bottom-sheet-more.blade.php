@@ -8,10 +8,10 @@
         class="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-[2px]"></div>
 
     <!-- Floating Context Menu (iOS Style) -->
-    <div x-show="open" x-transition:enter="transition-all ease-out duration-300 transform"
+    <div x-show="open" x-transition:enter="transition-all ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[450ms] transform"
         x-transition:enter-start="translate-y-[120%] opacity-0"
         x-transition:enter-end="translate-y-0 scale-100 opacity-100"
-        x-transition:leave="transition-all ease-in duration-300 transform"
+        x-transition:leave="transition-all ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[320ms] transform"
         x-transition:leave-start="translate-y-0 scale-100 opacity-100"
         x-transition:leave-end="translate-y-[120%] opacity-0"
         class="relative w-[calc(100%-2rem)] mx-auto mb-24 flex flex-col"
@@ -23,20 +23,50 @@
             <!-- Items Vertical List -->
             <div class="flex flex-col w-full max-h-[80vh] overflow-y-auto overscroll-contain">
 
-                <!-- Stok & Jadwal -->
+                <!-- Gudang -->
+                @canany(['stock_mutations:read', 'stock_mutations:read-self', 'productions:read', 'daily_sales:read'])
+                    <div class="px-5 py-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-b border-black/5 dark:border-white/5">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Gudang</span>
+                    </div>
+                @endcanany
+
                 @canany(['stock_mutations:read', 'stock_mutations:read-self'])
                     <a href="{{ route('stock-mutations.index') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.clipboard-document-list class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
-                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Stok Gudang</span>
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Mutasi Stok</span>
                     </a>
                 @endcanany
+
+                @can('stock_mutations:read')
+                    <a href="{{ route('purchases.index') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.shopping-cart class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Pembelian Harian</span>
+                    </a>
+                @endcan
 
                 @can('productions:read')
                     <a href="{{ route('productions.index') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.wrench-screwdriver class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
                         <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Produksi Harian</span>
+                    </a>
+                @endcan
+
+                @can('daily_sales:read')
+                    <a href="{{ route('daily-sales.index') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.truck class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Penjualan Harian</span>
+                    </a>
+                @endcan
+
+                @can('stock_mutations:read')
+                    <a href="{{ route('stock-opnames.index') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.clipboard-document-check class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Stok Gudang</span>
                     </a>
                 @endcan
 

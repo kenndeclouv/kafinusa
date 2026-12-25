@@ -65,6 +65,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{warehouse}/print/{date}/{category}', \App\Livewire\Productions\PrintProduction::class)->middleware('can:productions:read')->name('print');
     });
 
+    // Purchases (Pembelian Harian)
+    Route::prefix('purchases')->name('purchases.')->group(function () {
+        Route::get('/', \App\Livewire\Purchases\Index::class)->middleware('can:stock_mutations:read')->name('index');
+        Route::get('/{warehouse}', \App\Livewire\Purchases\Show::class)->middleware('can:stock_mutations:read')->name('show');
+    });
+
+    // Stock Opnames (Stok Fisik Harian)
+    Route::prefix('stock-opnames')->name('stock-opnames.')->group(function () {
+        Route::get('/', \App\Livewire\StockOpnames\Index::class)->middleware('can:stock_mutations:read')->name('index');
+        Route::get('/{warehouse}', \App\Livewire\StockOpnames\Show::class)->middleware('can:stock_mutations:read')->name('show');
+    });
+
     // Daily Sales (Split gudang barang keluar per pasar)
     Route::prefix('daily-sales')->name('daily-sales.')->group(function () {
         Route::get('/', \App\Livewire\DailySales\Index::class)->middleware('can:daily_sales:read')->name('index');

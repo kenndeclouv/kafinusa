@@ -39,6 +39,11 @@
         {{-- Main Mode Tabs --}}
         <div class="col-span-2 lg:ml-auto max-w-full overflow-x-auto">
             <x-tabs :active="$activeTab" :full="true" @tab-change="$wire.set('activeTab', $event.detail)">
+                @if (!$isGlobal)
+                    <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
+                        Input Harian
+                    </button>
+                @endif
                 <button type="button" class="x-tabs-btn" data-tab="monthly" @click="select('monthly', $el)">
                     Sirkulasi Bulanan
                 </button>
@@ -48,6 +53,79 @@
             </x-tabs>
         </div>
     </div>
+
+    {{-- TAB: INPUT HARIAN CEPAT (STOK GUDANG / OPNAME) — NYAMAN DI HP --}}
+    @if ($activeTab === 'daily' && !$isGlobal)
+        @php
+            $dMatrix = $this->monthlyCirculationData;
+            $dItems = $dMatrix['items'] ?? [];
+            $dDay = (int) \Carbon\Carbon::parse($selectedDate ?: now())->format('j');
+            $dBookMap = $dMatrix['daily_book'][$dDay] ?? [];
+        @endphp
+        <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 overflow-hidden shadow-sm">
+            <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 py-3 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-40 shrink-0">
+                        <x-date-picker wire:model.live="selectedDate" type="date" variant="ios" :clearable="false" />
+                    </div>
+                </div>
+                <div class="shrink-0">
+                    <div wire:loading wire:target="dailyOpnames,selectedDate" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                        <span>Menyimpan...</span>
+                    </div>
+                    <div wire:loading.remove wire:target="dailyOpnames,selectedDate" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                        <flux:icon.check-circle class="w-4 h-4" />
+                        <span class="hidden sm:inline">Tersimpan otomatis</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="divide-y divide-zinc-200/70 dark:divide-white/5">
+                @forelse ($dItems as $item)
+                    @php
+                        $bookVal = (float) ($dBookMap[$item->id] ?? 0);
+                        $rawActual = $dailyOpnames[$item->id] ?? '';
+                        $hasActual = $rawActual !== '' && $rawActual !== null;
+                        $diffVal = $hasActual ? round((float) $rawActual - $bookVal, 2) : null;
+                    @endphp
+                    <div wire:key="daily-op-row-{{ $item->id }}-{{ $selectedDate }}" class="px-4 py-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">{{ $item->name }}</div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 flex items-center gap-2 mt-0.5">
+                                <span class="lowercase">({{ $item->code }})</span>
+                                <span>&bull;</span>
+                                <span>Buku: <strong class="font-mono text-zinc-700 dark:text-zinc-200">{{ formatQuantity($bookVal) }}</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if ($diffVal !== null)
+                                <span class="px-2 py-1 rounded-full text-[11px] font-bold font-mono {{ $diffVal == 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($diffVal > 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400' : 'bg-rose-500/15 text-rose-600 dark:text-rose-400') }}">
+                                    {{ $diffVal > 0 ? '+' : '' }}{{ formatQuantity($diffVal) }}
+                                </span>
+                            @endif
+                            <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                inputmode="decimal"
+                                wire:key="daily-op-in-{{ $item->id }}-{{ $selectedDate }}"
+                                wire:model.live.blur="dailyOpnames.{{ $item->id }}"
+                                x-on:keydown.enter.prevent="$el.blur()"
+                                placeholder="Isi fisik"
+                                class="w-24 text-center py-2 px-2.5 text-sm font-bold font-mono rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-white focus:border-accent focus:ring-1 focus:ring-accent focus:bg-white dark:focus:bg-zinc-900 transition-colors"
+                            />
+                        </div>
+                    </div>
+                @empty
+                    <div class="py-12 text-center text-sm text-zinc-500">
+                        Pilih kategori barang di atas untuk mulai mengisi stok gudang.
+                    </div>
+                @endforelse
+            </div>
+        </div>
+    @endif
 
     {{-- TAB 2: SIRKULASI BULANAN MATRIKS (SPREADSHEET MBAK YUL)    --}}
     {{-- ========================================================== --}}

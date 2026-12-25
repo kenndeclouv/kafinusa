@@ -263,7 +263,11 @@ class Show extends Component
 
     public function updatedSelectedDate()
     {
+        if (!empty($this->selectedDate)) {
+            $this->selectedMonth = substr((string) $this->selectedDate, 0, 7);
+        }
         $this->loadDailyOpnames();
+        unset($this->monthlyCirculationData);
     }
 
     public function updatedSelectedCategoryId()

@@ -44,12 +44,25 @@
                 </flux:sidebar.item>
             @endcan
 
+            @canany(['stock_mutations:read', 'stock_mutations:read-self', 'productions:read', 'daily_sales:read', 'petis_productions:read', 'petis_cookings:read', 'petis_raw_materials:read'])
+                <div class="px-3 mt-2 mb-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 in-data-flux-sidebar-collapsed-desktop:hidden">
+                    Gudang
+                </div>
+            @endcanany
+
             @canany(['stock_mutations:read', 'stock_mutations:read-self'])
                 <flux:sidebar.item icon="clipboard-document-list" :href="route('stock-mutations.index')"
                     :current="request()->routeIs('stock-mutations.*')" wire:navigate.hover>
-                    {{ __('Stok Gudang') }}
+                    {{ __('Mutasi Stok') }}
                 </flux:sidebar.item>
             @endcanany
+
+            @can('stock_mutations:read')
+                <flux:sidebar.item icon="shopping-cart" :href="route('purchases.index')"
+                    :current="request()->routeIs('purchases.*')" wire:navigate.hover>
+                    {{ __('Pembelian Harian') }}
+                </flux:sidebar.item>
+            @endcan
 
             @can('productions:read')
                 <flux:sidebar.item icon="wrench-screwdriver" :href="route('productions.index')"
@@ -62,6 +75,13 @@
                 <flux:sidebar.item icon="truck" :href="route('daily-sales.index')"
                     :current="request()->routeIs('daily-sales.*')" wire:navigate.hover>
                     {{ __('Penjualan Harian') }}
+                </flux:sidebar.item>
+            @endcan
+
+            @can('stock_mutations:read')
+                <flux:sidebar.item icon="clipboard-document-check" :href="route('stock-opnames.index')"
+                    :current="request()->routeIs('stock-opnames.*')" wire:navigate.hover>
+                    {{ __('Stok Gudang') }}
                 </flux:sidebar.item>
             @endcan
 

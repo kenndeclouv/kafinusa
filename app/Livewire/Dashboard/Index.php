@@ -33,6 +33,7 @@ class Index extends Component
             'weight_today' => null,
             'production_today_kg' => null,
             'production_diff_kg' => null,
+            'purchase_today_kg' => null,
             'sales_today_kg' => null,
             'stock_diff_pcs' => null,
         ];
@@ -93,6 +94,18 @@ class Index extends Component
                     ->value('total_kg');
 
                 return round($bj - $bb, 2);
+            });
+        }
+
+        if ($user->can('stock_mutations:read') || $user->can('order_books:read')) {
+            $stats['purchase_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_purchase_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                return (float) \Illuminate\Support\Facades\DB::table('stock_mutations')
+                    ->join('items', 'items.id', '=', 'stock_mutations.item_id')
+                    ->whereBetween('stock_mutations.mutation_date', [$startDate, $endDate])
+                    ->where('stock_mutations.type', 'in')
+                    ->where('stock_mutations.transaction_category', 'Pembelian')
+                    ->selectRaw('COALESCE(SUM(stock_mutations.quantity * items.weight / 1000), 0) as total_kg')
+                    ->value('total_kg');
             });
         }
 
