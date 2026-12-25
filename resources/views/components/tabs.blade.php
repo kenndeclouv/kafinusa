@@ -23,6 +23,17 @@
             text-align: center;
         }
 
+        @media (min-width: 640px) {
+            .x-tabs-track.x-tabs-full {
+                display: inline-flex;
+                width: auto;
+            }
+
+            .x-tabs-track.x-tabs-full .x-tabs-btn {
+                flex: 0 0 auto;
+            }
+        }
+
         .dark .x-tabs-track {
             background: rgba(255, 255, 255, 0.07);
             border-color: rgba(255, 255, 255, 0.09);

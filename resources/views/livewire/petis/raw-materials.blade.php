@@ -286,7 +286,7 @@
                     <div class="flex items-center gap-2 min-w-0">
                         <flux:icon.table-cells class="w-4 h-4 text-zinc-400 shrink-0" />
                         <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate"
-                            x-text="({ purchase: 'Pembelian (Masuk)', usage: 'Pemakaian Masak', sale: 'Penjualan Keluar', stock: 'Stok Buku', opname: 'Stok Gudang', selisih: 'Selisih (Buku - Fisik)' }[tab] || tab)"></span>
+                            x-text="({ purchase: 'Pembelian (Masuk)', usage: 'Pemakaian Masak', sale: 'Penjualan Keluar', stock: 'Stok Buku', opname: 'Stok Gudang', selisih: 'Selisih (Gudang - Buku)' }[tab] || tab)"></span>
                     </div>
                     <div class="shrink-0">
                         <div wire:loading wire:target="grid,initial_stocks" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
@@ -357,7 +357,7 @@
                                                     </span>
                                                 @elseif ($tabKey === 'selisih')
                                                     @php $diff = $dData['diff'][$item->id] ?? null; @endphp
-                                                    <span class="font-semibold {{ $diff === null ? 'text-zinc-400' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400')) }}">
+                                                    <span class="font-semibold {{ $diff === null ? 'text-zinc-400' : ($diff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($diff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400')) }}">
                                                         {{ $diff === null ? '-' : ($diff > 0 ? '+' . formatQuantity($diff) : formatQuantity($diff)) }}
                                                     </span>
                                                 @endif
@@ -369,7 +369,7 @@
                             <tfoot class="bg-zinc-100 dark:bg-zinc-800 font-bold text-[11px] border-t-2 border-zinc-300 dark:border-white/20 sticky bottom-0 z-20">
                                 <tr>
                                     <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-200 dark:bg-zinc-700">
-                                        {{ $tabKey === 'stock' ? 'AKHIR' : 'TOTAL' }}
+                                        {{ in_array($tabKey, ['stock', 'opname', 'selisih'], true) ? 'AKHIR' : 'TOTAL' }}
                                     </td>
                                     @foreach ($items as $item)
                                         <td class="px-2 py-2.5 border-r border-zinc-200 dark:border-white/10">
@@ -381,6 +381,36 @@
                                                 <span class="text-zinc-900 dark:text-white">{{ ($totals['sale'][$item->id] ?? 0) > 0 ? formatQuantity($totals['sale'][$item->id]) : '' }}</span>
                                             @elseif ($tabKey === 'stock')
                                                 <span class="text-teal-700 dark:text-teal-400">{{ formatQuantity($finalStocks[$item->id] ?? 0) }}</span>
+                                            @elseif ($tabKey === 'opname')
+                                                @php
+                                                    $lastOp = null;
+                                                    foreach ($days as $dd) {
+                                                        $ov = $dd['opname'][$item->id] ?? null;
+                                                        if ($ov !== null) {
+                                                            $lastOp = (float) $ov;
+                                                        }
+                                                    }
+                                                @endphp
+                                                <span class="text-teal-700 dark:text-teal-400">{{ $lastOp !== null ? formatQuantity($lastOp) : '-' }}</span>
+                                            @elseif ($tabKey === 'selisih')
+                                                @php
+                                                    $lastDf = null;
+                                                    foreach ($days as $dd) {
+                                                        $dv = $dd['diff'][$item->id] ?? null;
+                                                        if ($dv !== null) {
+                                                            $lastDf = (float) $dv;
+                                                        }
+                                                    }
+                                                @endphp
+                                                @if ($lastDf === null)
+                                                    <span class="text-zinc-400">-</span>
+                                                @elseif ($lastDf > 0)
+                                                    <span class="text-amber-600 dark:text-amber-400">+{{ formatQuantity($lastDf) }}</span>
+                                                @elseif ($lastDf < 0)
+                                                    <span class="text-rose-600 dark:text-rose-400">{{ formatQuantity($lastDf) }}</span>
+                                                @else
+                                                    <span class="text-emerald-600 dark:text-emerald-400">0</span>
+                                                @endif
                                             @else
                                                 <span class="text-zinc-400">-</span>
                                             @endif

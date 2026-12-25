@@ -7,7 +7,7 @@
         <flux:button wire:click="$refresh" icon="arrow-path" size="sm">Refresh</flux:button>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6" wire:poll.3s="$refresh">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6" wire:poll.3s>
         {{-- CPU --}}
         <flux:card class="flex flex-col gap-4">
             <div class="flex justify-between items-start">
@@ -66,16 +66,26 @@
         </flux:card>
     </div>
 
-    <div class="mt-6" wire:poll.10s="$refresh">
+    <div class="mt-6">
         <flux:card>
             <div class="flex flex-col lg:flex-row lg:items-center justify-between mb-6 pb-6 border-b border-zinc-200 dark:border-white/10 gap-4">
                 <div>
                     <flux:heading size="lg">System Configuration & Status</flux:heading>
                     <flux:subheading>Detailed information about the application and database environment.</flux:subheading>
                 </div>
-                <flux:button wire:click="clearCache" wire:loading.attr="disabled" size="sm" variant="outline" icon="trash">
-                    Bersihkan Cache
-                </flux:button>
+                <div class="flex flex-wrap items-center gap-2">
+                    @can('logs.view')
+                        <flux:button href="{{ route('logs.index') }}" wire:navigate size="sm" variant="filled" icon="document-text">
+                            Logs Viewer
+                        </flux:button>
+                    @endcan
+                    <flux:button wire:click="optimizeCache" wire:loading.attr="disabled" size="sm" variant="outline" icon="bolt">
+                        Optimize Cache
+                    </flux:button>
+                    <flux:button wire:click="clearCache" wire:loading.attr="disabled" size="sm" variant="outline" icon="trash">
+                        Bersihkan Cache
+                    </flux:button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-x-12 gap-y-8">
@@ -160,5 +170,106 @@
                 </div>
             </div>
         </flux:card>
+    </div>
+
+    @php $det = $this->details; @endphp
+    <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Top Database Tables -->
+        <flux:card>
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <div class="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                        <flux:icon.table-cells class="w-4 h-4" />
+                    </div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Top Tabel Database Terbesar</h3>
+                </div>
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">Total: {{ $this->metrics['database']['size'] }}</span>
+            </div>
+            <div class="divide-y divide-zinc-200/70 dark:divide-white/5 text-sm">
+                @forelse ($det['top_tables'] as $tbl)
+                    <div class="py-2.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-mono text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{{ $tbl['name'] }}</div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400">~{{ number_format($tbl['rows'], 0, ',', '.') }} baris</div>
+                        </div>
+                        <flux:badge color="zinc" size="sm" class="font-mono shrink-0">{{ number_format($tbl['size_mb'], 2, ',', '.') }} MB</flux:badge>
+                    </div>
+                @empty
+                    <div class="py-6 text-center text-xs text-zinc-500">Tidak ada data tabel.</div>
+                @endforelse
+            </div>
+        </flux:card>
+
+        <div class="space-y-6">
+            <!-- Storage & Folders -->
+            <flux:card>
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <flux:icon.folder class="w-4 h-4" />
+                    </div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Ukuran Storage &amp; Folder</h3>
+                </div>
+                <div class="space-y-3 text-sm">
+                    @foreach ($det['storage'] as $st)
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-zinc-700 dark:text-zinc-300 truncate">{{ $st['label'] }}</div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">{{ $st['count'] }} file</div>
+                            </div>
+                            <span class="font-mono font-semibold text-zinc-900 dark:text-white shrink-0">{{ $st['size'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </flux:card>
+
+            <!-- Queue & Backup Status -->
+            <flux:card>
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-2 rounded-lg bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                        <flux:icon.clock class="w-4 h-4" />
+                    </div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Antrean &amp; Backup Terakhir</h3>
+                </div>
+                <div class="space-y-3 text-sm">
+                    <div class="flex justify-between items-center">
+                        <span class="text-zinc-500 dark:text-zinc-400">Pending Jobs</span>
+                        <flux:badge color="zinc" size="sm">{{ $det['queue']['pending'] ?? '-' }}</flux:badge>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-zinc-500 dark:text-zinc-400">Failed Jobs</span>
+                        <flux:badge color="{{ ($det['queue']['failed'] ?? 0) > 0 ? 'red' : 'green' }}" size="sm">{{ $det['queue']['failed'] ?? '-' }}</flux:badge>
+                    </div>
+                    <div class="flex justify-between items-start gap-3">
+                        <span class="text-zinc-500 dark:text-zinc-400 shrink-0">Backup Lokal Terakhir</span>
+                        @if ($det['queue']['last_backup'])
+                            <div class="text-right min-w-0">
+                                <div class="font-medium text-zinc-900 dark:text-zinc-100 text-xs truncate">{{ $det['queue']['last_backup']['time'] }}</div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{{ $det['queue']['last_backup']['size'] }}</div>
+                            </div>
+                        @else
+                            <span class="text-xs text-zinc-400">Belum ada file lokal</span>
+                        @endif
+                    </div>
+                </div>
+            </flux:card>
+
+            <!-- PHP Limits (php.ini) -->
+            <flux:card>
+                <div class="flex items-center gap-2 mb-4">
+                    <div class="p-2 rounded-lg bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400">
+                        <flux:icon.adjustments-horizontal class="w-4 h-4" />
+                    </div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Limit PHP (php.ini)</h3>
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-sm">
+                    @foreach ($det['php_limits'] as $k => $v)
+                        <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-white/5 border border-zinc-200/70 dark:border-white/5">
+                            <div class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 truncate">{{ $k }}</div>
+                            <div class="text-sm font-bold text-zinc-900 dark:text-white mt-0.5 font-mono">{{ $v }}</div>
+                        </div>
+                    @endforeach
+                </div>
+            </flux:card>
+        </div>
     </div>
 </div>

@@ -97,7 +97,7 @@
                     <div class="flex items-center gap-2 min-w-0">
                         <flux:icon.table-cells class="w-4 h-4 text-zinc-400 shrink-0" />
                         <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate"
-                            x-text="({ matrix_in: 'Masuk (In)', matrix_out: 'Keluar (Out)', matrix_book: 'Stok Buku', matrix_opname: 'Stok Gudang', matrix_diff: 'Selisih (Buku - Fisik)' }[mode] || mode)"></span>
+                            x-text="({ matrix_in: 'Masuk (In)', matrix_out: 'Keluar (Out)', matrix_book: 'Stok Buku', matrix_opname: 'Stok Gudang', matrix_diff: 'Selisih (Gudang - Buku)' }[mode] || mode)"></span>
                     </div>
                     @if (!$isGlobal)
                         <div class="shrink-0">

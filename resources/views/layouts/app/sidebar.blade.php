@@ -353,7 +353,8 @@
     });
     
     Livewire.hook('commit', ({ commit, succeed, fail }) => {
-        if (commit.calls.length > 0) {
+        const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync');
+        if (hasRealCall) {
             startLoading();
             succeed(() => stopLoading());
             fail(() => stopLoading());

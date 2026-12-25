@@ -337,6 +337,7 @@ class RawMaterials extends Component
                 $stock->save();
             }
         });
+        unset($this->monthlyData);
     }
 
     public function saveOpnameCell($day, $itemId, $value)
@@ -365,6 +366,7 @@ class RawMaterials extends Component
                 'date' => $date,
             ])->delete();
         }
+        unset($this->monthlyData);
     }
 
     public function saveInitialStockCell($itemId, $value)
@@ -390,6 +392,8 @@ class RawMaterials extends Component
                 'month' => $this->month,
             ])->delete();
         }
+
+        unset($this->monthlyData);
     }
 
     #[Computed]
@@ -463,6 +467,7 @@ class RawMaterials extends Component
         // 4. Struktur data per hari
         $days = [];
         $runningStock = $initialStocks;
+        $lastActual = array_fill_keys($items->pluck('id')->toArray(), null);
 
         $totals = [
             'purchase' => array_fill_keys($items->pluck('id')->toArray(), 0),
@@ -517,14 +522,17 @@ class RawMaterials extends Component
 
                 // Stok Opname (Fisik)
                 $op = $opnames->first(fn($o) => $o->item_id == $itemId && $o->date->format('Y-m-d') == $currentDate);
-                $dayData['opname'][$itemId] = $op ? (float) $op->actual_stock : null;
+                $actual = $op !== null ? (float) $op->actual_stock : null;
+                $dayData['opname'][$itemId] = $actual;
 
-                // Selisih = Stok Buku - Stok Fisik (sesuai rumus Excel =C18-N18)
-                if ($op !== null) {
-                    $dayData['diff'][$itemId] = $bookStock - (float) $op->actual_stock;
-                } else {
-                    $dayData['diff'][$itemId] = null;
+                if ($actual !== null) {
+                    $lastActual[$itemId] = $actual;
                 }
+
+                // Selisih = Stok Gudang (Fisik terakhir) - Stok Buku hari berjalan (persis Stok Gudang)
+                $dayData['diff'][$itemId] = $lastActual[$itemId] !== null
+                    ? ($lastActual[$itemId] - $bookStock)
+                    : null;
             }
 
             $days[$day] = $dayData;

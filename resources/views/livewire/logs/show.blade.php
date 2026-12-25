@@ -52,17 +52,13 @@
                     icon="magnifying-glass" />
             </flux:field>
 
-            {{-- Type Filter Pills --}}
-            <div
-                class="flex items-center gap-1.5 p-1 rounded-xl bg-zinc-100/50 dark:bg-white/5 border border-zinc-200 dark:border-white/5">
-                <template x-for="t in ['all', 'error', 'warning', 'info']" :key="t">
-                    <button @click="typeFilter = t" type="button"
-                        :class="typeFilter === t ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm' :
-                            'text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200'"
-                        class="px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer uppercase"
-                        x-text="t"></button>
-                </template>
-            </div>
+            {{-- Type Filter Tabs --}}
+            <x-tabs active="all" :full="true" @tab-change="typeFilter = $event.detail">
+                <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs uppercase" data-tab="all" @click="select('all', $el)">ALL</button>
+                <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs uppercase" data-tab="error" @click="select('error', $el)">ERROR</button>
+                <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs uppercase" data-tab="warning" @click="select('warning', $el)">WARNING</button>
+                <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs uppercase" data-tab="info" @click="select('info', $el)">INFO</button>
+            </x-tabs>
 
             <div class="text-xs text-zinc-500 font-medium py-2">
                 <span x-text="filteredEntries.length"></span> / <span x-text="allEntries.length"></span> entries
