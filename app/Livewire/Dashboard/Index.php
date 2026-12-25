@@ -506,6 +506,69 @@ class Index extends Component
     }
 
     #[Computed]
+    public function salesBreakdown(): array
+    {
+        if (!auth()->user()->can('daily_sales:read') && !auth()->user()->can('order_books:read')) {
+            return ['items' => [], 'total_kg' => 0, 'total_qty' => 0];
+        }
+
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_sales_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+            $rows = \Illuminate\Support\Facades\DB::table('daily_sale_items')
+                ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
+                ->join('warehouses', 'warehouses.id', '=', 'daily_sales.warehouse_id')
+                ->leftJoin('markets', 'markets.id', '=', 'daily_sales.market_id')
+                ->join('items', 'items.id', '=', 'daily_sale_items.item_id')
+                ->leftJoin('item_categories', 'item_categories.id', '=', 'items.item_category_id')
+                ->whereBetween('daily_sales.date', [$startDate, $endDate])
+                ->selectRaw('
+                    DATE(daily_sales.date) as sale_date,
+                    warehouses.name as warehouse_name,
+                    markets.name as market_name,
+                    items.name as item_name,
+                    item_categories.name as category_name,
+                    SUM(daily_sale_items.quantity) as total_qty,
+                    SUM(daily_sale_items.quantity * items.weight / 1000) as total_kg
+                ')
+                ->groupByRaw('DATE(daily_sales.date), warehouses.name, markets.name, items.name, item_categories.name')
+                ->orderByDesc('sale_date')
+                ->orderByDesc('total_kg')
+                ->get();
+
+            $items = [];
+            $grandKg = 0.0;
+            $grandQty = 0.0;
+
+            foreach ($rows as $r) {
+                $kg = (float) $r->total_kg;
+                $qty = (float) $r->total_qty;
+                if ($qty <= 0 && $kg <= 0) {
+                    continue;
+                }
+                $items[] = [
+                    'date_label' => \Carbon\Carbon::parse($r->sale_date)->translatedFormat('d M'),
+                    'warehouse_name' => $r->warehouse_name,
+                    'market_name' => $r->market_name ?? '-',
+                    'item_name' => $r->item_name,
+                    'category_name' => $r->category_name ?? '-',
+                    'qty' => $qty,
+                    'kg' => $kg,
+                ];
+                $grandKg += $kg;
+                $grandQty += $qty;
+            }
+
+            return [
+                'items' => $items,
+                'total_kg' => round($grandKg, 2),
+                'total_qty' => round($grandQty, 2),
+            ];
+        });
+    }
+
+    #[Computed]
     public function marketTargets(): array
     {
         if (!auth()->user()->can('order_books:read') && !auth()->user()->can('markets:read')) {

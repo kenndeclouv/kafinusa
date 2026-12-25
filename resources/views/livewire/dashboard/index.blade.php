@@ -175,13 +175,21 @@
 
                 @canany(['daily_sales:read', 'order_books:read'])
                     <!-- Stat 5: Penjualan Hari Ini (Gudang) -->
-                    <div class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm">
+                    <div
+                        x-on:click="$flux.modal('sales-breakdown-modal').show()"
+                        role="button"
+                        tabindex="0"
+                        x-on:keydown.enter="$flux.modal('sales-breakdown-modal').show()"
+                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-colors group">
                         <div class="flex items-center gap-4">
                             <div class="bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 p-3 rounded-xl">
                                 <flux:icon.truck class="w-6 h-6" />
                             </div>
-                            <div>
-                                <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Penjualan (Gudang)</p>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Penjualan (Gudang)</p>
+                                    <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                </div>
                                 <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                     {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
                             </div>
@@ -792,7 +800,7 @@
                         </button>
                     @endcan
                     @can('daily_sales:read')
-                        <a href="{{ route('daily-sales.global') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all">
+                        <button type="button" x-on:click="$flux.modal('sales-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
@@ -801,7 +809,7 @@
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
                             </div>
                             <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                        </a>
+                        </button>
                     @endcan
                     @can('stock_mutations:read')
                         <button type="button" x-on:click="$flux.modal('purchase-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
@@ -1327,6 +1335,64 @@
                 <div class="pt-1 flex items-center justify-between gap-2">
                     <flux:button href="{{ route('purchases.index') }}" wire:navigate variant="outline" size="sm">
                         Buka Pembelian
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcanany
+
+    @canany(['daily_sales:read', 'order_books:read'])
+        @php
+            $sl = $this->salesBreakdown;
+            $slRangeLabel = $this->marketTargets['range_label'] ?? '';
+        @endphp
+        <flux:modal :closable="false" scroll="body" name="sales-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Penjualan (Gudang)</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; {{ count($sl['items']) }} catatan penjualan
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-zinc-900 dark:text-white font-mono">
+                            {{ number_format((float) $sl['total_kg'], 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) $sl['total_qty']) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
+                    @forelse($sl['items'] as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                                {{ number_format((float) $row['kg'], 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data penjualan pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Penjualan
                     </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
