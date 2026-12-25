@@ -156,7 +156,7 @@
                         role="button"
                         tabindex="0"
                         x-on:keydown.enter="$flux.modal('purchase-breakdown-modal').show()"
-                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-colors group">
+                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 p-3 rounded-xl">
                                 <flux:icon.shopping-cart class="w-6 h-6" />
@@ -180,7 +180,7 @@
                         role="button"
                         tabindex="0"
                         x-on:keydown.enter="$flux.modal('sales-breakdown-modal').show()"
-                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-colors group">
+                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 p-3 rounded-xl">
                                 <flux:icon.truck class="w-6 h-6" />
@@ -300,9 +300,9 @@
                         </div>
 
                         <div class="relative w-full overflow-x-auto pb-1">
-                            <div class="relative min-w-[420px] pl-14 pr-2" @mouseleave="hoverIdx = -1">
+                            <div class="relative min-w-full w-max pl-14 pr-2" @mouseleave="hoverIdx = -1">
                                 {{-- Y-Axis Labels --}}
-                                <div class="absolute left-0 top-0 bottom-7 w-12 flex flex-col justify-between text-right text-[10px] font-mono text-zinc-400 pointer-events-none select-none">
+                                <div class="sticky left-0 -ml-14 float-left h-[220px] w-12 pr-2 flex flex-col justify-between text-right text-[10px] font-mono text-zinc-400 pointer-events-none select-none z-20 bg-zinc-50/95 dark:bg-zinc-900/95">
                                     <span x-text="fmtPct(maxAbs * 0.8)"></span>
                                     <span x-text="fmtPct(maxAbs * 0.4)"></span>
                                     <span class="font-bold text-zinc-600 dark:text-zinc-300">0%</span>
@@ -311,7 +311,7 @@
                                 </div>
 
                                 {{-- Plot Area --}}
-                                <div class="relative h-[220px]">
+                                <div class="relative h-[220px] min-w-full w-max">
                                     {{-- Horizontal Gridlines --}}
                                     <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
                                         <div class="border-t border-dashed border-zinc-300/60 dark:border-white/10"></div>
@@ -322,9 +322,9 @@
                                     </div>
 
                                     {{-- Bars Columns (Pure HTML Flexbox) --}}
-                                    <div class="relative h-full flex items-stretch gap-2">
+                                    <div class="relative h-full flex items-stretch gap-2 min-w-full w-max">
                                         <template x-for="(row, i) in rows" :key="row.market_id">
-                                            <div class="flex-1 flex flex-col h-full cursor-pointer group relative"
+                                            <div class="flex-1 min-w-[46px] flex flex-col h-full cursor-pointer group relative"
                                                 @mouseenter="hoverIdx = i">
                                                 {{-- Upper Half (>= 0%) --}}
                                                 <div class="flex-1 flex flex-col justify-end items-center pb-0.5">
@@ -381,9 +381,9 @@
                                 </div>
 
                                 {{-- X-Axis Market Names --}}
-                                <div class="flex items-center gap-2 mt-2 h-5">
+                                <div class="flex items-center gap-2 mt-2 h-5 min-w-full w-max clear-both">
                                     <template x-for="row in rows" :key="'lbl-' + row.market_id">
-                                        <div class="flex-1 text-center text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate"
+                                        <div class="flex-1 min-w-[46px] text-center text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate"
                                             :title="row.market_name"
                                             x-text="row.market_name"></div>
                                     </template>
