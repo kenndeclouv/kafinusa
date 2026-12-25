@@ -270,6 +270,7 @@ class Index extends Component
                 $allDates = array_unique(array_merge(array_keys($opByDate), array_keys($mutByDate)));
                 sort($allDates);
 
+                $pairHasEvent = false;
                 foreach ($allDates as $d) {
                     if (isset($mutByDate[$d])) {
                         $book = round($book + $mutByDate[$d], 2);
@@ -296,13 +297,38 @@ class Index extends Component
                             'diff' => $diff,
                             'diff_formatted' => $sign . formatQuantity($diff),
                         ];
+                        $pairHasEvent = true;
                     }
                     $prevDiff = $diff;
                 }
 
                 // Total selisih akhir di kartu KPI = posisi terakhir pada $endDate
                 if ($lastActual !== null) {
-                    $endingTotalDiff += ($lastActual - $book);
+                    $endingPairDiff = round($lastActual - $book, 2);
+                    $endingTotalDiff += $endingPairDiff;
+
+                    // Jika selisih berasal dari tanggal sebelum $startDate (carry-forward), tetap tampilkan di modal!
+                    if (!$pairHasEvent && $endingPairDiff != 0.0) {
+                        $lastOpDateBefore = \Illuminate\Support\Facades\DB::table('stock_opnames')
+                            ->where('warehouse_id', $wId)
+                            ->where('item_id', $iId)
+                            ->where('date', '<=', $endDate)
+                            ->orderByDesc('date')
+                            ->value('date');
+                        $dLabel = $lastOpDateBefore ? \Carbon\Carbon::parse($lastOpDateBefore)->translatedFormat('d M') : '-';
+                        $sign = $endingPairDiff > 0 ? '+' : '';
+                        $events[] = [
+                            'date' => $lastOpDateBefore ? substr((string) $lastOpDateBefore, 0, 10) : $startDate,
+                            'date_label' => "Sejak {$dLabel}",
+                            'warehouse_name' => $pair->warehouse_name,
+                            'item_name' => $pair->item_name,
+                            'category_name' => $pair->category_name ?? '-',
+                            'book_stock' => $book,
+                            'physical_stock' => $lastActual,
+                            'diff' => $endingPairDiff,
+                            'diff_formatted' => $sign . formatQuantity($endingPairDiff),
+                        ];
+                    }
                 }
             }
 
