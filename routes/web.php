@@ -54,9 +54,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{warehouse}/circulation/print', \App\Livewire\StockMutations\PrintCirculation::class)->middleware('can:stock_mutations:read')->name('circulation.print');
     });
 
-    // Redirect old Stock Opname to Stok Gudang
-    Route::redirect('stock-opnames', '/stock-mutations')->name('stock-opnames.index');
-
     // Productions
     Route::prefix('productions')->name('productions.')->group(function () {
         Route::get('/', \App\Livewire\Productions\Index::class)->middleware('can:productions:read')->name('index');
