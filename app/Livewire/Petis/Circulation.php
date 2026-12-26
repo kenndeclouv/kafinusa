@@ -40,11 +40,7 @@ class Circulation extends Component
         abort_unless(auth()->user()->can('petis_productions:read'), 403);
 
         $defaultWarehouse = Warehouse::orderBy('name')->first();
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             $this->warehouse_id = auth()->user()->warehouse_id ?? $defaultWarehouse?->id;
         } else {
             $this->warehouse_id = $defaultWarehouse?->id;
@@ -59,11 +55,7 @@ class Circulation extends Component
     public function warehouses()
     {
         $query = Warehouse::query()->orderBy('name');
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             $query->where('id', auth()->user()->warehouse_id);
         }
         return $query->get();

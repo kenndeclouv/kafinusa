@@ -173,7 +173,7 @@ class Index extends Component
      */
     public function openRestoreModal(string $filename): void
     {
-        abort_unless(auth()->user()->hasRole('superadmin'), 403, 'Hanya Super Admin yang diizinkan melakukan restore.');
+        abort_unless(auth()->user()->can('backups:restore'), 403, 'Anda tidak memiliki izin untuk melakukan restore.');
 
         $this->selectedRestoreFile = $filename;
         $this->restorePassword = '';
@@ -186,7 +186,7 @@ class Index extends Component
      */
     public function executeRestore(): void
     {
-        abort_unless(auth()->user()->hasRole('superadmin'), 403, 'Hanya Super Admin yang diizinkan melakukan restore.');
+        abort_unless(auth()->user()->can('backups:restore'), 403, 'Anda tidak memiliki izin untuk melakukan restore.');
 
         $this->validate([
             'restorePassword' => 'required',
@@ -237,7 +237,7 @@ class Index extends Component
      */
     public function openUploadModal(): void
     {
-        abort_unless(auth()->user()->hasRole('superadmin'), 403, 'Hanya Super Admin yang diizinkan melakukan upload & restore.');
+        abort_unless(auth()->user()->can('backups:restore'), 403, 'Anda tidak memiliki izin untuk melakukan upload & restore.');
 
         $this->uploadedBackup = null;
         $this->uploadRestorePassword = '';
@@ -250,7 +250,7 @@ class Index extends Component
      */
     public function executeUploadRestore(): void
     {
-        abort_unless(auth()->user()->hasRole('superadmin'), 403, 'Hanya Super Admin yang diizinkan melakukan upload & restore.');
+        abort_unless(auth()->user()->can('backups:restore'), 403, 'Anda tidak memiliki izin untuk melakukan upload & restore.');
 
         $this->validate([
             'uploadedBackup' => 'required|file|max:512000', // Max 500MB

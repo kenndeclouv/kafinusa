@@ -48,7 +48,7 @@ class PrintStockCirculation extends Component
             abort_unless($user->can('stock_mutations:read-global'), 403, 'Anda tidak memiliki akses ke stok global semua gudang.');
         }
 
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             abort_if(
                 $this->warehouse_id && $this->warehouse_id != $user->warehouse_id,
                 403,

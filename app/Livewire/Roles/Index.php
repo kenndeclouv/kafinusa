@@ -51,6 +51,7 @@ class Index extends Component
 
     public function addRole()
     {
+        \Illuminate\Support\Facades\Gate::authorize('roles:create');
         $this->reset(['editingRoleId', 'name', 'selectedPermissions']);
         $this->resetValidation();
         $this->modal('create-role-modal')->show();
@@ -58,6 +59,7 @@ class Index extends Component
 
     public function editRole($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('roles:update');
         $this->resetValidation();
         $role = Role::findOrFail($id);
         
@@ -70,6 +72,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->editingRoleId ? 'roles:update' : 'roles:create');
         $this->validate();
 
         if ($this->editingRoleId) {
@@ -88,6 +91,7 @@ class Index extends Component
 
     public function deleteRole($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('roles:delete');
         Role::findOrFail($id)->delete();
         Flux::toast(heading: 'Success', text: 'Peran berhasil dihapus.', variant: 'success');
     }

@@ -50,7 +50,7 @@ class StockCirculation extends Component
             abort_unless($user->can('stock_mutations:read-global'), 403, 'Anda tidak memiliki akses ke stok global semua gudang.');
         }
 
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $this->warehouse_id = $user->warehouse_id;
         } else {
             if (!$this->warehouse_id) {
@@ -89,7 +89,7 @@ class StockCirculation extends Component
         $query = Warehouse::orderBy('name');
         
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $query->where('id', $user->warehouse_id);
         }
 

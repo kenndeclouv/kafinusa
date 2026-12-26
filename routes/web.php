@@ -142,9 +142,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Backups
     Route::prefix('backups')->name('backups.')->group(function () {
-        Route::get('/', \App\Livewire\Backups\Index::class)->name('index');
-        Route::get('/download/{filename}', [\App\Http\Controllers\BackupController::class, 'download'])->name('download');
-        Route::get('/{month}', \App\Livewire\Backups\Show::class)->name('show');
+        Route::get('/', \App\Livewire\Backups\Index::class)->middleware('can:backups:read')->name('index');
+        Route::get('/download/{filename}', [\App\Http\Controllers\BackupController::class, 'download'])->middleware('can:backups:read')->name('download');
+        Route::get('/{month}', \App\Livewire\Backups\Show::class)->middleware('can:backups:read')->name('show');
     });
 
     // Access Control
@@ -179,13 +179,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Logs & System Monitor
     Route::prefix('logs')->name('logs.')->group(function () {
-        Route::get('/', \App\Livewire\Logs\Index::class)->name('index');
-        Route::get('{log}', \App\Livewire\Logs\Show::class)->name('show');
+        Route::get('/', \App\Livewire\Logs\Index::class)->middleware('can:logs.view')->name('index');
+        Route::get('{log}', \App\Livewire\Logs\Show::class)->middleware('can:logs.view')->name('show');
     });
 
-    Route::get('system-monitor', \App\Livewire\SystemMonitor\Index::class)->name('system-monitor.index');
+    Route::get('system-monitor', \App\Livewire\SystemMonitor\Index::class)
+        ->middleware('can:system_monitor.view')
+        ->name('system-monitor.index');
     Route::get('app-reset', \App\Livewire\System\AppReset::class)
-        ->middleware('role:superadmin')
+        ->middleware('can:app_reset:execute')
         ->name('app-reset.index');
 });
 

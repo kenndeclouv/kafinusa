@@ -14,7 +14,7 @@ class Index extends Component
 {
     public function mount()
     {
-        // Route already protected by middleware/permission
+        \Illuminate\Support\Facades\Gate::authorize('system_monitor.view');
     }
 
     #[Computed]
@@ -133,6 +133,7 @@ class Index extends Component
 
     public function clearCache()
     {
+        \Illuminate\Support\Facades\Gate::authorize('system_monitor.view');
         try {
             Artisan::call('optimize:clear');
             \Flux::toast(heading: 'Berhasil', text: 'Semua cache (application, route, config, view) telah dibersihkan.', variant: 'success');
@@ -143,6 +144,7 @@ class Index extends Component
 
     public function optimizeCache()
     {
+        \Illuminate\Support\Facades\Gate::authorize('system_monitor.view');
         try {
             Artisan::call('optimize');
             \Flux::toast(heading: 'Berhasil', text: 'Cache production (config, route, view, event) telah dioptimalkan.', variant: 'success');

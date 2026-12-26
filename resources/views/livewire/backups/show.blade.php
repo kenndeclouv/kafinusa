@@ -65,8 +65,10 @@
 
                             <flux:table.cell x-on:click.stop>
                                 <div class="flex items-center gap-2">
-                                    <flux:button href="{{ route('order-books.show', $book->id) }}" wire:navigate
-                                        size="sm" variant="filled" icon="eye">Lihat Arsip</flux:button>
+                                    @canany(['order_books:read', 'order_books:read-self'])
+                                        <flux:button href="{{ route('order-books.show', $book->id) }}" wire:navigate
+                                            size="sm" variant="filled" icon="eye">Lihat Arsip</flux:button>
+                                    @endcanany
                                 </div>
                             </flux:table.cell>
                         </flux:table.row>

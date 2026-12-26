@@ -28,11 +28,7 @@ class Ledger extends Component
         );
 
         // Checker biasa hanya boleh akses gudangnya sendiri
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             abort_if(
                 auth()->user()->warehouse_id !== $warehouse->id,
                 403,

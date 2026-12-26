@@ -130,11 +130,7 @@ class AppReset extends Component
 
     public function mount(): void
     {
-        abort_unless(
-            auth()->check() && auth()->user()->hasRole('superadmin'),
-            403,
-            'Hanya Super Admin yang diizinkan mengakses halaman reset aplikasi.'
-        );
+        \Illuminate\Support\Facades\Gate::authorize('app_reset:execute');
     }
 
     protected function getExistingTables(): array
@@ -197,11 +193,7 @@ class AppReset extends Component
 
     public function executeReset(): void
     {
-        abort_unless(
-            auth()->check() && auth()->user()->hasRole('superadmin'),
-            403,
-            'Hanya Super Admin yang diizinkan mengeksekusi reset aplikasi.'
-        );
+        \Illuminate\Support\Facades\Gate::authorize('app_reset:execute');
 
         if (empty($this->selectedModules)) {
             Flux::toast(

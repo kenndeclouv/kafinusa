@@ -45,6 +45,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('warehouses:create');
         $this->reset(['warehouseId', 'name', 'description']);
         $this->resetValidation();
         $this->modal('create-warehouse-modal')->show();
@@ -52,6 +53,7 @@ class Index extends Component
 
     public function openEditModal($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('warehouses:update');
         $this->resetValidation();
         $warehouse = Warehouse::findOrFail($id);
         $this->warehouseId = $warehouse->id;
@@ -62,6 +64,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->warehouseId ? 'warehouses:update' : 'warehouses:create');
         $this->validate();
 
         Warehouse::updateOrCreate(
@@ -78,6 +81,7 @@ class Index extends Component
 
     public function delete($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('warehouses:delete');
         $warehouse = Warehouse::findOrFail($id);
         $warehouse->delete();
         Flux::toast(heading: 'Berhasil', text: 'Gudang berhasil dihapus.', variant: 'success');

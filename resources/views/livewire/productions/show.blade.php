@@ -75,7 +75,9 @@
             </div>
             <flux:heading size="lg">Belum Ada Tim</flux:heading>
             <flux:text class="mt-2 text-sm text-zinc-500">Belum ada tim yang ditugaskan ke gudang ini.</flux:text>
-            <flux:button href="{{ route('teams.index') }}" variant="primary" class="mt-6" wire:navigate>Ke Master Tim</flux:button>
+            @can('warehouses:read')
+                <flux:button href="{{ route('teams.index') }}" variant="primary" class="mt-6" wire:navigate>Ke Master Tim</flux:button>
+            @endcan
         </div>
     @else
         <div>

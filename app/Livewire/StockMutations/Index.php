@@ -24,11 +24,7 @@ class Index extends Component
         $query = Warehouse::query()->withCount('stocks')->orderBy('name');
 
         // Checker biasa hanya melihat gudangnya sendiri
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             $query->where('id', auth()->user()->warehouse_id);
         }
 

@@ -59,6 +59,7 @@ class Index extends Component
 
     public function addCustomer()
     {
+        \Illuminate\Support\Facades\Gate::authorize('customers:create');
         $this->reset(['editingCustomerId', 'user_id', 'market_id', 'customer_category_id', 'code', 'name', 'phone']);
         $this->status = true;
         $this->has_debt = false;
@@ -68,6 +69,7 @@ class Index extends Component
 
     public function editCustomer($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('customers:update');
         $this->resetValidation();
         $customer = Customer::findOrFail($id);
         
@@ -86,6 +88,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->editingCustomerId ? 'customers:update' : 'customers:create');
         $this->validate();
 
         $data = [
@@ -112,6 +115,7 @@ class Index extends Component
 
     public function delete($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('customers:delete');
         $customer = Customer::findOrFail($id);
         $customer->delete();
 

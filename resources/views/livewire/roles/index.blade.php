@@ -125,7 +125,7 @@
                                     class="flex items-center justify-between mb-4 border-b border-zinc-200 dark:border-zinc-700 pb-2">
                                     <div class="flex items-center gap-2">
                                         <flux:icon.server-stack class="size-4 text-zinc-500" />
-                                        <span class="font-semibold text-sm tracking-wide">{{ $moduleName }}</span>
+                                        <span class="font-semibold text-sm tracking-wide">{{ \Illuminate\Support\Str::headline(strtolower(str_replace(['_', '.'], ' ', $moduleName))) }}</span>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <span class="text-xs text-zinc-500">All</span>
@@ -137,10 +137,12 @@
                                 <div class="flex flex-col space-y-3 flex-grow">
                                     @foreach ($permissions as $perm)
                                         @php
-                                            $action = explode(':', $perm->name)[1] ?? $perm->name;
+                                            $action = str_contains($perm->name, ':')
+                                                ? explode(':', $perm->name)[1]
+                                                : (str_contains($perm->name, '.') ? explode('.', $perm->name)[1] : $perm->name);
                                         @endphp
                                         <x-checkbox wire:key="perm-{{ $perm->id }}" wire:model="selectedPermissions"
-                                            value="{{ $perm->name }}" label="{{ Str::headline($action) }}" />
+                                            value="{{ $perm->name }}" label="{{ \Illuminate\Support\Str::headline(str_replace(['_', '-', '.'], ' ', $action)) }}" />
                                     @endforeach
                                 </div>
                             </flux:card>

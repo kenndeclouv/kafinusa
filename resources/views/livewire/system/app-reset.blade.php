@@ -33,9 +33,11 @@
             </div>
         </div>
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
-            <flux:button href="{{ route('backups.index') }}" wire:navigate variant="filled" icon="archive-box-arrow-down" class="shadow-sm">
-                Cadangkan Sistem (Backup)
-            </flux:button>
+            @can('backups:read')
+                <flux:button href="{{ route('backups.index') }}" wire:navigate variant="filled" icon="archive-box-arrow-down" class="shadow-sm">
+                    Cadangkan Sistem (Backup)
+                </flux:button>
+            @endcan
             <flux:button variant="danger" icon="trash" x-on:click="$flux.modal('confirm-reset-modal').show()" :disabled="empty($selectedModules)" class="shadow-sm">
                 Reset {{ count($selectedModules) === 7 ? 'Semua' : count($selectedModules) . ' Fitur' }}
             </flux:button>

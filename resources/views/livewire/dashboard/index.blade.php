@@ -582,9 +582,11 @@
                                         @endif
                                     </flux:table.cell>
                                     <flux:table.cell>
-                                        <flux:button href="{{ route('order-books.show', $book->id) }}" wire:navigate
-                                            size="sm" variant="primary" icon="arrow-right">Buka & Kelola
-                                        </flux:button>
+                                        @canany(['order_books:read', 'order_books:read-self'])
+                                            <flux:button href="{{ route('order-books.show', $book->id) }}" wire:navigate
+                                                size="sm" variant="primary" icon="arrow-right">Buka & Kelola
+                                            </flux:button>
+                                        @endcanany
                                     </flux:table.cell>
                                 </flux:table.row>
                             @empty
@@ -660,6 +662,7 @@
         </div> --}}
         <!-- Liquid Pill Banner (Task Count) -->
         @if ($this->myTasks->count() > 0)
+            @canany(['order_books:read', 'order_books:read-self'])
             <a href="{{ route('order-books.index') }}" wire:navigate
                 class="block mt-8 mb-8 rounded-[32px] bg-accent border border-white/20 p-2 flex items-center justify-between shadow-lg shadow-accent/20 active:scale-[0.98] transition-transform relative overflow-hidden group">
                 <div
@@ -677,6 +680,7 @@
                     <flux:icon.arrow-right class="w-5 h-5" />
                 </div>
             </a>
+            @endcanany
         @endif
 
 
@@ -744,10 +748,12 @@
                         </div>
 
                         <!-- Action Button -->
-                        <a href="{{ route('order-books.show', $book->id) }}" wire:navigate
-                            class="w-full py-3.5 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm">
-                            Buka Tugas
-                        </a>
+                        @canany(['order_books:read', 'order_books:read-self'])
+                            <a href="{{ route('order-books.show', $book->id) }}" wire:navigate
+                                class="w-full py-3.5 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm">
+                                Buka Tugas
+                            </a>
+                        @endcanany
                     </div>
                 @empty
                     <div

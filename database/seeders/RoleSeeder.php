@@ -113,31 +113,49 @@ class RoleSeeder extends Seeder
             'order_items:create',
             'order_items:update',
             'order_items:delete',
+            'attendances:self',
         ]);
 
-        // Checker biasa: hanya bisa akses gudang sendiri (filtering by warehouse_id dilakukan di logic)
+        // Checker biasa: hanya bisa akses gudang sendiri (filtering by warehouse_id dilakukan lewat isWarehouseRestricted())
+        // Tetap bisa lihat buku order (read-only) tapi tidak bisa membuat/menghapus buku order
         $checker = Role::firstOrCreate(['name' => 'checker']);
         $checker->syncPermissions([
+            'order_books:read',
+            'orders:read',
+            'order_items:read',
+            'order_books:manage-shipments',
             'stock_mutations:read',
             'stock_mutations:create',
+            'stock_mutations:update',
             'productions:read',
             'productions:create',
+            'daily_sales:read',
+            'daily_sales:create',
             'reports:daily-recap',
             'reports:stock-circulation',
             'reports:daily-production',
             'warehouses:read',
             'items:read',
+            'attendances:self',
         ]);
 
-        // Kepala Checker: bisa akses semua gudang, semua laporan
+        // Kepala Checker: hak sama seperti checker + akses GLOBAL semua gudang (stock_mutations:read-global)
         $kepalaChecker = Role::firstOrCreate(['name' => 'kepala_checker']);
         $kepalaChecker->syncPermissions([
+            'order_books:read',
+            'orders:read',
+            'order_items:read',
+            'order_books:manage-shipments',
+            'order_books:print-deliveries',
             'stock_mutations:read',
             'stock_mutations:read-global',
             'stock_mutations:create',
+            'stock_mutations:update',
             'stock_mutations:adjustment',
             'productions:read',
             'productions:create',
+            'daily_sales:read',
+            'daily_sales:create',
             'reports:daily-recap',
             'reports:stock-circulation',
             'reports:daily-production',
@@ -147,6 +165,7 @@ class RoleSeeder extends Seeder
             'petis_productions:read',
             'petis_cookings:read',
             'petis_raw_materials:read',
+            'attendances:self',
         ]);
 
         // Role Khusus: Checker Petis (Hanya mengurus modul petis: bahan baku, proses masakan, koki, dan laporannya)
@@ -170,6 +189,7 @@ class RoleSeeder extends Seeder
             'reports:petis-recap',
             'warehouses:read',
             'items:read',
+            'attendances:self',
         ]);
     }
 }

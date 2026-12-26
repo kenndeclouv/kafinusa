@@ -8,11 +8,11 @@
         
         <div class="flex flex-wrap items-center gap-2">
             <div x-show="tab === 'system'" @if($activeTab !== 'system') style="display: none;" @endif class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                @if (auth()->user()?->hasRole('superadmin'))
+                @can('backups:restore')
                     <flux:button wire:click="openUploadModal" variant="filled" icon="arrow-up-tray" class="w-full sm:w-auto !rounded-xl">
                         Upload & Restore
                     </flux:button>
-                @endif
+                @endcan
                 @can('backups:create')
                     <flux:button x-on:click="$flux.modal('create-system-backup-modal').show()" variant="primary" icon="plus" class="w-full sm:w-auto !rounded-xl">
                         Buat Backup Baru
@@ -168,11 +168,11 @@
                                             Unduh
                                         </flux:button>
 
-                                        @if (auth()->user()?->hasRole('superadmin'))
+                                        @can('backups:restore')
                                             <flux:button wire:click="openRestoreModal('{{ $backup['filename'] }}')" size="sm" variant="danger" icon="arrow-path">
                                                 Restore
                                             </flux:button>
-                                        @endif
+                                        @endcan
 
                                         @can('backups:delete')
                                             <flux:button wire:click="openDeleteModal('{{ $backup['filename'] }}')" size="sm" variant="ghost" icon="trash" class="text-zinc-400 hover:text-red-500" />

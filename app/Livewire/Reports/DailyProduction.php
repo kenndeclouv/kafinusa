@@ -25,7 +25,7 @@ class DailyProduction extends Component
         $this->date = date('Y-m-d');
         
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $this->warehouse_id = $user->warehouse_id;
         } else {
             $this->warehouse_id = \App\Models\Warehouse::first()->id ?? null;
@@ -38,7 +38,7 @@ class DailyProduction extends Component
         $query = \App\Models\Warehouse::orderBy('name');
         
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $query->where('id', $user->warehouse_id);
         }
         

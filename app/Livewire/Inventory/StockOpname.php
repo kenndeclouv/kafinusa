@@ -33,6 +33,7 @@ class StockOpname extends Component
 
     public function mount()
     {
+        \Illuminate\Support\Facades\Gate::authorize('stock_mutations:read');
         $this->warehouses = Warehouse::pluck('name', 'id')->toArray();
         $this->categories = ItemCategory::orderBy('name')->pluck('name', 'id')->toArray();
         

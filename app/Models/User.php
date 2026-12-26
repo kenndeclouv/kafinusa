@@ -65,6 +65,11 @@ class User extends Authenticatable
             : null;
     }
 
+    public function isWarehouseRestricted(): bool
+    {
+        return !$this->can('stock_mutations:read-global') && !empty($this->warehouse_id);
+    }
+
     /**
      * Get the user's initials
      */

@@ -93,11 +93,7 @@ class Show extends Component
             $resolvedWarehouse = $warehouse instanceof Warehouse ? $warehouse : Warehouse::findOrFail($warehouse);
 
             // Checker biasa hanya boleh akses gudangnya sendiri (kepala_checker & superadmin bebas)
-            if (
-                auth()->user()->hasRole('checker') &&
-                !auth()->user()->hasRole('kepala_checker') &&
-                !auth()->user()->hasRole('superadmin')
-            ) {
+            if (auth()->user()->isWarehouseRestricted()) {
                 abort_if(
                     auth()->user()->warehouse_id !== $resolvedWarehouse->id,
                     403,

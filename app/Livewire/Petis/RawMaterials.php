@@ -400,11 +400,7 @@ class RawMaterials extends Component
     public function warehouses()
     {
         $query = Warehouse::query()->orderBy('name');
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             $query->where('id', auth()->user()->warehouse_id);
         }
         return $query->get();

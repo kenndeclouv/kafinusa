@@ -68,6 +68,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('items:create');
         $this->reset(['itemId', 'item_category_id', 'code', 'name', 'voice_aliases', 'weight', 'photo', 'existingPhoto']);
         $this->is_saleable = true;
         $this->prices = [
@@ -79,6 +80,7 @@ class Index extends Component
 
     public function openEditModal($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('items:update');
         $this->resetValidation();
         $item = Item::findOrFail($id);
         $this->itemId = $item->id;
@@ -101,6 +103,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->itemId ? 'items:update' : 'items:create');
         $this->validate();
 
         $pricesJson = [];
@@ -138,6 +141,7 @@ class Index extends Component
 
     public function delete($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('items:delete');
         $item = Item::findOrFail($id);
         $item->delete();
 

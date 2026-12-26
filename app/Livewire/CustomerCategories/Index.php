@@ -39,6 +39,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('customer_categories:create');
         $this->reset(['categoryId', 'code', 'name']);
         $this->resetValidation();
         $this->modal('create-customer-category-modal')->show();
@@ -46,6 +47,7 @@ class Index extends Component
 
     public function openEditModal($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('customer_categories:update');
         $this->resetValidation();
         $category = CustomerCategory::findOrFail($id);
         $this->categoryId = $category->id;
@@ -56,6 +58,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->categoryId ? 'customer_categories:update' : 'customer_categories:create');
         $this->validate();
 
         CustomerCategory::updateOrCreate(
@@ -70,6 +73,7 @@ class Index extends Component
 
     public function delete($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('customer_categories:delete');
         CustomerCategory::findOrFail($id)->delete();
         Flux::toast(heading: 'Success', text: 'Kategori berhasil dihapus.', variant: 'success');
     }

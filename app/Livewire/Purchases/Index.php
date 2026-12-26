@@ -19,7 +19,7 @@ class Index extends Component
     {
         $query = Warehouse::query()->orderBy('name');
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin') && $user->warehouse_id) {
+        if ($user->isWarehouseRestricted()) {
             $query->where('id', $user->warehouse_id);
         }
         return $query->get();

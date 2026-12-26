@@ -37,6 +37,7 @@ class Index extends Component
 
     public function openCreatePermissionModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('permissions:create');
         $this->reset(['name']);
         $this->resetValidation();
         $this->showPermissionModal = true;
@@ -44,6 +45,7 @@ class Index extends Component
 
     public function savePermission()
     {
+        \Illuminate\Support\Facades\Gate::authorize('permissions:create');
         $this->validate();
         Permission::create(['name' => $this->name]);
         $this->showPermissionModal = false;
@@ -53,6 +55,7 @@ class Index extends Component
 
     public function deletePermission($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('permissions:delete');
         Permission::findOrFail($id)->delete();
         Flux::toast(heading: 'Success', text: 'Izin berhasil dihapus.', variant: 'success');
     }

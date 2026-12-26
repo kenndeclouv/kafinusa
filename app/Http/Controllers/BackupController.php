@@ -12,7 +12,7 @@ class BackupController extends Controller
     public function download(string $filename, BackupService $backupService): BinaryFileResponse
     {
         abort_unless(
-            auth()->check() && (auth()->user()->can('backups:read') || auth()->user()->hasRole('superadmin')),
+            auth()->check() && auth()->user()->can('backups:read'),
             403,
             'Unauthorized'
         );

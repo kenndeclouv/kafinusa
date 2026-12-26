@@ -33,11 +33,7 @@ class Show extends Component
     {
         Gate::authorize('daily_sales:read');
 
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             abort_if((int) auth()->user()->warehouse_id !== (int) $warehouse->id, 403);
         }
 

@@ -30,7 +30,7 @@ class PrintDailyProduction extends Component
         $this->date = $this->date ?: date('Y-m-d');
         
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             abort_if(
                 $this->warehouse_id && $this->warehouse_id != $user->warehouse_id,
                 403,

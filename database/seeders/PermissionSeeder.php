@@ -59,6 +59,7 @@ class PermissionSeeder extends Seeder
             'system_monitor.view',
             'backups:read',
             'backups:create',
+            'backups:restore',
             'backups:delete',
             'order_books:bypass-lock',
             'stock_mutations:adjustment',

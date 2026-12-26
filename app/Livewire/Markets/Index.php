@@ -47,6 +47,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('markets:create');
         $this->reset(['marketId', 'code', 'name', 'address']);
         $this->resetValidation();
         $this->modal('create-market-modal')->show();
@@ -54,6 +55,7 @@ class Index extends Component
 
     public function openEditModal($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('markets:update');
         $this->resetValidation();
         $market = Market::findOrFail($id);
         $this->marketId = $market->id;
@@ -65,6 +67,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->marketId ? 'markets:update' : 'markets:create');
         if (blank($this->code) && filled($this->name)) {
             $this->code = \Illuminate\Support\Str::slug($this->name);
         } else {
@@ -89,6 +92,7 @@ class Index extends Component
 
     public function delete($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('markets:delete');
         $market = Market::findOrFail($id);
         $market->delete();
 

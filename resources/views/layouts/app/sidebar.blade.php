@@ -266,12 +266,12 @@
                             {{ __('System Monitor') }}
                         </flux:sidebar.item>
                     @endcan
-                    @if(auth()->user()?->hasRole('superadmin'))
+                    @can('app_reset:execute')
                         <flux:sidebar.item icon="arrow-path-rounded-square" :href="route('app-reset.index')"
                             :current="request()->routeIs('app-reset.*')" wire:navigate.hover>
                             {{ __('Reset Aplikasi') }}
                         </flux:sidebar.item>
-                    @endif
+                    @endcan
                 </flux:sidebar.group>
             @endcanany
         </flux:sidebar.nav>

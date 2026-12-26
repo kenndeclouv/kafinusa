@@ -20,11 +20,7 @@ class Index extends Component
             ->whereRaw('LOWER(name) NOT LIKE ?', ['%petis%'])
             ->orderBy('name');
 
-        if (
-            auth()->user()->hasRole('checker') &&
-            !auth()->user()->hasRole('kepala_checker') &&
-            !auth()->user()->hasRole('superadmin')
-        ) {
+        if (auth()->user()->isWarehouseRestricted()) {
             $query->where('id', auth()->user()->warehouse_id);
         }
 

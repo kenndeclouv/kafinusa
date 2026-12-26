@@ -93,13 +93,13 @@
                 @endcanany
 
                 <!-- Laporan -->
-                @canany(['order_books:read', 'stock_mutations:read', 'productions:read', 'reports:petis-recap', 'petis_productions:read'])
+                @canany(['reports:daily-recap', 'reports:stock-circulation', 'reports:daily-production', 'reports:petis-recap', 'competitor_prices:read'])
                     <div class="px-5 py-2 mt-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-y border-black/5 dark:border-white/5">
                         <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Laporan</span>
                     </div>
                 @endcanany
 
-                @can('order_books:read')
+                @can('reports:daily-recap')
                     <a href="{{ route('reports.daily-recap') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.document-text class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
@@ -107,7 +107,7 @@
                     </a>
                 @endcan
 
-                @can('stock_mutations:read')
+                @can('reports:stock-circulation')
                     <a href="{{ route('reports.stock-circulation') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.clipboard-document-list class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
@@ -115,7 +115,7 @@
                     </a>
                 @endcan
 
-                @can('productions:read')
+                @can('reports:daily-production')
                     <a href="{{ route('reports.daily-production') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.clipboard-document-check class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
@@ -191,13 +191,13 @@
                     </a>
                 @endcan
 
-                @if(auth()->user()?->hasRole('superadmin'))
+                @can('app_reset:execute')
                     <a href="{{ route('app-reset.index') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b-[3px] border-black/10 dark:border-white/10">
                         <flux:icon.arrow-path-rounded-square class="w-5 h-5 text-red-600 dark:text-red-400 mr-4" />
                         <span class="text-[17px] font-normal text-red-600 dark:text-red-400 flex-1">Reset Aplikasi</span>
                     </a>
-                @endif
+                @endcan
 
                 <!-- Profil & Logout -->
                 <a href="{{ route('profile.edit') }}" wire:navigate

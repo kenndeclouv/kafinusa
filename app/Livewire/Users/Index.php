@@ -55,6 +55,7 @@ class Index extends Component
 
     public function addUser()
     {
+        \Illuminate\Support\Facades\Gate::authorize('users:create');
         $this->reset(['editingUserId', 'name', 'email', 'password', 'roles', 'warehouse_id']);
         $this->resetValidation();
         $this->modal('create-user-modal')->show();
@@ -62,6 +63,7 @@ class Index extends Component
 
     public function editUser($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('users:update');
         $this->resetValidation();
         $user = User::findOrFail($id);
         
@@ -77,6 +79,7 @@ class Index extends Component
 
     public function save()
     {
+        \Illuminate\Support\Facades\Gate::authorize($this->editingUserId ? 'users:update' : 'users:create');
         $this->validate();
 
         $data = [
@@ -105,6 +108,7 @@ class Index extends Component
 
     public function deleteUser($id)
     {
+        \Illuminate\Support\Facades\Gate::authorize('users:delete');
         User::findOrFail($id)->delete();
         Flux::toast(heading: 'Success', text: 'Pengguna berhasil dihapus.', variant: 'success');
     }

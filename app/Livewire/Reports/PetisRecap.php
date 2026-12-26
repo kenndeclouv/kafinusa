@@ -33,7 +33,7 @@ class PetisRecap extends Component
         $this->year = $this->year ?: date('Y');
 
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $this->warehouse_id = $user->warehouse_id;
         } else {
             if (!$this->warehouse_id) {
@@ -47,7 +47,7 @@ class PetisRecap extends Component
     {
         $query = Warehouse::orderBy('name');
         $user = auth()->user();
-        if ($user->hasRole('checker') && !$user->hasRole('kepala_checker') && !$user->hasRole('superadmin')) {
+        if ($user->isWarehouseRestricted()) {
             $query->where('id', $user->warehouse_id);
         }
         return $query->pluck('name', 'id')->toArray();

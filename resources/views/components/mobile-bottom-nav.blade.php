@@ -12,21 +12,19 @@
                 <span class="text-[10px] font-medium leading-none">Beranda</span>
             </a>
 
-            <!-- Order Book (hidden for checker in primary bar) -->
-            @unless (auth()->user()?->hasRole('checker'))
-                @canany(['order_books:read', 'order_books:read-self'])
-                    <a href="{{ route('order-books.index') }}" wire:navigate.hover
-                        class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('order-books.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
-                        <flux:icon.book-open variant="{{ request()->routeIs('order-books.*') ? 'solid' : 'outline' }}"
-                            class="w-6 h-6" />
-                        <span class="text-[10px] font-medium leading-none">Pesanan</span>
-                    </a>
-                @endcanany
-            @endunless
+            <!-- Order Book (pure RBAC) -->
+            @canany(['order_books:read', 'order_books:read-self'])
+                <a href="{{ route('order-books.index') }}" wire:navigate.hover
+                    class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('order-books.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
+                    <flux:icon.book-open variant="{{ request()->routeIs('order-books.*') ? 'solid' : 'outline' }}"
+                        class="w-6 h-6" />
+                    <span class="text-[10px] font-medium leading-none">Pesanan</span>
+                </a>
+            @endcanany
 
-            <!-- Stok Gudang (primary slot for checker or roles without Pesanan) -->
+            <!-- Stok Gudang (primary slot for roles without Pesanan) -->
             @canany(['stock_mutations:read', 'stock_mutations:read-self'])
-                @if (auth()->user()?->hasRole('checker') || !auth()->user()?->canAny(['order_books:read', 'order_books:read-self']))
+                @if (!auth()->user()?->canAny(['order_books:read', 'order_books:read-self']))
                     <a href="{{ route('stock-mutations.index') }}" wire:navigate.hover
                         class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('stock-mutations.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
                         <flux:icon.clipboard-document-list variant="{{ request()->routeIs('stock-mutations.*') ? 'solid' : 'outline' }}"
@@ -37,8 +35,8 @@
             @endcanany
 
             <!-- Master Data / Database -->
-            @canany(['markets:read', 'customers:read', 'employees:read', 'items:read', 'customer-categories:read',
-                'item-categories:read', 'warehouses:read'])
+            @canany(['markets:read', 'customers:read', 'employees:read', 'items:read', 'customer_categories:read',
+                'item_categories:read', 'warehouses:read'])
                 <button x-data x-on:click="$dispatch('toggle-mobile-master-data'); $dispatch('close-mobile-more')"
                     class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('markets.*', 'customers.*', 'employees.*', 'items.*', 'customer-categories.*', 'item-categories.*', 'warehouses.*') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
                     <flux:icon.circle-stack

@@ -110,9 +110,11 @@
                     <span class="font-bold text-zinc-900 dark:text-white">Aktivitas Dapur Masak Hari Ini:</span>
                     <span class="text-zinc-600 dark:text-zinc-300 ml-1">Tercatat <strong>{{ formatQuantity($todayCookingSessions) }} Sesi Masakan</strong> petis pada tanggal ini.</span>
                 </div>
-                <a href="{{ route('petis.cookings.index') }}" wire:navigate class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:underline shrink-0 self-end sm:self-auto">
-                    Lihat Masakan &rarr;
-                </a>
+                @can('petis_cookings:read')
+                    <a href="{{ route('petis.cookings.index') }}" wire:navigate class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:underline shrink-0 self-end sm:self-auto">
+                        Lihat Masakan &rarr;
+                    </a>
+                @endcan
             </div>
         @endif
 
