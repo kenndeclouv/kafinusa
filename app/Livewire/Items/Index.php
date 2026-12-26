@@ -24,6 +24,7 @@ class Index extends Component
     public $item_category_id = '';
     public $code = '';
     public $name = '';
+    public $voice_aliases = '';
     public $weight = '';
     public $photo;
     public $existingPhoto;
@@ -40,6 +41,7 @@ class Index extends Component
             'item_category_id' => 'required|exists:item_categories,id',
             'code' => 'required|string|max:50|unique:items,code,' . $this->itemId,
             'name' => 'required|string|max:255',
+            'voice_aliases' => 'nullable|string|max:1000',
             'weight' => 'required|integer|min:0',
             'photo' => 'nullable|image|max:2048',
             'prices' => 'array',
@@ -66,7 +68,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
-        $this->reset(['itemId', 'item_category_id', 'code', 'name', 'weight', 'photo', 'existingPhoto']);
+        $this->reset(['itemId', 'item_category_id', 'code', 'name', 'voice_aliases', 'weight', 'photo', 'existingPhoto']);
         $this->is_saleable = true;
         $this->prices = [
             ['name' => 'normal', 'value' => ''],
@@ -83,6 +85,7 @@ class Index extends Component
         $this->item_category_id = $item->item_category_id;
         $this->code = $item->code;
         $this->name = $item->name;
+        $this->voice_aliases = $item->voice_aliases ?? '';
         $this->weight = $item->weight;
         $this->is_saleable = (bool) $item->is_saleable;
         $this->reset('photo');
@@ -113,6 +116,7 @@ class Index extends Component
             'item_category_id' => $this->item_category_id,
             'code' => $this->code,
             'name' => $this->name,
+            'voice_aliases' => trim((string) $this->voice_aliases) !== '' ? trim((string) $this->voice_aliases) : null,
             'weight' => $this->weight,
             'prices' => $pricesJson,
             'is_saleable' => (bool) $this->is_saleable,

@@ -15,6 +15,7 @@ class Item extends Model
         'item_category_id',
         'code',
         'name',
+        'voice_aliases',
         'weight',
         'photo',
         'prices',

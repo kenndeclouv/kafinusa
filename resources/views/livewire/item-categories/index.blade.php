@@ -90,11 +90,27 @@
                         Nama Kategori
                     </span>
                     <div class="flex-1">
-                        <input wire:model="name" placeholder="e.g. Elektronik"
+                        <input wire:model="name" placeholder="e.g. TNE"
+                            class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
+                    </div>
+                    <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
+                </label>
+                <x-error-ios name="name" />
+
+                @if (config('services.voice_order.enabled'))
+                <!-- Alias Suara -->
+                <label
+                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
+                        Alias Suara
+                    </span>
+                    <div class="flex-1">
+                        <input wire:model="voice_aliases" placeholder="e.g. tepung naga terbang, naga terbang"
                             class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
                     </div>
                 </label>
-                <x-error-ios name="name" />
+                <x-error-ios name="voice_aliases" />
+                @endif
             </div>
 
             <div class="mt-6 flex flex-col gap-2">

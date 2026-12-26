@@ -46,4 +46,8 @@ return [
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
     ],
 
+    'voice_order' => [
+        'enabled' => (bool) env('VOICE_ORDER_ENABLED', false),
+    ],
+
 ];

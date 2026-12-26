@@ -205,6 +205,161 @@
             </flux:description>
 
             <div class="mt-6 space-y-6">
+                @if (config('services.voice_order.enabled'))
+                <!-- Input Suara (Web Speech API — Auto-Sync ke Form, 100% Lokal, 0 Kuota API) -->
+                <div wire:ignore
+                     x-data="window.voiceOrderWidget(@js($this->voiceCatalog), @js((bool) $editingOrderId), $wire)"
+                     class="space-y-3">
+                    <style>
+                        @keyframes voiceWaveBar {
+                            0%, 100% { transform: scaleY(0.32); opacity: 0.45; }
+                            50% { transform: scaleY(1); opacity: 1; }
+                        }
+                        @keyframes voiceOrbRipple {
+                            0% { transform: scale(0.92); opacity: 0.55; }
+                            100% { transform: scale(1.65); opacity: 0; }
+                        }
+                        .voice-bar {
+                            width: 3px;
+                            border-radius: 9999px;
+                            transform-origin: center;
+                            transition: height 0.25s ease, opacity 0.25s ease;
+                        }
+                        .voice-bar-active {
+                            animation: voiceWaveBar 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+                        }
+                        .voice-orb-ring {
+                            animation: voiceOrbRipple 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+                        }
+                        .voice-orb-surface {
+                            background: radial-gradient(circle at 32% 28%, #a7f3d0 0%, #34d399 28%, #10b981 62%, #047857 100%);
+                            box-shadow:
+                                inset 0 2px 10px rgba(255, 255, 255, 0.55),
+                                inset 0 -6px 14px rgba(6, 78, 59, 0.45),
+                                0 0 0 1px rgba(167, 243, 208, 0.35);
+                        }
+                        .voice-orb-listening {
+                            background: radial-gradient(circle at 32% 28%, #6ee7b7 0%, #10b981 36%, #059669 72%, #065f46 100%);
+                            box-shadow:
+                                inset 0 2px 12px rgba(255, 255, 255, 0.65),
+                                inset 0 -6px 14px rgba(6, 78, 59, 0.55),
+                                0 0 0 1px rgba(110, 231, 183, 0.45);
+                        }
+                    </style>
+
+                    <!-- Mobile: Centered Emerald Orb + Equalizer Bars (No clipped glow) -->
+                    <div class="sm:hidden relative flex flex-col items-center justify-center pt-3 pb-1 px-2">
+
+                        <!-- Orb & Waveforms Row -->
+                        <div class="relative flex items-center justify-center gap-5 w-full">
+                            <!-- Left Equalizer -->
+                            <div class="flex items-center gap-[5px] h-11">
+                                <span class="voice-bar bg-emerald-400/70 h-3" :class="listening && 'voice-bar-active'" style="animation-delay: 0.1s"></span>
+                                <span class="voice-bar bg-emerald-400/80 h-6" :class="listening && 'voice-bar-active'" style="animation-delay: 0.25s"></span>
+                                <span class="voice-bar bg-emerald-400 h-9" :class="listening && 'voice-bar-active'" style="animation-delay: 0.4s"></span>
+                                <span class="voice-bar bg-emerald-300 h-7" :class="listening && 'voice-bar-active'" style="animation-delay: 0.18s"></span>
+                                <span class="voice-bar bg-emerald-400/70 h-4" :class="listening && 'voice-bar-active'" style="animation-delay: 0.35s"></span>
+                            </div>
+
+                            <!-- Glowing Orb Button -->
+                            <div class="relative flex items-center justify-center">
+                                <!-- Static subtle concentric halo -->
+                                <span class="pointer-events-none absolute w-24 h-24 rounded-full border border-emerald-400/20"></span>
+                                <span class="pointer-events-none absolute w-[7.25rem] h-[7.25rem] rounded-full border border-emerald-400/10"></span>
+
+                                <!-- Animated ripples while listening -->
+                                <span x-show="listening" x-cloak class="pointer-events-none absolute w-20 h-20 rounded-full border-2 border-emerald-400/60 voice-orb-ring"></span>
+                                <span x-show="listening" x-cloak class="pointer-events-none absolute w-20 h-20 rounded-full border border-emerald-300/40 voice-orb-ring" style="animation-delay: 0.9s"></span>
+
+                                <button type="button" @click="toggle()" :disabled="!supported"
+                                    aria-label="Input Suara"
+                                    class="relative z-10 w-[4.75rem] h-[4.75rem] rounded-full flex items-center justify-center text-white transition-transform duration-200 active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    :class="listening ? 'voice-orb-listening scale-105' : 'voice-orb-surface'">
+                                    <flux:icon.microphone class="w-8 h-8 drop-shadow-sm" x-show="!listening" />
+                                    <flux:icon.stop class="w-7 h-7 drop-shadow-sm" x-show="listening" x-cloak />
+                                </button>
+                            </div>
+
+                            <!-- Right Equalizer -->
+                            <div class="flex items-center gap-[5px] h-11">
+                                <span class="voice-bar bg-emerald-400/70 h-4" :class="listening && 'voice-bar-active'" style="animation-delay: 0.32s"></span>
+                                <span class="voice-bar bg-emerald-300 h-7" :class="listening && 'voice-bar-active'" style="animation-delay: 0.14s"></span>
+                                <span class="voice-bar bg-emerald-400 h-9" :class="listening && 'voice-bar-active'" style="animation-delay: 0.38s"></span>
+                                <span class="voice-bar bg-emerald-400/80 h-6" :class="listening && 'voice-bar-active'" style="animation-delay: 0.2s"></span>
+                                <span class="voice-bar bg-emerald-400/70 h-3" :class="listening && 'voice-bar-active'" style="animation-delay: 0.08s"></span>
+                            </div>
+                        </div>
+
+                        <!-- Caption & Reset -->
+                        <div class="relative mt-4 flex flex-col items-center gap-1.5 text-center">
+                            <p class="text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400"
+                               x-text="!supported
+                                   ? 'Browser ini belum mendukung rekaman suara'
+                                   : (listening ? 'Mendengarkan... tap untuk berhenti' : 'Tap untuk mulai voice input')"></p>
+
+                            <div class="flex items-center gap-2">
+                                <span x-show="parsedItems.length > 0 || matchedCustomer" x-cloak
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                    <flux:icon.check class="w-3 h-3" />
+                                    <span x-text="parsedItems.length + ' barang masuk'"></span>
+                                </span>
+                                <button type="button" x-show="transcript.trim().length > 0" x-cloak @click="resetAll()"
+                                    class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-white/10 cursor-pointer">
+                                    Ulang
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Desktop: Compact Horizontal Card -->
+                    <div class="hidden sm:flex items-center justify-between gap-3 rounded-3xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.04] p-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <button type="button" @click="toggle()" :disabled="!supported"
+                                class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                                :class="listening ? 'voice-orb-listening animate-pulse' : 'voice-orb-surface'">
+                                <flux:icon.microphone class="w-5 h-5" x-show="!listening" />
+                                <flux:icon.stop class="w-4 h-4" x-show="listening" x-cloak />
+                            </button>
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-zinc-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                    <span>Input Suara</span>
+                                    <span x-show="listening" x-cloak class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-500">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                                        Mendengarkan...
+                                    </span>
+                                    <span x-show="parsedItems.length > 0 || matchedCustomer" x-cloak
+                                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                        <flux:icon.check class="w-3 h-3" />
+                                        <span x-text="parsedItems.length + ' barang masuk'"></span>
+                                    </span>
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate"
+                                    x-text="supported ? 'Ngomong langsung otomatis mengisi form di bawah.' : 'Browser ini belum mendukung rekaman suara.'"></div>
+                            </div>
+                        </div>
+
+                        <button type="button" x-show="transcript.trim().length > 0" x-cloak @click="resetAll()"
+                            class="text-[11px] font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white px-2.5 py-1 rounded-lg hover:bg-zinc-200/60 dark:hover:bg-white/10 cursor-pointer shrink-0">
+                            Ulang
+                        </button>
+                    </div>
+
+                    <!-- Live / Editable Transcript (Always visible below orb/bar when active) -->
+                    <div x-show="listening || transcript.trim().length > 0 || errorMsg" x-cloak class="space-y-2">
+                        <div x-show="errorMsg" x-cloak class="text-[11px] text-rose-500 bg-rose-500/10 rounded-xl px-3 py-2" x-text="errorMsg"></div>
+
+                        <textarea x-model="transcript" @input="parseTranscript(true)" rows="2"
+                            placeholder="Hasil suara muncul di sini... otomatis mengisi daftar barang"
+                            class="w-full rounded-2xl bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 px-3.5 py-2.5 text-xs text-zinc-900 dark:text-white placeholder-zinc-400 focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+
+                        <!-- Unmatched notice -->
+                        <div x-show="unmatchedText" x-cloak class="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-1.5">
+                            Belum dikenali: <span class="font-medium" x-text="unmatchedText"></span>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <!-- Customer and Price Type Selection -->
                 <div>
                     <div
@@ -362,4 +517,309 @@
             <flux:button x-on:click="$flux.modal('item-summary').close()" variant="ghost">Tutup</flux:button>
         </div>
     </flux:modal>
+
+    @if (config('services.voice_order.enabled'))
+    <script src="{{ asset('js/voice-dictionary.js') }}?v={{ file_exists(public_path('js/voice-dictionary.js')) ? filemtime(public_path('js/voice-dictionary.js')) : 1 }}"></script>
+    <script>
+        window.voiceOrderWidget = function (catalog, isEditing, $wire) {
+            // Kamus dimuat dari public/js/voice-dictionary.js (mudah diedit tanpa npm run build)
+            const PHRASE_MAP = window.VOICE_PHRASE_MAP || [];
+            const POST_NORMALIZE = window.VOICE_POST_NORMALIZE || [];
+
+            const normalize = (str) => {
+                let s = ' ' + String(str || '').toLowerCase() + ' ';
+                // Ubah koma desimal (4,5) agar tetap utuh, koma pemisah jadi spasi
+                s = s.replace(/(\d),(\d)/g, '$1.$2');
+                s = s.replace(/[,;.\n]+/g, ' ');
+                for (const [regex, rep] of PHRASE_MAP) {
+                    s = s.replace(regex, rep);
+                }
+                for (const [regex, rep] of POST_NORMALIZE) {
+                    s = s.replace(regex, rep);
+                }
+                return s.replace(/\s+/g, ' ').trim();
+            };
+
+            const buildCandidates = (items) => {
+                const list = [];
+                for (const it of items) {
+                    const catAliasTerms = (it.category_aliases || []).map(ca => `${ca} ${it.name}`);
+                    const rawTerms = [
+                        ...(it.aliases || []),
+                        ...catAliasTerms,
+                        it.label,
+                        it.name,
+                        it.code,
+                    ].filter(Boolean);
+
+                    const seen = new Set();
+                    for (const term of rawTerms) {
+                        const norm = normalize(term);
+                        if (!norm || norm.length < 2 || seen.has(norm)) continue;
+                        seen.add(norm);
+                        // Buat varian tanpa spasi/slash untuk kode seperti "4k/10" -> "4k 10"
+                        const spaced = norm.replace(/[\/\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+                        list.push({ item: it, key: norm, raw: term, priority: (it.aliases || []).includes(term) ? 2 : 1 });
+                        if (spaced !== norm && !seen.has(spaced)) {
+                            seen.add(spaced);
+                            list.push({ item: it, key: spaced, raw: term, priority: 1 });
+                        }
+                    }
+                }
+                // Urutkan dari frasa terpanjang agar "kpl 1/4" menang atas "1/4"
+                list.sort((a, b) => (b.key.length - a.key.length) || (b.priority - a.priority));
+                return list;
+            };
+
+            const candidates = buildCandidates(catalog.items || []);
+            const customers = (catalog.customers || []).map(c => ({
+                ...c,
+                norm: normalize(c.name),
+            })).sort((a, b) => b.norm.length - a.norm.length);
+
+            const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+            return {
+                supported: !!(window.SpeechRecognition || window.webkitSpeechRecognition),
+                isEditing: !!isEditing,
+                listening: false,
+                recognition: null,
+                transcript: '',
+                finalTranscript: '',
+                errorMsg: '',
+                parsedItems: [],
+                matchedCustomer: null,
+                unmatchedText: '',
+                syncTimer: null,
+                lastSignature: '',
+
+                toggle() {
+                    if (this.listening) {
+                        this.stop();
+                    } else {
+                        this.start();
+                    }
+                },
+
+                start() {
+                    if (!this.supported) return;
+                    this.errorMsg = '';
+                    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    this.recognition = new SR();
+                    this.recognition.lang = 'id-ID';
+                    this.recognition.continuous = true;
+                    this.recognition.interimResults = true;
+                    this.recognition.maxAlternatives = 5;
+
+                    this.finalTranscript = this.transcript ? this.transcript.trim() + ' ' : '';
+
+                    const scoreAlternative = (text) => {
+                        const norm = normalize(text);
+                        if (!norm) return -1;
+                        let work = ' ' + norm + ' ';
+                        let hits = 0;
+                        let matchedChars = 0;
+                        const used = [];
+                        for (const cand of candidates) {
+                            const re = new RegExp('(^|\\s)(' + escapeRegex(cand.key) + ')(?=\\s|$)', 'g');
+                            let m;
+                            while ((m = re.exec(work)) !== null) {
+                                const start = m.index + m[1].length;
+                                const end = start + m[2].length;
+                                if (used.some(h => !(end <= h.start || start >= h.end))) continue;
+                                used.push({ start, end });
+                                hits++;
+                                matchedChars += m[2].length;
+                            }
+                        }
+                        return hits * 100 + matchedChars;
+                    };
+
+                    this.recognition.onresult = (event) => {
+                        let interim = '';
+                        let gotFinal = false;
+                        for (let i = event.resultIndex; i < event.results.length; i++) {
+                            const res = event.results[i];
+                            if (res.isFinal) {
+                                // Pilih alternatif terbaik dari 5 tebakan Google berdasarkan kecocokan katalog barang
+                                let bestTxt = res[0].transcript;
+                                let bestScore = scoreAlternative(bestTxt);
+                                for (let j = 1; j < res.length; j++) {
+                                    const altTxt = res[j].transcript;
+                                    const altScore = scoreAlternative(altTxt);
+                                    if (altScore > bestScore) {
+                                        bestScore = altScore;
+                                        bestTxt = altTxt;
+                                    }
+                                }
+                                this.finalTranscript += bestTxt + ' ';
+                                gotFinal = true;
+                            } else {
+                                interim += res[0].transcript;
+                            }
+                        }
+                        this.transcript = (this.finalTranscript + interim).trim();
+                        this.parseTranscript(gotFinal);
+                    };
+
+                    this.recognition.onerror = (event) => {
+                        if (event.error === 'not-allowed') {
+                            this.errorMsg = 'Izin mikrofon ditolak browser. Aktifkan izin mic untuk situs ini.';
+                        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+                            this.errorMsg = 'Gagal merekam suara: ' + event.error;
+                        }
+                        this.listening = false;
+                    };
+
+                    this.recognition.onend = () => {
+                        this.listening = false;
+                        this.parseTranscript(true);
+                    };
+
+                    try {
+                        this.recognition.start();
+                        this.listening = true;
+                    } catch (e) {
+                        this.errorMsg = 'Tidak bisa memulai mikrofon.';
+                        this.listening = false;
+                    }
+                },
+
+                stop() {
+                    if (this.recognition) {
+                        try { this.recognition.stop(); } catch (e) {}
+                    }
+                    this.listening = false;
+                },
+
+                resetAll() {
+                    this.stop();
+                    clearTimeout(this.syncTimer);
+                    this.transcript = '';
+                    this.finalTranscript = '';
+                    this.parsedItems = [];
+                    this.matchedCustomer = null;
+                    this.unmatchedText = '';
+                    this.errorMsg = '';
+                    this.lastSignature = '';
+                },
+
+                scheduleSync() {
+                    clearTimeout(this.syncTimer);
+                    this.syncTimer = setTimeout(() => {
+                        const items = this.parsedItems.map(r => ({ item_id: r.item_id, quantity: r.quantity }));
+                        const customerId = (!this.isEditing && this.matchedCustomer) ? this.matchedCustomer.id : null;
+                        if (items.length === 0 && !customerId) return;
+
+                        const sig = JSON.stringify({ items, customerId });
+                        if (sig === this.lastSignature) return;
+                        this.lastSignature = sig;
+
+                        $wire.applyVoiceItems(items, customerId, true);
+                    }, 400);
+                },
+
+                parseTranscript(shouldSync = false) {
+                    const normText = normalize(this.transcript);
+                    if (!normText) {
+                        this.parsedItems = [];
+                        this.matchedCustomer = null;
+                        this.unmatchedText = '';
+                        return;
+                    }
+
+                    // 1. Cari semua kemunculan item (terpanjang dulu, tanpa tumpang tindih)
+                    let work = ' ' + normText + ' ';
+                    const hits = [];
+
+                    for (const cand of candidates) {
+                        const re = new RegExp('(^|\\s)(' + escapeRegex(cand.key) + ')(?=\\s|$)', 'g');
+                        let m;
+                        while ((m = re.exec(work)) !== null) {
+                            const start = m.index + m[1].length;
+                            const end = start + m[2].length;
+                            // Pastikan tidak menimpa posisi hit sebelumnya
+                            if (hits.some(h => !(end <= h.start || start >= h.end))) continue;
+                            hits.push({ start, end, item: cand.item, matchedText: m[2] });
+                        }
+                    }
+
+                    hits.sort((a, b) => a.start - b.start);
+
+                    // 2. Ambil angka qty di sebelah kanan tiap item (atau kiri jika di akhir tidak ada)
+                    const byItem = new Map();
+                    const consumedRanges = [];
+
+                    for (let i = 0; i < hits.length; i++) {
+                        const h = hits[i];
+                        const nextStart = i + 1 < hits.length ? hits[i + 1].start : work.length;
+                        const afterSlice = work.slice(h.end, nextStart);
+                        const afterMatch = afterSlice.match(/^\s*(?:x|kali|sebanyak|jumlah|qty)?\s*(\d+)\b/);
+
+                        let qty = 1;
+                        let rangeStart = h.start;
+                        let rangeEnd = h.end;
+
+                        if (afterMatch) {
+                            qty = Math.max(1, parseInt(afterMatch[1], 10));
+                            rangeEnd = h.end + afterMatch[0].length;
+                        } else {
+                            const prevEnd = i > 0 ? consumedRanges[i - 1]?.end ?? 0 : 0;
+                            const beforeSlice = work.slice(prevEnd, h.start);
+                            const beforeMatch = beforeSlice.match(/(\d+)\s*(?:x|kali)?\s*$/);
+                            if (beforeMatch) {
+                                qty = Math.max(1, parseInt(beforeMatch[1], 10));
+                                rangeStart = h.start - beforeMatch[0].length;
+                            }
+                        }
+
+                        consumedRanges.push({ start: rangeStart, end: rangeEnd });
+
+                        if (byItem.has(h.item.id)) {
+                            byItem.get(h.item.id).quantity += qty;
+                        } else {
+                            byItem.set(h.item.id, {
+                                item_id: h.item.id,
+                                label: h.item.label,
+                                quantity: qty,
+                                matchedText: h.matchedText,
+                            });
+                        }
+                    }
+
+                    this.parsedItems = Array.from(byItem.values());
+
+                    // 3. Kumpulkan sisa teks yang belum terpakai untuk deteksi pelanggan & peringatan
+                    let leftover = '';
+                    let cursor = 0;
+                    for (const r of consumedRanges) {
+                        leftover += ' ' + work.slice(cursor, r.start);
+                        cursor = Math.max(cursor, r.end);
+                    }
+                    leftover += ' ' + work.slice(cursor);
+                    leftover = leftover.replace(/\b(dan|terus|sama|lalu|tambah|pesan|order|pesanan|bu|ibu|pak|bapak|toko|mas|mbak)\b/g, ' ').replace(/\s+/g, ' ').trim();
+
+                    // Deteksi pelanggan dari sisa teks
+                    this.matchedCustomer = null;
+                    if (!this.isEditing && leftover) {
+                        for (const c of customers) {
+                            if (c.norm.length < 3) continue;
+                            if (leftover.includes(c.norm) || normText.includes(c.norm)) {
+                                this.matchedCustomer = { id: c.id, name: c.name };
+                                leftover = leftover.replace(c.norm, ' ').replace(/\s+/g, ' ').trim();
+                                break;
+                            }
+                        }
+                    }
+
+                    this.unmatchedText = leftover.length >= 2 ? leftover : '';
+
+                    if (shouldSync) {
+                        this.scheduleSync();
+                    }
+                },
+            };
+        };
+    </script>
+    @endif
 </div>

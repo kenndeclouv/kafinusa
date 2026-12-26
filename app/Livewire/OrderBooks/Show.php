@@ -204,6 +204,99 @@ class Show extends Component
         $this->orderItems = array_values($this->orderItems); // Re-index array
     }
 
+    #[Computed]
+    public function voiceCatalog(): array
+    {
+        $items = $this->items->map(function ($i) {
+            $aliases = array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) ($i->voice_aliases ?? ''))
+            )));
+            $categoryAliases = array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) ($i->category?->voice_aliases ?? ''))
+            )));
+
+            return [
+                'id' => (int) $i->id,
+                'label' => ($i->category?->name ?? 'Lain-lain') . ' ' . $i->name,
+                'name' => (string) $i->name,
+                'category' => (string) ($i->category?->name ?? ''),
+                'code' => (string) ($i->code ?? ''),
+                'aliases' => $aliases,
+                'category_aliases' => $categoryAliases,
+            ];
+        })->values()->all();
+
+        $customers = $this->customers->map(fn ($c) => [
+            'id' => (int) $c->id,
+            'name' => (string) $c->name,
+        ])->values()->all();
+
+        return [
+            'items' => $items,
+            'customers' => $customers,
+        ];
+    }
+
+    public function applyVoiceItems(array $matched, ?int $customerId = null, bool $replaceQty = false): void
+    {
+        if (!config('services.voice_order.enabled')) {
+            return;
+        }
+
+        if ($this->isLocked) {
+            return;
+        }
+
+        $validItemIds = $this->items->pluck('id')->map(fn ($id) => (int) $id)->flip();
+
+        if (!$this->editingOrderId && $customerId) {
+            $validCustomer = $this->customers->firstWhere('id', $customerId);
+            if ($validCustomer) {
+                $this->customer_id = (int) $validCustomer->id;
+            }
+        }
+
+        // Buang baris kosong bawaan sebelum menempel hasil suara
+        $current = array_values(array_filter(
+            $this->orderItems,
+            fn ($row) => !empty($row['item_id'])
+        ));
+
+        foreach ($matched as $entry) {
+            $itemId = (int) ($entry['item_id'] ?? 0);
+            $qty = max(1, (int) ($entry['quantity'] ?? 1));
+            if (!$itemId || !$validItemIds->has($itemId)) {
+                continue;
+            }
+
+            $existingIdx = null;
+            foreach ($current as $idx => $row) {
+                if ((int) ($row['item_id'] ?? 0) === $itemId) {
+                    $existingIdx = $idx;
+                    break;
+                }
+            }
+
+            if ($existingIdx !== null) {
+                $current[$existingIdx]['quantity'] = $replaceQty
+                    ? $qty
+                    : (((int) ($current[$existingIdx]['quantity'] ?? 0)) + $qty);
+            } else {
+                $current[] = [
+                    'item_id' => $itemId,
+                    'quantity' => $qty,
+                    'price_type' => 'umum',
+                ];
+            }
+        }
+
+        $this->orderItems = !empty($current)
+            ? $current
+            : [['item_id' => '', 'quantity' => null, 'price_type' => 'umum']];
+    }
+
     public function rules()
     {
         return [

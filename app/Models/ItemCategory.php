@@ -13,6 +13,7 @@ class ItemCategory extends Model
 
     protected $fillable = [
         'name',
+        'voice_aliases',
     ];
 
     public function items()

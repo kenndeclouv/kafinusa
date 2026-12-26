@@ -195,6 +195,21 @@
                 </div>
                 <x-error-ios name="weight" />
 
+                @if (config('services.voice_order.enabled'))
+                <!-- Alias Suara (Voice Order) -->
+                <label
+                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
+                        Alias Suara
+                    </span>
+                    <input wire:model="voice_aliases" type="text"
+                        placeholder="e.g. daun suji 25, ds dua lima"
+                        class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
+                    <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
+                </label>
+                <x-error-ios name="voice_aliases" />
+                @endif
+
                 <!-- Foto Produk -->
                 <div
                     class="px-4 py-4 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07]">

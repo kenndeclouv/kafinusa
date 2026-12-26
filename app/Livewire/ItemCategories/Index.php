@@ -14,6 +14,7 @@ class Index extends Component
 
     public $categoryId;
     public $name = '';
+    public $voice_aliases = '';
 
     public $sortBy = 'name';
     public $sortDirection = 'asc';
@@ -22,6 +23,7 @@ class Index extends Component
     {
         return [
             'name' => 'required|string|unique:item_categories,name,' . $this->categoryId,
+            'voice_aliases' => 'nullable|string|max:1000',
         ];
     }
 
@@ -37,7 +39,7 @@ class Index extends Component
 
     public function openCreateModal()
     {
-        $this->reset(['categoryId', 'name']);
+        $this->reset(['categoryId', 'name', 'voice_aliases']);
         $this->resetValidation();
         $this->modal('create-item-category-modal')->show();
     }
@@ -48,6 +50,7 @@ class Index extends Component
         $category = ItemCategory::findOrFail($id);
         $this->categoryId = $category->id;
         $this->name = $category->name;
+        $this->voice_aliases = $category->voice_aliases ?? '';
         $this->modal('create-item-category-modal')->show();
     }
 
@@ -57,7 +60,10 @@ class Index extends Component
 
         ItemCategory::updateOrCreate(
             ['id' => $this->categoryId],
-            ['name' => $this->name]
+            [
+                'name' => $this->name,
+                'voice_aliases' => trim((string) $this->voice_aliases) !== '' ? trim((string) $this->voice_aliases) : null,
+            ]
         );
 
         $this->modal('create-item-category-modal')->close();
