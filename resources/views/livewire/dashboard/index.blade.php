@@ -156,7 +156,7 @@
                         role="button"
                         tabindex="0"
                         x-on:keydown.enter="$flux.modal('purchase-breakdown-modal').show()"
-                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
+                        class="lg:col-span-3 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 p-3 rounded-xl">
                                 <flux:icon.shopping-cart class="w-6 h-6" />
@@ -180,7 +180,7 @@
                         role="button"
                         tabindex="0"
                         x-on:keydown.enter="$flux.modal('sales-breakdown-modal').show()"
-                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
+                        class="lg:col-span-3 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 p-3 rounded-xl">
                                 <flux:icon.truck class="w-6 h-6" />
@@ -205,18 +205,44 @@
                         role="button"
                         tabindex="0"
                         x-on:keydown.enter="$flux.modal('stock-diff-modal').show()"
-                        class="lg:col-span-4 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
+                        class="lg:col-span-3 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
                         <div class="flex items-center gap-4">
                             <div class="{{ $sDiff == 0 ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400' }} p-3 rounded-xl">
                                 <flux:icon.arrows-right-left class="w-6 h-6" />
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center justify-between gap-2">
-                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Selisih Stok (Gudang - Buku)</p>
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400 truncate">Selisih Stok</p>
                                     <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
                                 </div>
                                 <h3 class="text-2xl font-bold {{ $sDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : ($sDiff > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400') }}">
                                     {{ $sDiff > 0 ? '+' : '' }}{{ formatQuantity($sDiff) }}
+                                </h3>
+                            </div>
+                        </div>
+                    </div>
+                @endcanany
+
+                @canany(['order_books:read', 'order_books:read-self'])
+                    <!-- Stat 7: Pelanggan Tidak Beli -->
+                    @php $ucTop = $this->unorderedCustomersBreakdown; @endphp
+                    <div
+                        x-on:click="$flux.modal('unordered-customers-modal').show()"
+                        role="button"
+                        tabindex="0"
+                        x-on:keydown.enter="$flux.modal('unordered-customers-modal').show()"
+                        class="lg:col-span-3 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
+                        <div class="flex items-center gap-4">
+                            <div class="{{ $ucTop['total'] == 0 ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400' }} p-3 rounded-xl">
+                                <flux:icon.user-minus class="w-6 h-6" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400 truncate">Tidak Beli</p>
+                                    <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                </div>
+                                <h3 class="text-2xl font-bold {{ $ucTop['total'] == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                    {{ number_format($ucTop['total'], 0, ',', '.') }}
                                 </h3>
                             </div>
                         </div>
@@ -825,7 +851,7 @@
                     @endcan
                     @canany(['stock_mutations:read', 'stock_mutations:read-global'])
                         @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="col-span-2 w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.arrows-right-left class="w-4 h-4" />
                             </div>
@@ -834,6 +860,21 @@
                                     {{ $mobSDiff > 0 ? '+' : '' }}{{ formatQuantity($mobSDiff) }}
                                 </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Selisih Stok</div>
+                            </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        </button>
+                    @endcanany
+                    @canany(['order_books:read', 'order_books:read-self'])
+                        @php $mobUc = $this->unorderedCustomersBreakdown; @endphp
+                        <button type="button" x-on:click="$flux.modal('unordered-customers-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobUc['total'] == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }} flex items-center justify-center shrink-0">
+                                <flux:icon.user-minus class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold leading-tight whitespace-nowrap {{ $mobUc['total'] == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                                    {{ number_format($mobUc['total'], 0, ',', '.') }}
+                                </div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Tidak Beli</div>
                             </div>
                             <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </button>
@@ -1393,6 +1434,103 @@
                 <div class="pt-1 flex items-center justify-between gap-2">
                     <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
                         Buka Penjualan
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcanany
+
+    @canany(['order_books:read', 'order_books:read-self'])
+        @php $uc = $this->unorderedCustomersBreakdown; @endphp
+        <flux:modal :closable="false" scroll="body" name="unordered-customers-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4" x-data="{ ucSearch: '' }">
+                <div>
+                    <flux:heading size="lg">Pelanggan Tidak Beli</flux:heading>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        {{ $this->marketTargets['range_label'] ?? now()->translatedFormat('d M Y') }}
+                        &bull; {{ $uc['total_books'] }} buku order aktif
+                    </p>
+                </div>
+
+                <!-- Summary Banner -->
+                <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Total Tidak Beli</div>
+                        <div class="text-xl font-bold {{ $uc['total'] == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }}">
+                            {{ number_format($uc['total'], 0, ',', '.') }} Pelanggan
+                        </div>
+                    </div>
+                    <flux:badge size="sm" color="{{ $uc['total'] == 0 ? 'emerald' : 'amber' }}">
+                        {{ count($uc['groups']) }} pasar
+                    </flux:badge>
+                </div>
+
+                @if(count($uc['groups']) > 0)
+                    <flux:input x-model="ucSearch" icon="magnifying-glass" placeholder="Cari pasar atau pelanggan..." clearable />
+                @endif
+
+                <div class="space-y-2 max-h-[52vh] overflow-y-auto pr-0.5">
+                    @forelse($uc['groups'] as $idx => $g)
+                        @php
+                            $searchBlob = strtolower($g['market_name'] . ' ' . $g['sales_name'] . ' ' . implode(' ', array_column($g['customers'], 'name')));
+                        @endphp
+                        <x-accordion
+                            :open="$idx === 0"
+                            x-show="!ucSearch.trim() || {{ json_encode($searchBlob) }}.includes(ucSearch.trim().toLowerCase())">
+                            <x-slot:header>
+                                <div class="w-full px-4 py-3 flex items-center justify-between gap-3">
+                                    <div class="min-w-0 text-left">
+                                        <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">{{ $g['market_name'] }}</div>
+                                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                            {{ $g['date_label'] }} &bull; {{ $g['sales_name'] }}
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <flux:badge size="sm" color="amber" class="font-bold">
+                                            {{ $g['count'] }}
+                                        </flux:badge>
+                                        <flux:icon.chevron-down
+                                            class="w-4 h-4 text-zinc-400 transition-transform duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+                                            x-bind:class="open ? 'rotate-180' : ''"
+                                        />
+                                    </div>
+                                </div>
+                            </x-slot:header>
+
+                            <div class="px-3.5 pb-3.5 pt-2 space-y-1.5 border-t border-zinc-200/70 dark:border-zinc-800">
+                                @foreach($g['customers'] as $c)
+                                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white dark:bg-zinc-800/70 text-xs">
+                                        <div class="min-w-0 flex items-center gap-1.5">
+                                            <span class="font-medium text-zinc-900 dark:text-white truncate">{{ $c['name'] }}</span>
+                                            @if($c['has_debt'])
+                                                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/15 text-rose-500 shrink-0">HUTANG</span>
+                                            @endif
+                                        </div>
+                                        <span class="text-[10px] text-zinc-500 dark:text-zinc-400 shrink-0">{{ $c['category_name'] }}</span>
+                                    </div>
+                                @endforeach
+                                @can('order_books:read')
+                                    <div class="pt-1.5 flex justify-end">
+                                        <flux:button href="{{ route('order-books.unordered-customers', $g['book_id']) }}" wire:navigate size="xs" variant="outline" icon="arrow-top-right-on-square">
+                                            Buka Halaman Pasar
+                                        </flux:button>
+                                    </div>
+                                @endcan
+                            </div>
+                        </x-accordion>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Semua pelanggan sudah melakukan pembelian pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('order-books.index') }}" wire:navigate variant="outline" size="sm">
+                        Buka Buku Order
                     </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>

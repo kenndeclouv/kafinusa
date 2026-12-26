@@ -917,6 +917,97 @@ class Index extends Component
     }
 
     #[Computed]
+    public function unorderedCustomersBreakdown(): array
+    {
+        $user = auth()->user();
+        if (!$user || !$user->hasAnyPermission(['order_books:read', 'order_books:read-self'])) {
+            return ['total' => 0, 'total_books' => 0, 'groups' => []];
+        }
+
+        [$startDate, $endDate] = $this->resolveTargetRange();
+        $isSelfOnly = $user->can('order_books:read-self') && !$user->can('order_books:read');
+        $employeeId = $isSelfOnly ? (int) ($user->employee->id ?? 0) : 0;
+        $scopeKey = $isSelfOnly ? "emp_{$employeeId}" : 'all';
+        $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_unordered_{$startDate}_{$endDate}_{$scopeKey}_v{$v}", function () use ($startDate, $endDate, $isSelfOnly, $employeeId) {
+            $books = OrderBook::with(['market', 'employee'])
+                ->whereBetween('book_date', [$startDate, $endDate])
+                ->when($isSelfOnly, fn ($q) => $q->where('employee_id', $employeeId))
+                ->orderByDesc('book_date')
+                ->get();
+
+            if ($books->isEmpty()) {
+                return ['total' => 0, 'total_books' => 0, 'groups' => []];
+            }
+
+            $marketIds = $books->pluck('market_id')->filter()->unique()->values();
+            $bookIds = $books->pluck('id')->values();
+
+            // Ambil semua pelanggan aktif pada pasar yang ada buku ordernya
+            $customersByMarket = \App\Models\Customer::with('category')
+                ->whereIn('market_id', $marketIds)
+                ->where('status', true)
+                ->orderBy('name')
+                ->get()
+                ->groupBy('market_id');
+
+            // Ambil customer_id yang sudah order per buku order
+            $buyingByBook = \Illuminate\Support\Facades\DB::table('orders')
+                ->whereIn('order_book_id', $bookIds)
+                ->whereNotNull('customer_id')
+                ->select('order_book_id', 'customer_id')
+                ->distinct()
+                ->get()
+                ->groupBy('order_book_id')
+                ->map(fn ($rows) => $rows->pluck('customer_id')->flip()->all());
+
+            $groups = [];
+            $total = 0;
+
+            foreach ($books as $book) {
+                $marketCustomers = $customersByMarket->get($book->market_id, collect());
+                $bought = $buyingByBook->get($book->id, []);
+
+                $missing = [];
+                foreach ($marketCustomers as $c) {
+                    if (!isset($bought[$c->id])) {
+                        $missing[] = [
+                            'id' => (int) $c->id,
+                            'name' => (string) $c->name,
+                            'category_name' => (string) ($c->category?->name ?? '-'),
+                            'has_debt' => (bool) $c->has_debt,
+                        ];
+                    }
+                }
+
+                if (empty($missing)) {
+                    continue;
+                }
+
+                $cnt = count($missing);
+                $total += $cnt;
+                $groups[] = [
+                    'book_id' => (int) $book->id,
+                    'market_name' => (string) ($book->market?->name ?? '-'),
+                    'sales_name' => (string) ($book->employee?->name ?? '-'),
+                    'date_label' => \Carbon\Carbon::parse($book->book_date)->translatedFormat('d M Y'),
+                    'count' => $cnt,
+                    'customers' => $missing,
+                ];
+            }
+
+            usort($groups, fn ($a, $b) => $b['count'] <=> $a['count']);
+
+            return [
+                'total' => $total,
+                'total_books' => $books->count(),
+                'groups' => $groups,
+            ];
+        });
+    }
+
+    #[Computed]
     public function myTasks()
     {
         $employeeId = auth()->user()->employee->id ?? 0;

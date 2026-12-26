@@ -5,6 +5,7 @@ namespace App\Livewire\Markets;
 use App\Models\Market;
 use App\Models\Customer;
 use App\Models\OrderBook;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -16,6 +17,7 @@ class Show extends Component
     public Market $market;
     
     public $search = '';
+    public $streakFilter = 'all';
     public $sortBy = 'name';
     public $sortDirection = 'asc';
 
@@ -25,6 +27,11 @@ class Show extends Component
     }
 
     public function updatedSearch()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStreakFilter()
     {
         $this->resetPage();
     }
@@ -49,20 +56,70 @@ class Show extends Component
     }
 
     #[Computed]
-    public function customers()
+    public function allFilteredCustomersWithStreak()
     {
-        return $this->market->customers()
+        $bookIds = $this->marketOrderBookIds;
+
+        $list = $this->market->customers()
             ->when($this->search, function ($query) {
-                $query->where('name', 'like', '%' . $this->search . '%')
-                      ->orWhereHas('category', function ($q) {
-                          $q->where('name', 'like', '%' . $this->search . '%');
-                      });
+                $term = '%' . $this->search . '%';
+                $query->where(function ($sub) use ($term) {
+                    $sub->where('name', 'like', $term)
+                        ->orWhereHas('category', fn ($q) => $q->where('name', 'like', $term));
+                });
             })
             ->with(['category', 'orders' => function ($query) {
                 $query->select('id', 'customer_id', 'order_book_id');
             }])
             ->orderBy($this->sortBy, $this->sortDirection)
-            ->paginate(10);
+            ->get();
+
+        foreach ($list as $customer) {
+            $customer->missed_streak = $customer->getMissedStreak($bookIds);
+        }
+
+        return $list;
+    }
+
+    #[Computed]
+    public function streakCounts(): array
+    {
+        $all = $this->allFilteredCustomersWithStreak;
+
+        return [
+            'all' => $all->count(),
+            '0' => $all->where('missed_streak', 0)->count(),
+            '1' => $all->where('missed_streak', 1)->count(),
+            '2' => $all->where('missed_streak', 2)->count(),
+            '3' => $all->where('missed_streak', 3)->count(),
+            '4+' => $all->where('missed_streak', '>', 3)->count(),
+        ];
+    }
+
+    #[Computed]
+    public function customers()
+    {
+        $filtered = $this->allFilteredCustomersWithStreak->filter(function ($c) {
+            return match ((string) $this->streakFilter) {
+                '0' => $c->missed_streak === 0,
+                '1' => $c->missed_streak === 1,
+                '2' => $c->missed_streak === 2,
+                '3' => $c->missed_streak === 3,
+                '4+' => $c->missed_streak > 3,
+                default => true,
+            };
+        })->values();
+
+        $perPage = 10;
+        $page = $this->getPage();
+
+        return new LengthAwarePaginator(
+            $filtered->forPage($page, $perPage)->values(),
+            $filtered->count(),
+            $perPage,
+            $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
     }
 
     public function render()
