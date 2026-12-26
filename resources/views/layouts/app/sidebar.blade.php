@@ -37,6 +37,20 @@
                 </flux:sidebar.item>
             @endcanany
 
+            @can('attendances:self')
+                <flux:sidebar.item icon="finger-print" :href="route('attendances.me')"
+                    :current="request()->routeIs('attendances.me')" wire:navigate.hover>
+                    {{ __('Absen Saya') }}
+                </flux:sidebar.item>
+            @endcan
+
+            @can('attendances:read')
+                <flux:sidebar.item icon="clock" :href="route('attendances.index')"
+                    :current="request()->routeIs('attendances.index')" wire:navigate.hover>
+                    {{ __('Absensi Karyawan') }}
+                </flux:sidebar.item>
+            @endcan
+
             @can('sales_schedules:read')
                 <flux:sidebar.item icon="calendar-days" :href="route('sales-schedules.index')"
                     :current="request()->routeIs('sales-schedules.*')" wire:navigate.hover>

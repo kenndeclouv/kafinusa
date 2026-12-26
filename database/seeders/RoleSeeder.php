@@ -88,6 +88,13 @@ class RoleSeeder extends Seeder
             'competitor_prices:read',
             'competitor_prices:update',
             'competitor_prices:delete',
+            // Absensi Karyawan
+            'attendances:self',
+            'attendances:read',
+            'attendances:create',
+            'attendances:update',
+            'attendances:delete',
+            'attendances:recap',
         ]);
 
         $sales = Role::firstOrCreate(['name' => 'sales']);

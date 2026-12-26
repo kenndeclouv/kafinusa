@@ -61,41 +61,27 @@
     </flux:card>
 
     <!-- Header List Pelanggan -->
-    <div class="mb-4 space-y-3">
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div class="flex items-center gap-2">
-                <flux:heading size="lg">Daftar Pelanggan</flux:heading>
-                <flux:badge size="sm" color="zinc" class="rounded-full">{{ $this->customers->total() }}</flux:badge>
-            </div>
-            <div class="flex flex-col lg:flex-row items-center gap-3 w-full lg:w-auto">
-                <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pelanggan..."
-                    icon="magnifying-glass" class="w-full sm:w-72" />
-            </div>
+    @php $sc = $this->streakCounts; @endphp
+    <div class="mb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+            <flux:heading size="lg">Daftar Pelanggan</flux:heading>
+            <flux:badge size="sm" color="zinc" class="rounded-full">{{ $this->customers->total() }}</flux:badge>
         </div>
-
-        <!-- Filter Aktivitas Order (Aktif / Absen 1x / 2x / 3x / >3x) -->
-        @php $sc = $this->streakCounts; @endphp
-        <div class="overflow-x-auto pb-1">
-            <x-tabs :active="$streakFilter" @tab-change="$wire.set('streakFilter', $event.detail)">
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="all" @click="select('all', $el)">
-                    Semua ({{ $sc['all'] }})
-                </button>
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="0" @click="select('0', $el)">
-                    Aktif ({{ $sc['0'] }})
-                </button>
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="1" @click="select('1', $el)">
-                    Absen 1x ({{ $sc['1'] }})
-                </button>
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="2" @click="select('2', $el)">
-                    Absen 2x ({{ $sc['2'] }})
-                </button>
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="3" @click="select('3', $el)">
-                    Absen 3x ({{ $sc['3'] }})
-                </button>
-                <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="4+" @click="select('4+', $el)">
-                    Absen &gt;3x ({{ $sc['4+'] }})
-                </button>
-            </x-tabs>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pelanggan..."
+                icon="magnifying-glass" class="w-full sm:w-64" />
+            <div class="w-full sm:w-52 shrink-0">
+                <x-searchable-select wire:model.live="streakFilter"
+                    :options="[
+                        'all' => 'Semua (' . $sc['all'] . ')',
+                        '0' => 'Aktif (' . $sc['0'] . ')',
+                        '1' => 'Absen 1x (' . $sc['1'] . ')',
+                        '2' => 'Absen 2x (' . $sc['2'] . ')',
+                        '3' => 'Absen 3x (' . $sc['3'] . ')',
+                        '4+' => 'Absen >3x (' . $sc['4+'] . ')',
+                    ]"
+                    placeholder="Filter aktivitas..." />
+            </div>
         </div>
     </div>
 

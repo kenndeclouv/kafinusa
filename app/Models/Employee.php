@@ -45,6 +45,11 @@ class Employee extends Model
         return $this->hasMany(SalesSchedule::class);
     }
 
+    public function attendances()
+    {
+        return $this->hasMany(Attendance::class);
+    }
+
     /**
      * Get the employee's avatar URL
      */

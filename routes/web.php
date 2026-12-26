@@ -117,6 +117,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', \App\Livewire\CompetitorPrices\Index::class)->middleware('can:competitor_prices:read')->name('index');
     });
 
+    // Absensi Karyawan
+    Route::prefix('attendances')->name('attendances.')->group(function () {
+        Route::get('/me', \App\Livewire\Attendances\CheckIn::class)->middleware('can:attendances:self')->name('me');
+        Route::get('/export-xlsx', [\App\Http\Controllers\AttendanceExportController::class, 'exportXlsx'])->middleware('can:attendances:recap')->name('export-xlsx');
+        Route::get('/', \App\Livewire\Attendances\Index::class)->middleware('can:attendances:read')->name('index');
+    });
+
     // Customers
     Route::prefix('customers')->name('customers.')->group(function () {
         Route::get('/', \App\Livewire\Customers\Index::class)->middleware('can:customers:read')->name('index');
@@ -124,13 +131,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Transaksi / Order Books
     Route::prefix('order-books')->name('order-books.')->group(function () {
-        Route::get('/', \App\Livewire\OrderBooks\Index::class)->middleware('can:order_books:read')->name('index');
-        Route::get('{orderBook}', \App\Livewire\OrderBooks\Show::class)->middleware('can:order_books:read')->name('show');
+        Route::get('/', \App\Livewire\OrderBooks\Index::class)->middleware('permission:order_books:read|order_books:read-self')->name('index');
+        Route::get('{orderBook}', \App\Livewire\OrderBooks\Show::class)->middleware('permission:order_books:read|order_books:read-self')->name('show');
         Route::get('{orderBook}/shipments', \App\Livewire\OrderBooks\ManageShipments::class)->middleware('can:order_books:manage-shipments')->name('shipments');
         Route::get('{orderBook}/shipments/print', \App\Livewire\OrderBooks\PrintShipments::class)->middleware('can:order_books:manage-shipments')->name('shipments.print');
         Route::get('{orderBook}/shipments/notas', \App\Livewire\OrderBooks\PrintNotas::class)->middleware('can:order_books:manage-shipments')->name('shipments.notas');
         Route::get('{orderBook}/shipments/deliveries', \App\Livewire\OrderBooks\PrintDeliveries::class)->middleware('can:order_books:print-deliveries')->name('shipments.deliveries');
-        Route::get('{orderBook}/unordered-customers', \App\Livewire\OrderBooks\UnorderedCustomers::class)->middleware('can:order_books:read')->name('unordered-customers');
+        Route::get('{orderBook}/unordered-customers', \App\Livewire\OrderBooks\UnorderedCustomers::class)->middleware('permission:order_books:read|order_books:read-self')->name('unordered-customers');
     });
 
     // Backups

@@ -37,6 +37,8 @@ class PermissionSeeder extends Seeder
             // Daftar Harga Kompetitor
             'competitors',
             'competitor_prices',
+            // Absensi Karyawan
+            'attendances',
         ];
 
         // Aksi standar CRUD
@@ -69,6 +71,9 @@ class PermissionSeeder extends Seeder
             'reports:petis-recap',
             'app_reset:execute',
             'ai_assistant:use',
+            // Absensi Karyawan (granular)
+            'attendances:self',
+            'attendances:recap',
         ];
 
         foreach ($customPermissions as $permission) {

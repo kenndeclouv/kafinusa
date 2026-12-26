@@ -23,6 +23,22 @@ class CommandMenu extends Component
                 'group' => 'Navigasi Utama',
             ],
             [
+                'label' => 'Absen Saya',
+                'icon' => 'finger-print',
+                'route' => 'attendances.me',
+                'permission' => 'attendances:self',
+                'keywords' => 'absen hadir masuk pulang gps selfie',
+                'group' => 'Navigasi Utama',
+            ],
+            [
+                'label' => 'Absensi Karyawan',
+                'icon' => 'clock',
+                'route' => 'attendances.index',
+                'permission' => 'attendances:read',
+                'keywords' => 'absensi karyawan rekap harian bulanan excel',
+                'group' => 'Navigasi Utama',
+            ],
+            [
                 'label' => 'Harga Kompetitor',
                 'icon' => 'scale',
                 'route' => 'competitor-prices.index',
