@@ -26,7 +26,18 @@
             <div class="hidden lg:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
         </label>
 
-        <label class="w-full lg:w-64 shrink-0 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+        <label class="w-full lg:w-52 shrink-0 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+            <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Kategori</span>
+            <div class="flex-1 min-w-0">
+                <x-searchable-select wire:model.live="categoryId"
+                    :options="$this->categories->pluck('name', 'id')->toArray() + ['all' => 'Semua']"
+                    :searchable="true" variant="ios" placeholder="Pilih kategori..." />
+            </div>
+            <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10 lg:hidden"></div>
+            <div class="hidden lg:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
+        </label>
+
+        <label class="w-full lg:w-60 shrink-0 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
             <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Pasar</span>
             <div class="flex-1 min-w-0">
                 <x-searchable-select wire:model.live="marketId"

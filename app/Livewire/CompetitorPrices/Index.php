@@ -5,6 +5,7 @@ namespace App\Livewire\CompetitorPrices;
 use App\Models\Competitor;
 use App\Models\CompetitorPrice;
 use App\Models\Item;
+use App\Models\ItemCategory;
 use App\Models\Market;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ class Index extends Component
     public string $search = '';
     public string $marketId = ''; // '' = Default / Global
     public string $ourPriceType = 'umum';
+    public string $categoryId = '';
 
     // Form Modal Kompetitor
     public ?int $editingCompetitorId = null;
@@ -29,6 +31,20 @@ class Index extends Component
     public function mount(): void
     {
         Gate::authorize('competitor_prices:read');
+
+        // Default kategori ke TNE jika tersedia
+        $tne = ItemCategory::whereRaw('LOWER(TRIM(name)) = ?', ['tne'])->first();
+        if ($tne) {
+            $this->categoryId = (string) $tne->id;
+        }
+    }
+
+    #[Computed]
+    public function categories()
+    {
+        return ItemCategory::whereHas('items', fn ($q) => $q->saleable())
+            ->orderBy('name')
+            ->get(['id', 'name']);
     }
 
     #[Computed]
@@ -73,6 +89,9 @@ class Index extends Component
 
         return Item::with('category')
             ->saleable()
+            ->when($this->categoryId !== '' && $this->categoryId !== 'all', function ($query) {
+                $query->where('item_category_id', (int) $this->categoryId);
+            })
             ->when($term !== '', function ($query) use ($term) {
                 $like = "%{$term}%";
                 $query->where(function ($sub) use ($like) {
