@@ -112,6 +112,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', \App\Livewire\Items\Index::class)->middleware('can:items:read')->name('index');
     });
 
+    // Daftar Harga Kompetitor
+    Route::prefix('competitor-prices')->name('competitor-prices.')->group(function () {
+        Route::get('/', \App\Livewire\CompetitorPrices\Index::class)->middleware('can:competitor_prices:read')->name('index');
+    });
+
     // Customers
     Route::prefix('customers')->name('customers.')->group(function () {
         Route::get('/', \App\Livewire\Customers\Index::class)->middleware('can:customers:read')->name('index');

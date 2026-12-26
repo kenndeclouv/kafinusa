@@ -19,15 +19,6 @@ class PrintDeliveries extends Component
         );
 
         $this->orderBook = $orderBook;
-
-        if ($this->orderBook->status === 'draft') {
-            \Flux\Flux::toast(
-                heading: 'Belum Selesai Order',
-                text: 'Klik tombol "Selesai Order" terlebih dahulu sebelum mencetak daftar pengiriman.',
-                variant: 'warning'
-            );
-            $this->redirect(route('order-books.shipments', $this->orderBook), navigate: true);
-        }
     }
 
     #[Computed]

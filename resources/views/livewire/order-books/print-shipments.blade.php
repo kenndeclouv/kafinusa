@@ -1,4 +1,5 @@
 <div class="p-2 sm:p-4 print:p-0 max-w-[1400px] mx-auto">
+    @include('livewire.order-books.partials.draft-print-guard')
     {{-- Print Action Bar (hidden on print) --}}
     <div
         class="no-print flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 mb-6 p-3 sm:p-4 bg-zinc-100 dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-700 shadow-sm">
@@ -41,10 +42,17 @@
         }">
             <flux:button href="{{ route('order-books.shipments', $orderBook) }}" wire:navigate variant="outline"
                 icon="arrow-left" class="shrink-0" title="Kembali & Edit" />
-            <flux:button onclick="window.print()" variant="primary" icon="printer"
-                class="flex-1 sm:flex-none sm:min-w-[140px]">
-                Cetak
-            </flux:button>
+            @if ($orderBook->status === 'draft')
+                <flux:button disabled variant="outline" icon="lock-closed"
+                    class="flex-1 sm:flex-none sm:min-w-[140px]" title="Tandai Selesai Order untuk mencetak">
+                    Cetak
+                </flux:button>
+            @else
+                <flux:button onclick="window.print()" variant="primary" icon="printer"
+                    class="flex-1 sm:flex-none sm:min-w-[140px]">
+                    Cetak
+                </flux:button>
+            @endif
             <flux:dropdown>
                 <flux:button variant="outline" icon="ellipsis-vertical" class="shrink-0" />
                 <flux:menu>
@@ -52,7 +60,11 @@
                         <span x-show="!isDownloading">Download Image (High-Res)</span>
                         <span x-show="isDownloading">Memproses...</span>
                     </flux:menu.item>
-                    <flux:menu.item icon="document-arrow-down" onclick="window.print()">Download PDF</flux:menu.item>
+                    @if ($orderBook->status !== 'draft')
+                        <flux:menu.item icon="document-arrow-down" onclick="window.print()">Download PDF</flux:menu.item>
+                    @else
+                        <flux:menu.item icon="lock-closed" disabled>Download PDF (Draft)</flux:menu.item>
+                    @endif
                 </flux:menu>
             </flux:dropdown>
 

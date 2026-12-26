@@ -1,13 +1,21 @@
 <div class="min-h-screen">
+    @include('livewire.order-books.partials.draft-print-guard')
     {{-- Print Action Bar (hidden on print) --}}
     <div class="no-print flex items-center gap-3 mb-6 p-4 bg-white dark:bg-white/5 rounded-2xl shadow-sm border border-zinc-200 dark:border-white/10">
         <flux:button href="{{ route('order-books.shipments', $orderBook) }}" wire:navigate variant="outline" icon="arrow-left">
             Kembali
         </flux:button>
-        <flux:button onclick="window.print()" variant="primary" icon="printer">
-            Cetak Nota
-        </flux:button>
-        <span class="text-sm text-zinc-500">Atau tekan <kbd class="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-xs border border-zinc-200 dark:border-white/10">Ctrl+P</kbd> untuk cetak</span>
+        @if ($orderBook->status === 'draft')
+            <flux:button disabled variant="outline" icon="lock-closed" title="Tandai Selesai Order untuk mencetak">
+                Cetak Nota
+            </flux:button>
+            <span class="text-sm text-amber-600 dark:text-amber-400 font-medium">Mode Lihat Saja (belum bisa cetak / Ctrl+P)</span>
+        @else
+            <flux:button onclick="window.print()" variant="primary" icon="printer">
+                Cetak Nota
+            </flux:button>
+            <span class="text-sm text-zinc-500">Atau tekan <kbd class="bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded text-xs border border-zinc-200 dark:border-white/10">Ctrl+P</kbd> untuk cetak</span>
+        @endif
     </div>
 
     {{-- Notas --}}

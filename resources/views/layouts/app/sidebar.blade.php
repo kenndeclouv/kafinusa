@@ -194,9 +194,15 @@
                 </flux:sidebar.group>
             @endcanany
 
-            @canany(['reports:daily-recap', 'reports:stock-circulation', 'reports:daily-production', 'reports:petis-recap', 'petis_productions:read'])
-                <flux:sidebar.group expandable :expanded="request()->routeIs('reports.*')" icon="document-chart-bar"
+            @canany(['reports:daily-recap', 'reports:stock-circulation', 'reports:daily-production', 'reports:petis-recap', 'petis_productions:read', 'competitor_prices:read'])
+                <flux:sidebar.group expandable :expanded="request()->routeIs('reports.*', 'competitor-prices.*')" icon="document-chart-bar"
                     :heading="__('Laporan')">
+                    @can('competitor_prices:read')
+                        <flux:sidebar.item icon="scale" :href="route('competitor-prices.index')"
+                            :current="request()->routeIs('competitor-prices.*')" wire:navigate.hover>
+                            {{ __('Harga Kompetitor') }}
+                        </flux:sidebar.item>
+                    @endcan
                     @can('reports:daily-recap')
                         <flux:sidebar.item icon="document-text" :href="route('reports.daily-recap')"
                             :current="request()->routeIs('reports.daily-recap')" wire:navigate.hover>

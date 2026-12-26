@@ -23,6 +23,14 @@ class CommandMenu extends Component
                 'group' => 'Navigasi Utama',
             ],
             [
+                'label' => 'Harga Kompetitor',
+                'icon' => 'scale',
+                'route' => 'competitor-prices.index',
+                'permission' => 'competitor_prices:read',
+                'keywords' => 'kompetitor harga banding selisih pasar',
+                'group' => 'Laporan',
+            ],
+            [
                 'label' => 'Buku Order',
                 'icon' => 'book-open',
                 'route' => 'order-books.index',

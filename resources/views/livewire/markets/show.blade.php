@@ -76,7 +76,7 @@
         <!-- Filter Aktivitas Order (Aktif / Absen 1x / 2x / 3x / >3x) -->
         @php $sc = $this->streakCounts; @endphp
         <div class="overflow-x-auto pb-1">
-            <x-tabs wire:model.live="streakFilter">
+            <x-tabs :active="$streakFilter" @tab-change="$wire.set('streakFilter', $event.detail)">
                 <button type="button" class="x-tabs-btn whitespace-nowrap" data-tab="all" @click="select('all', $el)">
                     Semua ({{ $sc['all'] }})
                 </button>

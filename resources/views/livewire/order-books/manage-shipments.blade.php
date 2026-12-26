@@ -302,7 +302,7 @@
     <div class="mt-6 flex flex-col lg:flex-row items-center justify-between gap-4">
         <p class="text-xs text-zinc-500 dark:text-zinc-400 text-center lg:text-left">
             @if ($orderBook->status === 'draft')
-                <span class="text-amber-600 dark:text-amber-400 font-medium">Status masih Draft:</span> klik <strong>Selesai Order</strong> di atas terlebih dahulu agar bisa mencetak.
+                <span class="text-amber-600 dark:text-amber-400 font-medium">Status masih Draft:</span> tombol di samping hanya untuk <strong>lihat/cek</strong> (belum bisa cetak). Klik <strong>Selesai Order</strong> di atas agar bisa mencetak.
             @else
                 Isi kolom muatan sesuai jumlah yang ingin dikirim. Kolom "Sisa" harus 0 sebelum bisa disimpan.
             @endif
@@ -311,11 +311,11 @@
         <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             @if ($orderBook->status === 'draft')
                 <flux:button wire:click="save('silent')" variant="primary" icon="check" class="w-full lg:w-auto">Simpan Muatan</flux:button>
-                <flux:button disabled variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
+                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
                 @can('order_books:print-deliveries')
-                    <flux:button disabled variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
+                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
                 @endcan
-                <flux:button disabled variant="outline" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
+                <flux:button wire:click="save('summary')" variant="outline" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
             @else
                 <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
                 @can('order_books:print-deliveries')

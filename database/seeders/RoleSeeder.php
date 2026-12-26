@@ -79,6 +79,15 @@ class RoleSeeder extends Seeder
             'petis_cookers:delete',
             'reports:petis-recap',
             'ai_assistant:use',
+            // Kompetitor & Harga Kompetitor
+            'competitors:create',
+            'competitors:read',
+            'competitors:update',
+            'competitors:delete',
+            'competitor_prices:create',
+            'competitor_prices:read',
+            'competitor_prices:update',
+            'competitor_prices:delete',
         ]);
 
         $sales = Role::firstOrCreate(['name' => 'sales']);

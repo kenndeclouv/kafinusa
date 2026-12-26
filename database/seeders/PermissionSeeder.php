@@ -34,6 +34,9 @@ class PermissionSeeder extends Seeder
             'petis_cookings',
             'petis_raw_materials',
             'petis_cookers',
+            // Daftar Harga Kompetitor
+            'competitors',
+            'competitor_prices',
         ];
 
         // Aksi standar CRUD

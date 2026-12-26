@@ -1,4 +1,5 @@
 <div class="p-2 sm:p-4 print:p-0 max-w-[1400px] mx-auto">
+    @include('livewire.order-books.partials.draft-print-guard')
     {{-- Print Action Bar (hidden on print) --}}
     <div
         class="no-print flex flex-col lg:flex-row items-center justify-between gap-4 mb-6 p-4 bg-zinc-50 dark:bg-white/5 rounded-2xl border border-zinc-200 dark:border-white/10">
@@ -43,10 +44,17 @@
                 icon="arrow-left" class="w-full lg:w-auto">
                 Kembali & Edit
             </flux:button>
-            <flux:button onclick="window.print()" variant="primary" icon="printer"
-                class="w-full lg:w-auto hidden lg:flex">
-                Cetak
-            </flux:button>
+            @if ($orderBook->status === 'draft')
+                <flux:button disabled variant="outline" icon="lock-closed"
+                    class="w-full lg:w-auto hidden lg:flex" title="Tandai Selesai Order untuk mencetak">
+                    Cetak
+                </flux:button>
+            @else
+                <flux:button onclick="window.print()" variant="primary" icon="printer"
+                    class="w-full lg:w-auto hidden lg:flex">
+                    Cetak
+                </flux:button>
+            @endif
 
             <flux:dropdown>
                 <flux:button variant="outline" icon="ellipsis-vertical" class="w-full lg:w-auto px-4" />
@@ -55,7 +63,11 @@
                         <span x-show="!isDownloading">Download Image (High-Res)</span>
                         <span x-show="isDownloading">Memproses...</span>
                     </flux:menu.item>
-                    <flux:menu.item icon="document-arrow-down" onclick="window.print()">Download PDF</flux:menu.item>
+                    @if ($orderBook->status !== 'draft')
+                        <flux:menu.item icon="document-arrow-down" onclick="window.print()">Download PDF</flux:menu.item>
+                    @else
+                        <flux:menu.item icon="lock-closed" disabled>Download PDF (Draft)</flux:menu.item>
+                    @endif
                 </flux:menu>
             </flux:dropdown>
         </div>

@@ -41,16 +41,6 @@ class PrintShipments extends Component
         );
 
         $this->orderBook = $orderBook;
-
-        if ($this->orderBook->status === 'draft') {
-            Flux::toast(
-                heading: 'Belum Selesai Order',
-                text: 'Klik tombol "Selesai Order" terlebih dahulu sebelum mencetak daftar pengambilan.',
-                variant: 'warning'
-            );
-            $this->redirect(route('order-books.shipments', $this->orderBook), navigate: true);
-            return;
-        }
         $this->returnDate = now()->format('Y-m-d');
         $this->returnWarehouseId = Warehouse::whereRaw('LOWER(name) NOT LIKE ?', ['%petis%'])
             ->orderBy('name')
