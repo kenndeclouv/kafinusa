@@ -48,8 +48,8 @@
 
             <!-- Lainnya (More) -->
             <button x-data x-on:click="$dispatch('toggle-mobile-more'); $dispatch('close-mobile-master-data')"
-                class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('stock-mutations.*', 'sales-schedules.*', 'users.*', 'roles.*', 'permissions.*', 'notifications.*', 'backups.*', 'logs.*', 'system-monitor.*', 'profile.edit') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
-                <flux:icon.ellipsis-horizontal variant="{{ request()->routeIs('stock-mutations.*', 'sales-schedules.*', 'users.*', 'roles.*', 'permissions.*', 'notifications.*', 'backups.*', 'logs.*', 'system-monitor.*', 'profile.edit') ? 'solid' : 'outline' }}"
+                class="flex flex-col items-center justify-center px-4 h-12 gap-1 rounded-full transition-all duration-300 {{ request()->routeIs('attendances.*', 'competitor-prices.*', 'stock-mutations.*', 'purchases.*', 'productions.*', 'daily-sales.*', 'stock-opnames.*', 'petis.*', 'reports.*', 'sales-schedules.*', 'users.*', 'roles.*', 'permissions.*', 'notifications.*', 'backups.*', 'logs.*', 'system-monitor.*', 'app-reset.*', 'profile.edit') ? 'bg-accent/10 dark:bg-accent/20 text-accent' : 'text-zinc-500 dark:text-zinc-400' }}">
+                <flux:icon.ellipsis-horizontal variant="{{ request()->routeIs('attendances.*', 'competitor-prices.*', 'stock-mutations.*', 'purchases.*', 'productions.*', 'daily-sales.*', 'stock-opnames.*', 'petis.*', 'reports.*', 'sales-schedules.*', 'users.*', 'roles.*', 'permissions.*', 'notifications.*', 'backups.*', 'logs.*', 'system-monitor.*', 'app-reset.*', 'profile.edit') ? 'solid' : 'outline' }}"
                     class="w-6 h-6" />
                 <span class="text-[10px] font-medium leading-none">Lainnya</span>
             </button>

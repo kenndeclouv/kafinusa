@@ -23,9 +23,32 @@
             <!-- Items Vertical List -->
             <div class="flex flex-col w-full max-h-[80vh] overflow-y-auto overscroll-contain">
 
+                <!-- Absensi & Jadwal -->
+                @canany(['attendances:self', 'attendances:read'])
+                    <div class="px-5 py-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-b border-black/5 dark:border-white/5">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Absensi</span>
+                    </div>
+                @endcanany
+
+                @can('attendances:self')
+                    <a href="{{ route('attendances.me') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.finger-print class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Absen Saya</span>
+                    </a>
+                @endcan
+
+                @can('attendances:read')
+                    <a href="{{ route('attendances.index') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.clock class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Absensi Karyawan</span>
+                    </a>
+                @endcan
+
                 <!-- Gudang -->
                 @canany(['stock_mutations:read', 'stock_mutations:read-self', 'productions:read', 'daily_sales:read'])
-                    <div class="px-5 py-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-b border-black/5 dark:border-white/5">
+                    <div class="px-5 py-2 mt-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-y border-black/5 dark:border-white/5">
                         <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Gudang</span>
                     </div>
                 @endcanany
@@ -98,6 +121,14 @@
                         <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Laporan</span>
                     </div>
                 @endcanany
+
+                @can('competitor_prices:read')
+                    <a href="{{ route('competitor-prices.index') }}" wire:navigate
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
+                        <flux:icon.scale class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                        <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1">Harga Kompetitor</span>
+                    </a>
+                @endcan
 
                 @can('reports:daily-recap')
                     <a href="{{ route('reports.daily-recap') }}" wire:navigate
