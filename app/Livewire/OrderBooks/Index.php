@@ -323,10 +323,18 @@ class Index extends Component
 
     public function updatedSelected()
     {
-        // If all items on current page are selected, set selectAll to true
-        // Otherwise false
-        $currentPageIds = $this->orderBooks->pluck('id')->toArray();
-        $this->selectAll = count(array_intersect($currentPageIds, $this->selected)) === count($currentPageIds);
+        $selectedIds = collect($this->selected)
+            ->flatten()
+            ->filter(fn ($v) => is_scalar($v) && $v !== '')
+            ->map(fn ($v) => (string) $v)
+            ->unique()
+            ->values()
+            ->all();
+
+        $this->selected = $selectedIds;
+
+        $currentPageIds = $this->orderBooks->pluck('id')->map(fn ($v) => (string) $v)->all();
+        $this->selectAll = !empty($currentPageIds) && count(array_intersect($currentPageIds, $selectedIds)) === count($currentPageIds);
     }
 
     #[Computed]
