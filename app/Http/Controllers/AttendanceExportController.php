@@ -76,32 +76,53 @@ class AttendanceExportController extends Controller
         ]);
         $sheet->getRowDimension(2)->setRowHeight(20);
 
-        // Header Row (Row 4)
+        // Header Row (Row 4: day number + weekday initial)
+        $dayNamesShort = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
         $headerRow = 4;
         $sheet->setCellValue("A{$headerRow}", 'No');
         $sheet->setCellValue("B{$headerRow}", 'Nama Karyawan');
         $sheet->setCellValue("C{$headerRow}", 'Posisi');
 
+        $sundayCols = [];
         for ($d = 1; $d <= $daysInMonth; $d++) {
+            $colDate = $monthStart->copy()->day($d);
             $col = Coordinate::stringFromColumnIndex(3 + $d);
-            $sheet->setCellValue("{$col}{$headerRow}", $d);
-            $sheet->getColumnDimension($col)->setWidth(4.2);
+            $sheet->setCellValue("{$col}{$headerRow}", $dayNamesShort[$colDate->dayOfWeek] . "\n" . $d);
+            $sheet->getColumnDimension($col)->setWidth(3.9);
+            if ($colDate->isSunday()) {
+                $sundayCols[] = $col;
+            }
         }
 
+        $firstDayCol = Coordinate::stringFromColumnIndex(4);
+        $lastDayCol = Coordinate::stringFromColumnIndex(3 + $daysInMonth);
+
         $summaryHeaders = ['H', 'T', 'I', 'S', 'A', 'L', '%'];
+        $summaryCols = [];
         foreach ($summaryHeaders as $idx => $label) {
             $col = Coordinate::stringFromColumnIndex(3 + $daysInMonth + 1 + $idx);
+            $summaryCols[$label] = $col;
             $sheet->setCellValue("{$col}{$headerRow}", $label);
-            $sheet->getColumnDimension($col)->setWidth($label === '%' ? 7.5 : 5.2);
+            $sheet->getColumnDimension($col)->setWidth($label === '%' ? 7.5 : 4.8);
         }
 
         $sheet->getStyle("A{$headerRow}:{$lastColLetter}{$headerRow}")->applyFromArray([
-            'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => 'FFFFFF']],
+            'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '18181B']],
-            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'alignment' => [
+                'horizontal' => Alignment::HORIZONTAL_CENTER,
+                'vertical' => Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
             'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '3F3F46']]],
         ]);
-        $sheet->getRowDimension($headerRow)->setRowHeight(24);
+        foreach ($sundayCols as $sCol) {
+            $sheet->getStyle("{$sCol}{$headerRow}")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => 'FECDD3']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '881337']],
+            ]);
+        }
+        $sheet->getRowDimension($headerRow)->setRowHeight(30);
 
         $statusFills = [
             Attendance::STATUS_HADIR => ['bg' => 'D1FAE5', 'fg' => '065F46'],
@@ -112,14 +133,13 @@ class AttendanceExportController extends Controller
             Attendance::STATUS_LIBUR => ['bg' => 'F4F4F5', 'fg' => '52525B'],
         ];
 
-        $rowNum = 5;
+        $firstDataRow = 5;
+        $rowNum = $firstDataRow;
         $no = 1;
         foreach ($employees as $emp) {
             $sheet->setCellValue("A{$rowNum}", $no++);
             $sheet->setCellValue("B{$rowNum}", $emp->name);
             $sheet->setCellValue("C{$rowNum}", $emp->position ?: '-');
-
-            $counts = ['hadir' => 0, 'telat' => 0, 'izin' => 0, 'sakit' => 0, 'alpa' => 0, 'libur' => 0];
 
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $col = Coordinate::stringFromColumnIndex(3 + $d);
@@ -129,9 +149,6 @@ class AttendanceExportController extends Controller
                 if ($rec) {
                     $code = Attendance::statusCode($rec->status);
                     $sheet->setCellValue("{$col}{$rowNum}", $code);
-                    if (isset($counts[$rec->status])) {
-                        $counts[$rec->status]++;
-                    }
                     $colors = $statusFills[$rec->status] ?? ['bg' => 'FFFFFF', 'fg' => '18181B'];
                     $sheet->getStyle("{$col}{$rowNum}")->applyFromArray([
                         'font' => ['bold' => true, 'color' => ['rgb' => $colors['fg']]],
@@ -143,50 +160,83 @@ class AttendanceExportController extends Controller
                     if ($isSunday) {
                         $sheet->getStyle("{$col}{$rowNum}")->getFill()
                             ->setFillType(Fill::FILL_SOLID)
-                            ->getStartColor()->setRGB('FAFAFA');
+                            ->getStartColor()->setRGB('FFF1F2');
                     }
                 }
             }
 
-            $totalRecorded = $counts['hadir'] + $counts['telat'] + $counts['izin'] + $counts['sakit'] + $counts['alpa'];
-            $pct = $totalRecorded > 0 ? round((($counts['hadir'] + $counts['telat']) / $totalRecorded) * 100, 1) : 0;
+            // Live Excel formulas so totals auto-update if edited in Excel
+            $range = "{$firstDayCol}{$rowNum}:{$lastDayCol}{$rowNum}";
+            $hCol = $summaryCols['H'];
+            $tCol = $summaryCols['T'];
+            $iCol = $summaryCols['I'];
+            $sCol = $summaryCols['S'];
+            $aCol = $summaryCols['A'];
+            $lCol = $summaryCols['L'];
+            $pCol = $summaryCols['%'];
 
-            $summaryVals = [
-                $counts['hadir'],
-                $counts['telat'],
-                $counts['izin'],
-                $counts['sakit'],
-                $counts['alpa'],
-                $counts['libur'],
-                $pct . '%',
-            ];
+            $sheet->setCellValue("{$hCol}{$rowNum}", "=COUNTIF({$range},\"H\")");
+            $sheet->setCellValue("{$tCol}{$rowNum}", "=COUNTIF({$range},\"T\")");
+            $sheet->setCellValue("{$iCol}{$rowNum}", "=COUNTIF({$range},\"I\")");
+            $sheet->setCellValue("{$sCol}{$rowNum}", "=COUNTIF({$range},\"S\")");
+            $sheet->setCellValue("{$aCol}{$rowNum}", "=COUNTIF({$range},\"A\")");
+            $sheet->setCellValue("{$lCol}{$rowNum}", "=COUNTIF({$range},\"L\")");
+            $sheet->setCellValue("{$pCol}{$rowNum}", "=IFERROR(({$hCol}{$rowNum}+{$tCol}{$rowNum})/({$hCol}{$rowNum}+{$tCol}{$rowNum}+{$iCol}{$rowNum}+{$sCol}{$rowNum}+{$aCol}{$rowNum}),0)");
 
-            foreach ($summaryVals as $idx => $val) {
-                $col = Coordinate::stringFromColumnIndex(3 + $daysInMonth + 1 + $idx);
-                $sheet->setCellValue("{$col}{$rowNum}", $val);
-                $sheet->getStyle("{$col}{$rowNum}")->applyFromArray([
-                    'font' => ['bold' => true],
-                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F4F4F5']],
-                    'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
-                ]);
-            }
+            $sheet->getStyle("{$hCol}{$rowNum}:{$pCol}{$rowNum}")->applyFromArray([
+                'font' => ['bold' => true],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F4F4F5']],
+                'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle("{$pCol}{$rowNum}")->getNumberFormat()->setFormatCode('0.0%');
 
             $sheet->getStyle("A{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("B{$rowNum}:C{$rowNum}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
             $sheet->getStyle("A{$rowNum}:{$lastColLetter}{$rowNum}")->getBorders()->getAllBorders()
                 ->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('D4D4D8');
             $sheet->getRowDimension($rowNum)->setRowHeight(20);
             $rowNum++;
         }
 
-        $sheet->getColumnDimension('A')->setWidth(5);
+        // Totals Row
+        if ($rowNum > $firstDataRow) {
+            $lastDataRow = $rowNum - 1;
+            $sheet->mergeCells("A{$rowNum}:{$lastDayCol}{$rowNum}");
+            $sheet->setCellValue("A{$rowNum}", 'TOTAL KESELURUHAN');
+            $sheet->getStyle("A{$rowNum}")->getAlignment()
+                ->setHorizontal(Alignment::HORIZONTAL_RIGHT)
+                ->setVertical(Alignment::VERTICAL_CENTER);
+
+            foreach (['H', 'T', 'I', 'S', 'A', 'L'] as $key) {
+                $col = $summaryCols[$key];
+                $sheet->setCellValue("{$col}{$rowNum}", "=SUM({$col}{$firstDataRow}:{$col}{$lastDataRow})");
+            }
+            $pCol = $summaryCols['%'];
+            $sheet->setCellValue("{$pCol}{$rowNum}", "=IFERROR(AVERAGE({$pCol}{$firstDataRow}:{$pCol}{$lastDataRow}),0)");
+            $sheet->getStyle("{$pCol}{$rowNum}")->getNumberFormat()->setFormatCode('0.0%');
+
+            $sheet->getStyle("A{$rowNum}:{$lastColLetter}{$rowNum}")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => '18181B']],
+                'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E4E4E7']],
+                'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+                'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'A1A1AA']]],
+            ]);
+            $sheet->getStyle("{$summaryCols['H']}{$rowNum}:{$pCol}{$rowNum}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getRowDimension($rowNum)->setRowHeight(22);
+        }
+
+        $sheet->getColumnDimension('A')->setWidth(4.5);
         $sheet->getColumnDimension('B')->setWidth(24);
         $sheet->getColumnDimension('C')->setWidth(16);
         $sheet->freezePane('D5');
+        $sheet->getPageMargins()->setTop(0.35)->setBottom(0.35)->setLeft(0.25)->setRight(0.25);
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
             ->setPaperSize(PageSetup::PAPERSIZE_A4)
             ->setFitToWidth(1)
-            ->setFitToHeight(0);
+            ->setFitToHeight(0)
+            ->setHorizontalCentered(true)
+            ->setRowsToRepeatAtTopByStartAndEnd(1, 4);
         $sheet->getPageSetup()->setFitToPage(true);
 
         // ============================================================

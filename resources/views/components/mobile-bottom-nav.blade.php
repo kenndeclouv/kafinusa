@@ -1,4 +1,4 @@
-<div class="fixed bottom-0 left-0 right-0 z-[100] lg:hidden px-4 pb-4 pointer-events-none"
+<div class="fixed bottom-0 left-0 right-0 z-[100] lg:hidden px-4 pb-4 pointer-events-none print:hidden"
     style="padding-bottom: calc(1rem + env(safe-area-inset-bottom));">
 
     <x-liquid-glass tint="rgba(255, 255, 255, 0.6)" darkTint="rgba(24, 24, 27, 0.6)"

@@ -9,8 +9,18 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+            @if ($activeTab === 'recap')
+                @can('attendances:recap')
+                    <flux:button href="{{ route('attendances.export-xlsx', ['month' => $selectedMonth]) }}" variant="primary" icon="arrow-down-tray">
+                        Export Excel (.xlsx)
+                    </flux:button>
+                    <flux:button onclick="window.print()" variant="outline" icon="printer">
+                        Cetak
+                    </flux:button>
+                @endcan
+            @endif
             @can('attendances:self')
-                <flux:button href="{{ route('attendances.me') }}" wire:navigate variant="primary" icon="finger-print">
+                <flux:button href="{{ route('attendances.me') }}" wire:navigate variant="{{ $activeTab === 'recap' ? 'outline' : 'primary' }}" icon="finger-print">
                     Absen Saya
                 </flux:button>
             @endcan
@@ -20,7 +30,7 @@
     <!-- Tabs: Harian vs Rekap Bulanan -->
     @can('attendances:recap')
         <div class="no-print">
-            <x-tabs :active="$activeTab" @tab-change="$wire.set('activeTab', $event.detail)">
+            <x-tabs :active="$activeTab" full @tab-change="$wire.set('activeTab', $event.detail)">
                 <button type="button" class="x-tabs-btn" data-tab="daily" @click="select('daily', $el)">
                     Harian
                 </button>
@@ -214,30 +224,23 @@
         <!-- TAB REKAP BULANAN (EXCEL MATRIX) -->
         @php $recap = $this->monthlyRecap; @endphp
 
-        <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col sm:flex-row overflow-hidden flex-1">
-                <label class="flex-1 flex items-center px-4 py-1.5 relative">
-                    <flux:icon.magnifying-glass class="w-4 h-4 text-zinc-400 mr-2 shrink-0" />
-                    <input wire:model.live.debounce.300ms="search" type="text" placeholder="Cari karyawan..."
-                        class="w-full bg-transparent border-none outline-none focus:ring-0 text-sm text-zinc-900 dark:text-white placeholder-zinc-400 py-2" />
-                    <div class="hidden sm:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
-                </label>
-                <label class="sm:w-56 flex items-center px-4 py-1.5">
-                    <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 mr-2 shrink-0">Bulan</span>
-                    <div class="flex-1 min-w-0">
-                        <x-date-picker type="month" wire:model.live="selectedMonth" variant="ios" :clearable="false" />
-                    </div>
-                </label>
-            </div>
+        <!-- Filter Bar Bulanan (iOS Style Connected List — sama seperti tab Harian) -->
+        <div class="no-print bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col lg:flex-row relative overflow-hidden">
+            <label class="flex-1 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                <flux:icon.magnifying-glass class="w-4 h-4 text-zinc-400 mr-2.5 shrink-0" />
+                <input wire:model.live.debounce.300ms="search" type="text"
+                    placeholder="Cari nama karyawan atau posisi..."
+                    class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2" />
+                <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10 lg:hidden"></div>
+                <div class="hidden lg:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
+            </label>
 
-            <div class="flex items-center gap-2 shrink-0">
-                <flux:button href="{{ route('attendances.export-xlsx', ['month' => $selectedMonth]) }}" variant="primary" icon="arrow-down-tray">
-                    Export Excel (.xlsx)
-                </flux:button>
-                <flux:button onclick="window.print()" variant="outline" icon="printer">
-                    Cetak
-                </flux:button>
-            </div>
+            <label class="w-full lg:w-64 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Bulan</span>
+                <div class="flex-1 min-w-0">
+                    <x-date-picker type="month" wire:model.live="selectedMonth" variant="ios" :clearable="false" />
+                </div>
+            </label>
         </div>
 
         <!-- Print Title -->
@@ -247,82 +250,116 @@
         </div>
 
         <!-- Legend -->
-        <div class="no-print flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400 px-1">
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">H</span> Hadir</span>
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-[10px]">T</span> Telat</span>
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold text-[10px]">I</span> Izin</span>
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-bold text-[10px]">S</span> Sakit</span>
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold text-[10px]">A</span> Alpa</span>
-            <span class="inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 font-bold text-[10px]">L</span> Libur</span>
-            <span class="opacity-75">&bull; Klik sel tanggal untuk isi / edit absensi.</span>
+        <div class="no-print flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400 px-1">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">H</span> Hadir</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-[10px]">T</span> Telat</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold text-[10px]">I</span> Izin</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-purple-500/15 text-purple-600 dark:text-purple-400 font-bold text-[10px]">S</span> Sakit</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-rose-500/15 text-rose-600 dark:text-rose-400 font-bold text-[10px]">A</span> Alpa</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-5 h-5 rounded-md inline-flex items-center justify-center bg-zinc-200 dark:bg-white/10 text-zinc-600 dark:text-zinc-300 font-bold text-[10px]">L</span> Libur</span>
+            </div>
+            <span class="opacity-75">Klik sel tanggal untuk isi / edit absensi.</span>
         </div>
 
-        <!-- Matrix Table -->
-        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-xs print:border-black print:rounded-none">
-            <div class="overflow-x-auto print:overflow-visible">
-                <table class="w-full text-[11px] border-collapse">
+        <!-- Matrix Table (Matches Harian Glass Table Style) -->
+        @php
+            $dayNamesShort = ['M', 'S', 'S', 'R', 'K', 'J', 'S'];
+            $todayStr = now()->toDateString();
+        @endphp
+        <div class="print-matrix-wrap rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden shadow-xs">
+            <div class="print-matrix-scroll overflow-x-auto">
+                <table class="print-matrix-table w-full text-xs border-collapse">
                     <thead>
-                        <tr class="bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 print:bg-zinc-200 print:text-black">
-                            <th class="sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 print:static text-left px-3 py-2 font-bold border border-zinc-200 dark:border-zinc-700/80 min-w-[160px] whitespace-nowrap">
+                        <tr class="bg-zinc-100/90 dark:bg-white/[0.04] border-b border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300">
+                            <th class="print-name-col sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 text-left ps-5 pe-4 py-3 font-semibold text-zinc-900 dark:text-white border-r border-zinc-200/80 dark:border-white/10 min-w-[180px] whitespace-nowrap">
                                 Karyawan
                             </th>
                             @for ($d = 1; $d <= $recap['days_in_month']; $d++)
-                                @php $isSun = $recap['month_start']->copy()->day($d)->isSunday(); @endphp
-                                <th class="text-center px-1 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 min-w-[28px] {{ $isSun ? 'text-rose-500 bg-rose-500/5' : '' }}">
-                                    {{ $d }}
+                                @php
+                                    $colDate = $recap['month_start']->copy()->day($d);
+                                    $isSun = $colDate->isSunday();
+                                    $isToday = $colDate->toDateString() === $todayStr;
+                                @endphp
+                                <th class="print-day-col text-center px-0.5 py-2 font-semibold min-w-[30px] border-r border-zinc-200/40 dark:border-white/[0.04] {{ $isSun ? 'bg-rose-500/[0.06] text-rose-500 dark:text-rose-400 print-sun' : '' }}">
+                                    <div class="flex flex-col items-center leading-tight gap-0.5">
+                                        <span class="text-[9px] font-medium opacity-60">{{ $dayNamesShort[$colDate->dayOfWeek] }}</span>
+                                        <span class="w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] tabular-nums {{ $isToday ? 'bg-emerald-500 text-white font-bold shadow-xs print-today' : '' }}">
+                                            {{ $d }}
+                                        </span>
+                                    </div>
                                 </th>
                             @endfor
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">H</th>
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 bg-amber-500/10 text-amber-700 dark:text-amber-400">T</th>
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 bg-sky-500/10 text-sky-700 dark:text-sky-400">I</th>
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 bg-purple-500/10 text-purple-700 dark:text-purple-400">S</th>
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 bg-rose-500/10 text-rose-700 dark:text-rose-400">A</th>
-                            <th class="text-center px-1.5 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80">L</th>
-                            <th class="text-center px-2 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80">%</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold border-l border-zinc-200 dark:border-white/10 text-emerald-600 dark:text-emerald-400 bg-emerald-500/[0.06] min-w-[32px]" title="Hadir">H</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold text-amber-600 dark:text-amber-400 bg-amber-500/[0.06] min-w-[32px]" title="Telat">T</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold text-sky-600 dark:text-sky-400 bg-sky-500/[0.06] min-w-[32px]" title="Izin">I</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold text-purple-600 dark:text-purple-400 bg-purple-500/[0.06] min-w-[32px]" title="Sakit">S</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold text-rose-600 dark:text-rose-400 bg-rose-500/[0.06] min-w-[32px]" title="Alpa">A</th>
+                            <th class="print-sum-col text-center px-2 py-2.5 font-bold text-zinc-500 dark:text-zinc-400 bg-zinc-500/[0.06] min-w-[32px]" title="Libur">L</th>
+                            <th class="print-pct-col text-center pe-5 ps-2.5 py-2.5 font-semibold text-zinc-700 dark:text-zinc-200 border-l border-zinc-200/70 dark:border-white/10 min-w-[52px]">%</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-zinc-200/60 dark:divide-white/[0.06]">
                         @forelse ($recap['rows'] as $row)
                             @php
                                 $emp = $row['employee'];
                                 $canModify = auth()->user()?->hasAnyPermission(['attendances:create', 'attendances:update']);
+                                $pctColor = $row['pct'] >= 90
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                    : ($row['pct'] >= 70
+                                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                        : 'bg-zinc-200/70 dark:bg-white/10 text-zinc-500 dark:text-zinc-400');
                             @endphp
-                            <tr class="hover:bg-zinc-50 dark:hover:bg-white/[0.03]" wire:key="recap-emp-{{ $emp->id }}">
-                                <td class="sticky left-0 z-10 bg-white dark:bg-zinc-900 print:static px-3 py-1.5 border border-zinc-200 dark:border-zinc-800 whitespace-nowrap font-semibold text-zinc-900 dark:text-white print:text-black">
-                                    {{ $emp->name }}
+                            <tr class="group transition-colors hover:bg-zinc-100/80 dark:hover:bg-white/[0.04]" wire:key="recap-emp-{{ $emp->id }}">
+                                <td class="print-name-col sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-800/95 group-hover:bg-zinc-100 dark:group-hover:bg-zinc-800 backdrop-blur-sm ps-5 pe-4 py-2.5 border-r border-zinc-200/80 dark:border-white/10 whitespace-nowrap transition-colors">
+                                    <div class="font-semibold text-[13px] text-zinc-900 dark:text-white leading-tight">{{ $emp->name }}</div>
+                                    @if ($emp->position)
+                                        <div class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 print:hidden">{{ $emp->position }}</div>
+                                    @endif
                                 </td>
                                 @for ($d = 1; $d <= $recap['days_in_month']; $d++)
                                     @php
                                         $rec = $row['days'][$d] ?? null;
-                                        $dateStr = $recap['month_start']->copy()->day($d)->toDateString();
-                                        $isSun = $recap['month_start']->copy()->day($d)->isSunday();
-                                        $cellStyle = match ($rec?->status) {
-                                            'hadir' => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold',
-                                            'telat' => 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-bold',
-                                            'izin'  => 'bg-sky-500/15 text-sky-700 dark:text-sky-400 font-bold',
-                                            'sakit' => 'bg-purple-500/15 text-purple-700 dark:text-purple-400 font-bold',
-                                            'alpa'  => 'bg-rose-500/15 text-rose-700 dark:text-rose-400 font-bold',
-                                            'libur' => 'bg-zinc-200/70 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-bold',
-                                            default => $isSun ? 'bg-rose-500/[0.03] text-zinc-400' : 'text-zinc-400',
+                                        $colDate = $recap['month_start']->copy()->day($d);
+                                        $dateStr = $colDate->toDateString();
+                                        $isSun = $colDate->isSunday();
+                                        $badgeStyle = match ($rec?->status) {
+                                            'hadir' => 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+                                            'telat' => 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+                                            'izin'  => 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+                                            'sakit' => 'bg-purple-500/15 text-purple-600 dark:text-purple-400',
+                                            'alpa'  => 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+                                            'libur' => 'bg-zinc-200/80 dark:bg-white/10 text-zinc-600 dark:text-zinc-300',
+                                            default => '',
                                         };
                                     @endphp
                                     <td @if($canModify) wire:click="openEditModal({{ $emp->id }}, '{{ $dateStr }}')" @endif
                                         title="{{ $emp->name }} ({{ $dateStr }}){{ $rec?->check_in_at ? ' — Masuk ' . $rec->check_in_at->format('H:i:s') : '' }}"
-                                        class="text-center px-1 py-1.5 border border-zinc-200 dark:border-zinc-800 {{ $cellStyle }} {{ $canModify ? 'cursor-pointer hover:ring-1 hover:ring-inset hover:ring-emerald-500' : '' }}">
-                                        {{ $rec ? \App\Models\Attendance::statusCode($rec->status) : '' }}
+                                        class="print-day-col text-center px-0.5 py-2 border-r border-zinc-200/40 dark:border-white/[0.04] transition-colors {{ $isSun ? 'bg-rose-500/[0.04] print-sun' : '' }} {{ $canModify ? 'cursor-pointer hover:bg-emerald-500/10' : '' }}">
+                                        @if ($rec)
+                                            <span class="print-badge w-6 h-6 rounded-lg inline-flex items-center justify-center text-[10px] font-bold {{ $badgeStyle }}">
+                                                {{ \App\Models\Attendance::statusCode($rec->status) }}
+                                            </span>
+                                        @else
+                                            <span class="inline-block w-1 h-1 rounded-full bg-zinc-300/60 dark:bg-white/10 print:hidden"></span>
+                                        @endif
                                     </td>
                                 @endfor
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['hadir'] }}</td>
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['telat'] }}</td>
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['izin'] }}</td>
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['sakit'] }}</td>
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['alpa'] }}</td>
-                                <td class="text-center px-1.5 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02]">{{ $row['counts']['libur'] }}</td>
-                                <td class="text-center px-2 py-1.5 font-mono font-bold border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-white/[0.02] whitespace-nowrap">{{ $row['pct'] }}%</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums border-l border-zinc-200 dark:border-white/10 {{ $row['counts']['hadir'] > 0 ? 'font-bold text-emerald-600 dark:text-emerald-400' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['hadir'] }}</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums {{ $row['counts']['telat'] > 0 ? 'font-bold text-amber-600 dark:text-amber-400' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['telat'] }}</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums {{ $row['counts']['izin'] > 0 ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['izin'] }}</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums {{ $row['counts']['sakit'] > 0 ? 'font-bold text-purple-600 dark:text-purple-400' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['sakit'] }}</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums {{ $row['counts']['alpa'] > 0 ? 'font-bold text-rose-600 dark:text-rose-400' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['alpa'] }}</td>
+                                <td class="print-sum-col text-center px-2 py-2.5 font-mono text-xs tabular-nums {{ $row['counts']['libur'] > 0 ? 'font-bold text-zinc-600 dark:text-zinc-300' : 'text-zinc-400 dark:text-zinc-600' }}">{{ $row['counts']['libur'] }}</td>
+                                <td class="print-pct-col text-center pe-5 ps-2.5 py-2.5 border-l border-zinc-200/70 dark:border-white/10 whitespace-nowrap">
+                                    <span class="print-pct-badge inline-flex items-center px-2 py-0.5 rounded-full font-mono text-[11px] font-bold tabular-nums {{ $pctColor }}">
+                                        {{ $row['pct'] }}%
+                                    </span>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ $recap['days_in_month'] + 8 }}" class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                <td colspan="{{ $recap['days_in_month'] + 8 }}" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
                                     Tidak ada data karyawan.
                                 </td>
                             </tr>
@@ -401,9 +438,119 @@
 
     <style>
         @media print {
-            @page { size: landscape; margin: 10mm; }
-            .no-print { display: none !important; }
-            [data-flux-sidebar], header, nav { display: none !important; }
+            @page {
+                size: A4 landscape;
+                margin: 8mm;
+            }
+            html, body {
+                background: #ffffff !important;
+                color: #111827 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print,
+            [data-flux-sidebar],
+            [data-flux-toast],
+            header,
+            nav,
+            .fixed {
+                display: none !important;
+            }
+            main,
+            [data-flux-main] {
+                padding: 0 !important;
+                margin: 0 !important;
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+            .print-matrix-wrap {
+                background: #ffffff !important;
+                border: 1px solid #3f3f46 !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+                width: 100% !important;
+            }
+            .print-matrix-scroll {
+                overflow: visible !important;
+                width: 100% !important;
+            }
+            .print-matrix-table {
+                width: 100% !important;
+                table-layout: fixed !important;
+                border-collapse: collapse !important;
+                font-size: 7pt !important;
+                color: #111827 !important;
+            }
+            .print-matrix-table th,
+            .print-matrix-table td {
+                border: 0.5pt solid #a1a1aa !important;
+                padding: 2.5px 1px !important;
+                min-width: 0 !important;
+                color: #111827 !important;
+                background: #ffffff !important;
+            }
+            .print-matrix-table thead th {
+                background: #f4f4f5 !important;
+                font-weight: 700 !important;
+                padding: 3px 1px !important;
+            }
+            .print-matrix-table .print-name-col {
+                position: static !important;
+                width: 15% !important;
+                text-align: left !important;
+                padding: 3px 5px !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                background: #ffffff !important;
+                color: #111827 !important;
+            }
+            .print-matrix-table thead .print-name-col {
+                background: #f4f4f5 !important;
+            }
+            .print-matrix-table .print-name-col > div {
+                color: #111827 !important;
+                font-size: 7.5pt !important;
+            }
+            .print-matrix-table .print-day-col {
+                width: auto !important;
+            }
+            .print-matrix-table .print-sum-col {
+                width: 2.3% !important;
+                font-size: 7pt !important;
+                font-weight: 700 !important;
+                background: #fafafa !important;
+            }
+            .print-matrix-table .print-pct-col {
+                width: 4.2% !important;
+                padding: 2px 2px !important;
+                background: #fafafa !important;
+            }
+            .print-matrix-table .print-sun {
+                background: #fff1f2 !important;
+                color: #be123c !important;
+            }
+            .print-matrix-table .print-today {
+                background: transparent !important;
+                color: #111827 !important;
+                box-shadow: none !important;
+                width: auto !important;
+                height: auto !important;
+            }
+            .print-matrix-table .print-badge {
+                width: 14px !important;
+                height: 14px !important;
+                border-radius: 3px !important;
+                font-size: 6.5pt !important;
+                line-height: 14px !important;
+            }
+            .print-matrix-table .print-pct-badge {
+                padding: 0 !important;
+                background: transparent !important;
+                color: #111827 !important;
+                font-size: 6.5pt !important;
+            }
         }
     </style>
 </div>
