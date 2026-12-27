@@ -95,6 +95,8 @@ class RoleSeeder extends Seeder
             'attendances:update',
             'attendances:delete',
             'attendances:recap',
+            // Produksi Harian unlock
+            'productions:bypass-lock',
         ]);
 
         $sales = Role::firstOrCreate(['name' => 'sales']);

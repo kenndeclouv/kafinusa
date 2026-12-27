@@ -5,6 +5,7 @@ namespace App\Livewire\Productions;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Production;
+use App\Models\ProductionLock;
 use App\Models\Team;
 use App\Models\Warehouse;
 use Carbon\Carbon;
@@ -12,6 +13,8 @@ use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 
 class Show extends Component
 {
@@ -21,6 +24,8 @@ class Show extends Component
     public $global_notes = '';
     
     public $grid = [];
+    public array $extraTeamIds = [];
+    public string $adminPassword = '';
 
     public function mount(Warehouse $warehouse)
     {
@@ -34,10 +39,16 @@ class Show extends Component
     public function updated($property)
     {
         if (in_array($property, ['date', 'selected_category_id'])) {
+            $this->extraTeamIds = [];
+            unset($this->lockRecord, $this->isCompleted, $this->isAdminUnlocked, $this->isLocked, $this->availableExtraTeams);
             $this->loadGrid();
         }
 
         if (str_starts_with($property, 'grid.')) {
+            if ($this->isLocked) {
+                $this->loadGrid();
+                return;
+            }
             $parts = explode('.', $property);
             if (count($parts) >= 2) {
                 $teamId = $parts[1];
@@ -48,10 +59,212 @@ class Show extends Component
 
     public function updatedGlobalNotes($value)
     {
+        if ($this->isLocked) return;
+
         Production::where('warehouse_id', $this->warehouse->id)
                   ->where('item_category_id', $this->selected_category_id)
                   ->whereDate('date', $this->date)
                   ->update(['notes' => $value]);
+    }
+
+    private function lockSessionKey(): string
+    {
+        return "{$this->warehouse->id}_{$this->selected_category_id}_{$this->date}";
+    }
+
+    #[Computed]
+    public function lockRecord(): ?ProductionLock
+    {
+        if (!$this->selected_category_id || !$this->date) {
+            return null;
+        }
+
+        return ProductionLock::where('warehouse_id', $this->warehouse->id)
+            ->where('item_category_id', $this->selected_category_id)
+            ->whereDate('date', $this->date)
+            ->first();
+    }
+
+    #[Computed]
+    public function isCompleted(): bool
+    {
+        return (bool) $this->lockRecord?->locked_at;
+    }
+
+    #[Computed]
+    public function isAdminUnlocked(): bool
+    {
+        if (!$this->isCompleted) {
+            return false;
+        }
+
+        return (bool) (auth()->user()?->can('productions:bypass-lock')
+            && session("unlocked_productions.{$this->lockSessionKey()}", false));
+    }
+
+    #[Computed]
+    public function isLocked(): bool
+    {
+        return $this->isCompleted && !$this->isAdminUnlocked;
+    }
+
+    #[Computed]
+    public function availableExtraTeams()
+    {
+        $usedTeamIds = array_map('intval', array_keys($this->grid));
+
+        return Team::with('warehouse:id,name')
+            ->when(!empty($usedTeamIds), fn ($q) => $q->whereNotIn('id', $usedTeamIds))
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function openAddTempTeamModal(): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) {
+            Flux::toast(heading: 'Terkunci', text: 'Input produksi sudah selesai. Buka kunci admin untuk mengubah tim.', variant: 'warning');
+            return;
+        }
+        unset($this->availableExtraTeams);
+        $this->modal('add-temp-team-modal')->show();
+    }
+
+    public function addTempTeam(int $teamId): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) return;
+
+        $team = Team::find($teamId);
+        if (!$team) return;
+
+        if (!in_array($team->id, $this->extraTeamIds)) {
+            $this->extraTeamIds[] = $team->id;
+        }
+
+        $this->loadGrid();
+        unset($this->availableExtraTeams);
+        $this->modal('add-temp-team-modal')->close();
+
+        Flux::toast(
+            heading: 'Tim Ditambahkan',
+            text: "{$team->name} ditambahkan sementara untuk tanggal ini (tidak mengubah gudang asal).",
+            variant: 'success'
+        );
+    }
+
+    public function removeTempTeam(int $teamId): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) return;
+
+        $row = $this->grid[$teamId] ?? null;
+        if (!$row) return;
+
+        $hasData = ((float) ($row['raw_quantity'] ?? 0) > 0)
+            || collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0)) > 0;
+
+        if ($hasData) {
+            Flux::toast(
+                heading: 'Tidak Bisa Dilepas',
+                text: 'Kosongkan dulu hasil produksi & bahan baku tim ini sebelum melepas dari tanggal ini.',
+                variant: 'warning'
+            );
+            return;
+        }
+
+        $this->extraTeamIds = array_values(array_filter($this->extraTeamIds, fn ($id) => (int) $id !== (int) $teamId));
+        unset($this->grid[$teamId], $this->availableExtraTeams);
+    }
+
+    public function completeInput(): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if (!$this->selected_category_id) return;
+
+        // Pastikan tidak ada baris yang sudah isi BJ tetapi BB masih kosong
+        $hasMissingRaw = collect($this->grid)->contains(function ($row) {
+            $resTotal = collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0));
+            $rawQty = (float) ($row['raw_quantity'] ?? 0);
+            return $resTotal > 0 && $rawQty <= 0;
+        });
+
+        if ($hasMissingRaw) {
+            $this->modal('complete-production-modal')->close();
+            $this->modal('missing-raw-modal')->show();
+            return;
+        }
+
+        ProductionLock::updateOrCreate(
+            [
+                'warehouse_id' => $this->warehouse->id,
+                'item_category_id' => $this->selected_category_id,
+                'date' => $this->date,
+            ],
+            [
+                'locked_at' => now(),
+                'locked_by' => auth()->id(),
+            ]
+        );
+
+        session()->forget("unlocked_productions.{$this->lockSessionKey()}");
+        unset($this->lockRecord, $this->isCompleted, $this->isAdminUnlocked, $this->isLocked);
+        $this->modal('complete-production-modal')->close();
+
+        Flux::toast(
+            heading: 'Input Selesai & Dikunci',
+            text: 'Data produksi tanggal ini sudah dikunci. Untuk mengedit kembali diperlukan password admin.',
+            variant: 'success'
+        );
+    }
+
+    public function openUnlockModal(): void
+    {
+        Gate::authorize('productions:bypass-lock');
+        $this->adminPassword = '';
+        $this->resetValidation('adminPassword');
+        $this->modal('unlock-production-modal')->show();
+    }
+
+    public function unlockWithPassword(): void
+    {
+        Gate::authorize('productions:bypass-lock');
+
+        $this->validate([
+            'adminPassword' => 'required|string',
+        ], [
+            'adminPassword.required' => 'Password wajib diisi.',
+        ]);
+
+        $currentUser = auth()->user();
+        if (!$currentUser || !Hash::check($this->adminPassword, $currentUser->password)) {
+            $this->addError('adminPassword', 'Password salah.');
+            return;
+        }
+
+        session(["unlocked_productions.{$this->lockSessionKey()}" => true]);
+        $this->adminPassword = '';
+        $this->modal('unlock-production-modal')->close();
+        unset($this->isAdminUnlocked, $this->isLocked);
+
+        Flux::toast(
+            heading: 'Kunci Edit Dibuka',
+            text: 'Mode edit admin aktif. Jangan lupa kunci kembali setelah selesai.',
+            variant: 'success'
+        );
+    }
+
+    public function lockAgain(): void
+    {
+        Gate::authorize('productions:bypass-lock');
+        session()->forget("unlocked_productions.{$this->lockSessionKey()}");
+        unset($this->isAdminUnlocked, $this->isLocked);
+
+        Flux::toast(
+            heading: 'Dikunci Kembali',
+            text: 'Input produksi kembali dikunci.',
+            variant: 'success'
+        );
     }
 
     public function loadGrid()
@@ -62,7 +275,6 @@ class Show extends Component
             return;
         }
 
-        $teams = Team::where('warehouse_id', $this->warehouse->id)->orderBy('name')->get();
         $resultItems = $this->result_items;
 
         $existingProductions = Production::with(['results', 'rawMaterials'])
@@ -71,6 +283,17 @@ class Show extends Component
             ->where('item_category_id', $this->selected_category_id)
             ->orderBy('id')
             ->get();
+
+        // Gabungkan tim permanen gudang + tim sementara yg sudah punya data hari ini + tim sementara yg baru dipilih
+        $existingTeamNames = $existingProductions->pluck('team_name')->filter()->unique()->values()->all();
+        $teams = Team::with('warehouse:id,name')
+            ->where('warehouse_id', $this->warehouse->id)
+            ->when(!empty($existingTeamNames), fn ($q) => $q->orWhereIn('name', $existingTeamNames))
+            ->when(!empty($this->extraTeamIds), fn ($q) => $q->orWhereIn('id', $this->extraTeamIds))
+            ->orderBy('name')
+            ->get();
+
+        $this->global_notes = (string) ($existingProductions->first()?->notes ?? '');
             
         $catName = strtolower(ItemCategory::find($this->selected_category_id)?->name ?? '');
         $defaultRawItemId = null;
@@ -120,6 +343,8 @@ class Show extends Component
             $this->grid[$team->id] = [
                 'production_id' => $prod ? $prod->id : null,
                 'team_name' => $team->name,
+                'home_warehouse' => $team->warehouse?->name,
+                'is_temp' => (int) $team->warehouse_id !== (int) $this->warehouse->id,
                 'raw_item_id' => $rawMaterials[0]['raw_item_id'] ?? null,
                 'raw_quantity' => $totalRawQty > 0 ? $totalRawQty : '',
                 'raw_materials' => $rawMaterials,
@@ -131,6 +356,7 @@ class Show extends Component
     public function addRawMaterialRow($teamId): void
     {
         abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) return;
         if (!isset($this->grid[$teamId])) return;
 
         $this->grid[$teamId]['raw_materials'][] = [
@@ -142,6 +368,7 @@ class Show extends Component
     public function removeRawMaterialRow($teamId, int $index): void
     {
         abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) return;
         if (!isset($this->grid[$teamId]['raw_materials'][$index])) return;
 
         unset($this->grid[$teamId]['raw_materials'][$index]);
@@ -160,6 +387,7 @@ class Show extends Component
     public function saveRow($teamId)
     {
         abort_unless(auth()->user()->can('productions:create'), 403);
+        if ($this->isLocked) return;
 
         if (!isset($this->grid[$teamId])) return;
 
