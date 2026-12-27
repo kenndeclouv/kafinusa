@@ -171,6 +171,12 @@
                 @endcan
 
                 <!-- Hak Akses -->
+                @canany(['users:read', 'roles:read', 'notifications:send'])
+                    <div class="px-5 py-2 mt-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-y border-black/5 dark:border-white/5">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Hak Akses</span>
+                    </div>
+                @endcanany
+
                 @can('users:read')
                     <a href="{{ route('users.index') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
@@ -198,6 +204,12 @@
                 @endif
 
                 <!-- Sistem / Developer -->
+                @canany(['backups:read', 'logs.view', 'system_monitor.view', 'app_reset:execute'])
+                    <div class="px-5 py-2 mt-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-y border-black/5 dark:border-white/5">
+                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Sistem / Developer</span>
+                    </div>
+                @endcanany
+
                 @can('backups:read')
                     <a href="{{ route('backups.index') }}" wire:navigate
                         class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
@@ -224,11 +236,16 @@
 
                 @can('app_reset:execute')
                     <a href="{{ route('app-reset.index') }}" wire:navigate
-                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b-[3px] border-black/10 dark:border-white/10">
+                        class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">
                         <flux:icon.arrow-path-rounded-square class="w-5 h-5 text-red-600 dark:text-red-400 mr-4" />
                         <span class="text-[17px] font-normal text-red-600 dark:text-red-400 flex-1">Reset Aplikasi</span>
                     </a>
                 @endcan
+
+                <!-- Akun -->
+                <div class="px-5 py-2 mt-2 bg-zinc-100/50 dark:bg-zinc-800/50 border-y border-black/5 dark:border-white/5">
+                    <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Akun</span>
+                </div>
 
                 <!-- Profil & Logout -->
                 <a href="{{ route('profile.edit') }}" wire:navigate
