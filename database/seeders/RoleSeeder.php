@@ -95,9 +95,30 @@ class RoleSeeder extends Seeder
             'attendances:update',
             'attendances:delete',
             'attendances:recap',
-            // Produksi Harian unlock
+            // Bypass lock (Buku Order & Produksi Harian)
+            'order_books:bypass-lock',
             'productions:bypass-lock',
         ]);
+
+        // Kepala Admin: akses operasional penuh + bypass lock + kelola pengguna + lihat backup,
+        // TANPA akses teknis/berbahaya (Reset Aplikasi, Restore/Hapus Backup, Logs, System Monitor, ubah Role/Permission)
+        $kepalaAdmin = Role::firstOrCreate(['name' => 'kepala_admin']);
+        $devOnlyPermissions = [
+            'app_reset:execute',
+            'backups:restore',
+            'backups:delete',
+            'logs.view',
+            'system_monitor.view',
+            'permissions:create',
+            'permissions:update',
+            'permissions:delete',
+            'roles:create',
+            'roles:update',
+            'roles:delete',
+        ];
+        $kepalaAdmin->syncPermissions(
+            Permission::whereNotIn('name', $devOnlyPermissions)->get()
+        );
 
         $sales = Role::firstOrCreate(['name' => 'sales']);
         $sales->syncPermissions([
