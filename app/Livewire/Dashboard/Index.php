@@ -128,6 +128,29 @@ class Index extends Component
     }
 
     public $timeRange = '7'; // 1, 7, 14, 30, 'all'
+    public ?int $selectedMarketBreakdownId = null;
+    public string $selectedMarketBreakdownName = '';
+
+    public function openMarketBreakdown(int $marketId, string $marketName): void
+    {
+        if (!auth()->user()->can('order_books:read')) {
+            return;
+        }
+        $this->selectedMarketBreakdownId = $marketId;
+        $this->selectedMarketBreakdownName = $marketName;
+        unset($this->marketTonnageBreakdown);
+        $this->modal('market-tonase-modal')->show();
+    }
+
+    #[Computed]
+    public function marketTonnageBreakdown(): array
+    {
+        if (!$this->selectedMarketBreakdownId || !auth()->user()->can('order_books:read')) {
+            return ['categories' => [], 'total_kg' => 0, 'total_qty' => 0];
+        }
+
+        return $this->computeTonnageBreakdown($this->selectedMarketBreakdownId);
+    }
 
     #[Computed]
     public function tonnageBreakdown(): array
@@ -136,16 +159,23 @@ class Index extends Component
             return ['categories' => [], 'total_kg' => 0, 'total_qty' => 0];
         }
 
+        return $this->computeTonnageBreakdown(null);
+    }
+
+    private function computeTonnageBreakdown(?int $marketId = null): array
+    {
         [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
+        $mKey = $marketId ? "m{$marketId}" : 'all';
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_tonase_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_tonase_breakdown_{$startDate}_{$endDate}_{$mKey}_v{$v}", function () use ($startDate, $endDate, $marketId) {
             $rows = \Illuminate\Support\Facades\DB::table('order_items')
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')
                 ->join('order_books', 'order_books.id', '=', 'orders.order_book_id')
                 ->join('items', 'items.id', '=', 'order_items.item_id')
                 ->join('item_categories', 'item_categories.id', '=', 'items.item_category_id')
                 ->whereBetween('order_books.book_date', [$startDate, $endDate])
+                ->when($marketId, fn ($q) => $q->where('order_books.market_id', $marketId))
                 ->selectRaw('item_categories.id as cat_id, item_categories.name as cat_name, items.id as item_id, items.name as item_name, SUM(order_items.quantity) as total_qty, SUM(order_items.quantity * items.weight / 1000) as total_kg')
                 ->groupBy('item_categories.id', 'item_categories.name', 'items.id', 'items.name')
                 ->get();

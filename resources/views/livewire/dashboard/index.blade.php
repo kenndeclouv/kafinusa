@@ -325,19 +325,20 @@
                             </div>
                         </div>
 
-                        <div class="relative w-full overflow-x-auto pb-1">
-                            <div class="relative min-w-full w-max pl-14 pr-2" @mouseleave="hoverIdx = -1">
-                                {{-- Y-Axis Labels --}}
-                                <div class="sticky left-0 -ml-14 float-left h-[220px] w-12 pr-2 flex flex-col justify-between text-right text-[10px] font-mono text-zinc-400 pointer-events-none select-none z-20 bg-zinc-50/95 dark:bg-zinc-900/95">
-                                    <span x-text="fmtPct(maxAbs * 0.8)"></span>
-                                    <span x-text="fmtPct(maxAbs * 0.4)"></span>
-                                    <span class="font-bold text-zinc-600 dark:text-zinc-300">0%</span>
-                                    <span x-text="fmtPct(-maxAbs * 0.4)"></span>
-                                    <span x-text="fmtPct(-maxAbs * 0.8)"></span>
-                                </div>
+                        <div class="relative flex w-full">
+                            {{-- Y-Axis Labels (fixed outside scroll container, transparent bg) --}}
+                            <div class="shrink-0 h-[220px] w-12 pr-2 flex flex-col justify-between text-right text-[10px] font-mono text-zinc-400 pointer-events-none select-none">
+                                <span x-text="fmtPct(maxAbs * 0.8)"></span>
+                                <span x-text="fmtPct(maxAbs * 0.4)"></span>
+                                <span class="font-bold text-zinc-600 dark:text-zinc-300">0%</span>
+                                <span x-text="fmtPct(-maxAbs * 0.4)"></span>
+                                <span x-text="fmtPct(-maxAbs * 0.8)"></span>
+                            </div>
 
-                                {{-- Plot Area --}}
-                                <div class="relative h-[220px] min-w-full w-max">
+                            <div class="relative flex-1 min-w-0 overflow-x-auto pb-1">
+                                <div class="relative min-w-full w-max pr-2" @mouseleave="hoverIdx = -1">
+                                    {{-- Plot Area --}}
+                                    <div class="relative h-[220px] min-w-full w-max">
                                     {{-- Horizontal Gridlines --}}
                                     <div class="absolute inset-0 flex flex-col justify-between pointer-events-none">
                                         <div class="border-t border-dashed border-zinc-300/60 dark:border-white/10"></div>
@@ -407,12 +408,13 @@
                                 </div>
 
                                 {{-- X-Axis Market Names --}}
-                                <div class="flex items-center gap-2 mt-2 h-5 min-w-full w-max clear-both">
+                                <div class="flex items-center gap-2 mt-2 h-5 min-w-full w-max">
                                     <template x-for="row in rows" :key="'lbl-' + row.market_id">
                                         <div class="flex-1 min-w-[46px] text-center text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate"
                                             :title="row.market_name"
                                             x-text="row.market_name"></div>
                                     </template>
+                                </div>
                                 </div>
                             </div>
                         </div>
@@ -433,9 +435,14 @@
                                     @php
                                         $isOver = $row['diff_kg'] >= 0;
                                     @endphp
-                                    <flux:table.row wire:key="dash-mt-{{ $row['market_id'] }}">
+                                    <flux:table.row wire:key="dash-mt-{{ $row['market_id'] }}"
+                                        wire:click="openMarketBreakdown({{ (int) $row['market_id'] }}, {{ json_encode($row['market_name']) }})"
+                                        class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-white/[0.04] transition-colors">
                                         <flux:table.cell>
-                                            <div class="font-semibold text-zinc-900 dark:text-white">{{ $row['market_name'] }}</div>
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-semibold text-zinc-900 dark:text-white">{{ $row['market_name'] }}</span>
+                                                <span class="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">Detail ›</span>
+                                            </div>
                                             <div class="text-[11px] text-zinc-400">{{ $row['order_count'] }} pelanggan</div>
                                         </flux:table.cell>
                                         <flux:table.cell class="text-sm text-zinc-600 dark:text-zinc-300">
@@ -1032,10 +1039,15 @@
 
                     @forelse($mt['rows'] as $row)
                         @php $isOver = $row['diff_kg'] >= 0; @endphp
-                        <div class="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 space-y-2">
+                        <button type="button"
+                            wire:click="openMarketBreakdown({{ (int) $row['market_id'] }}, {{ json_encode($row['market_name']) }})"
+                            class="w-full text-left p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/50 space-y-2 cursor-pointer active:scale-[0.98] transition-transform hover:bg-zinc-100/80 dark:hover:bg-zinc-800">
                             <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="font-bold text-sm text-zinc-900 dark:text-white">{{ $row['market_name'] }}</div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-bold text-sm text-zinc-900 dark:text-white truncate">{{ $row['market_name'] }}</span>
+                                        <span class="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">Detail ›</span>
+                                    </div>
                                     <div class="text-[11px] text-zinc-400">{{ $row['sales'] }} • {{ $row['order_count'] }} pel.</div>
                                 </div>
                                 @if($row['target_kg'] > 0)
@@ -1050,7 +1062,7 @@
                                     {{ $row['target_kg'] > 0 ? (($isOver ? '+' : '') . number_format($row['diff_kg'], 0, ',', '.') . ' kg vs ' . number_format($row['target_kg'], 0, ',', '.') . ' kg') : 'Target belum diset' }}
                                 </span>
                             </div>
-                        </div>
+                        </button>
                     @empty
                         <p class="text-xs text-center text-zinc-500 py-4">Belum ada buku order pada tanggal ini.</p>
                     @endforelse
@@ -1545,4 +1557,98 @@
             </div>
         </flux:modal>
     @endcanany
+
+    {{-- Modal Preview Item per Pasar (dari Target Pasar) --}}
+    @can('order_books:read')
+        @php
+            $mtb = $this->marketTonnageBreakdown;
+            $mtbRangeLabel = $this->marketTargets['range_label'] ?? '';
+        @endphp
+        <flux:modal :closable="false" scroll="body" name="market-tonase-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <flux:heading size="lg" class="truncate">Detail Item: {{ $selectedMarketBreakdownName ?: '-' }}</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $mtbRangeLabel }} &bull; Diurutkan ter-ramai &rarr; ter-sepi
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-base font-bold font-mono text-zinc-900 dark:text-white whitespace-nowrap">
+                            {{ number_format((float) $mtb['total_kg'], 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono whitespace-nowrap">
+                            {{ number_format((float) $mtb['total_qty'], 0, ',', '.') }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5 max-h-[60vh] overflow-y-auto pr-0.5">
+                    @forelse($mtb['categories'] as $idx => $cat)
+                        <x-accordion :open="$idx === 0" wire:key="mtb-{{ $selectedMarketBreakdownId }}-cat-{{ $cat['id'] }}">
+                            <x-slot:header>
+                                <div class="w-full p-3.5 flex flex-col gap-2">
+                                    <div class="flex items-center justify-between gap-3 w-full">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span class="w-6 h-6 rounded-lg text-[11px] font-bold flex items-center justify-center shrink-0 {{ $idx === 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300' }}">
+                                                {{ $idx + 1 }}
+                                            </span>
+                                            <div class="min-w-0 text-left">
+                                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">{{ $cat['name'] }}</div>
+                                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                                    {{ count($cat['items']) }} item &bull; {{ number_format((float) $cat['total_qty'], 0, ',', '.') }} pcs
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <div class="text-right">
+                                                <div class="text-sm font-bold font-mono text-zinc-900 dark:text-white whitespace-nowrap">
+                                                    {{ number_format((float) $cat['total_kg'], 0, ',', '.') }} Kg
+                                                </div>
+                                                <div class="text-[11px] font-semibold font-mono text-emerald-600 dark:text-emerald-400">
+                                                    {{ number_format((float) $cat['pct'], 1, ',', '.') }}%
+                                                </div>
+                                            </div>
+                                            <flux:icon.chevron-down
+                                                class="w-4 h-4 text-zinc-400 transition-transform duration-[450ms] ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+                                                x-bind:class="open ? 'rotate-180' : ''"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div class="w-full h-1.5 rounded-full bg-zinc-200/80 dark:bg-zinc-800 overflow-hidden">
+                                        <div class="h-full rounded-full bg-emerald-500" style="width: {{ min(100, (float) $cat['pct']) }}%"></div>
+                                    </div>
+                                </div>
+                            </x-slot:header>
+
+                            <div class="divide-y divide-zinc-200/60 dark:divide-zinc-800 border-t border-zinc-200/60 dark:border-zinc-800 px-3.5">
+                                @foreach($cat['items'] as $itemIdx => $it)
+                                    <div class="py-2 flex items-center justify-between gap-2 text-xs">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <span class="text-zinc-400 font-mono w-5 shrink-0">{{ $itemIdx + 1 }}.</span>
+                                            <span class="font-medium text-zinc-800 dark:text-zinc-200 truncate">{{ $it['name'] }}</span>
+                                        </div>
+                                        <div class="flex items-center gap-3 shrink-0 font-mono whitespace-nowrap">
+                                            <span class="text-zinc-500 dark:text-zinc-400">{{ number_format((float) $it['qty'], 0, ',', '.') }} pcs</span>
+                                            <span class="font-bold text-zinc-900 dark:text-white">{{ number_format((float) $it['kg'], 1, ',', '.') }} Kg</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </x-accordion>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data pesanan untuk pasar ini pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+    @endcan
 </div>

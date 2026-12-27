@@ -12,6 +12,8 @@ use Livewire\Component;
 use Livewire\WithPagination;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 
 class Show extends Component
 {
@@ -24,6 +26,9 @@ class Show extends Component
     
     // Array to hold the dynamic order items: [['item_id' => '', 'quantity' => null]]
     public $orderItems = [];
+
+    // Admin password unlock setelah status Selesai Order
+    public string $adminPassword = '';
 
     public function mount(OrderBook $orderBook)
     {
@@ -137,14 +142,76 @@ class Show extends Component
     }
 
     #[Computed]
+    public function isAdminUnlocked(): bool
+    {
+        return (bool) session("unlocked_order_books.{$this->orderBook->id}", false);
+    }
+
+    #[Computed]
     public function isLocked(): bool
     {
-        if (auth()->user()?->can('order_books:bypass-lock')) {
-            return false;
+        // Bulan yang sudah ditutup / backup
+        if (\App\Models\MonthlyBackup::isLocked($this->orderBook->book_date)) {
+            return !auth()->user()?->can('order_books:bypass-lock');
         }
 
-        return $this->orderBook->status !== 'draft'
-            || \App\Models\MonthlyBackup::isLocked($this->orderBook->book_date);
+        // Sesudah klik Selesai Order: wajib buka kunci dengan password admin (order_books:bypass-lock)
+        if ($this->orderBook->status !== 'draft') {
+            return !$this->isAdminUnlocked;
+        }
+
+        return false;
+    }
+
+    public function openUnlockModal(): void
+    {
+        Gate::authorize('order_books:bypass-lock');
+
+        $this->adminPassword = '';
+        $this->resetValidation('adminPassword');
+        $this->modal('unlock-order-book-modal')->show();
+    }
+
+    public function unlockWithPassword(): void
+    {
+        Gate::authorize('order_books:bypass-lock');
+
+        $this->validate([
+            'adminPassword' => 'required|string',
+        ], [
+            'adminPassword.required' => 'Password wajib diisi.',
+        ]);
+
+        $currentUser = auth()->user();
+        if (!$currentUser || !Hash::check($this->adminPassword, $currentUser->password)) {
+            $this->addError('adminPassword', 'Password salah.');
+            return;
+        }
+
+        session(["unlocked_order_books.{$this->orderBook->id}" => true]);
+        $this->adminPassword = '';
+        $this->modal('unlock-order-book-modal')->close();
+        unset($this->isAdminUnlocked, $this->isLocked);
+
+        Flux::toast(
+            heading: 'Kunci Edit Dibuka',
+            text: 'Mode edit admin aktif untuk buku order ini. Jangan lupa kunci kembali setelah selesai.',
+            variant: 'success'
+        );
+    }
+
+    public function lockAgain(): void
+    {
+        Gate::authorize('order_books:bypass-lock');
+
+        session()->forget("unlocked_order_books.{$this->orderBook->id}");
+        unset($this->isAdminUnlocked, $this->isLocked);
+
+        Flux::toast(
+            heading: 'Dikunci Kembali',
+            text: 'Buku order kembali dikunci (mode lihat & cetak).',
+            variant: 'success'
+        );
     }
 
     public function openCreateModal()

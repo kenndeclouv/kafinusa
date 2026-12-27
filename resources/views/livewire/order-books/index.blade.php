@@ -26,7 +26,10 @@
         <div class="flex flex-col lg:flex-row lg:flex-wrap lg:justify-end items-stretch lg:items-center gap-2.5 w-full lg:w-auto mt-3 lg:mt-0">
             <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pasar, sales, status..."
                 icon="magnifying-glass" class="w-full lg:w-64" />
-            <div class="flex items-center gap-2 w-full lg:w-auto">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto">
+                <div class="w-full sm:w-44 shrink-0">
+                    <x-date-picker type="date" wire:model.live="filterDate" placeholder="Cari tanggal..." />
+                </div>
                 <div class="flex-1 min-w-0 lg:flex-none lg:w-44">
                     <x-searchable-select wire:model.live="filterMonth" :options="['all' => 'Semua Bulan'] + $this->availableMonths"
                         :searchable="false" />

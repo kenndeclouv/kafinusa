@@ -65,7 +65,7 @@ class Show extends Component
         $teams = Team::where('warehouse_id', $this->warehouse->id)->orderBy('name')->get();
         $resultItems = $this->result_items;
 
-        $existingProductions = Production::with('results')
+        $existingProductions = Production::with(['results', 'rawMaterials'])
             ->where('warehouse_id', $this->warehouse->id)
             ->whereDate('date', $this->date)
             ->where('item_category_id', $this->selected_category_id)
@@ -95,14 +95,66 @@ class Show extends Component
                 }
             }
 
+            $rawMaterials = [];
+            if ($prod && $prod->rawMaterials->isNotEmpty()) {
+                foreach ($prod->rawMaterials as $rm) {
+                    $rawMaterials[] = [
+                        'raw_item_id' => $rm->raw_item_id,
+                        'raw_quantity' => ($rm->raw_quantity > 0) ? ($rm->raw_quantity + 0) : '',
+                    ];
+                }
+            } elseif ($prod && ($prod->raw_item_id || $prod->raw_quantity > 0)) {
+                $rawMaterials[] = [
+                    'raw_item_id' => $prod->raw_item_id,
+                    'raw_quantity' => ($prod->raw_quantity > 0) ? ($prod->raw_quantity + 0) : '',
+                ];
+            } else {
+                $rawMaterials[] = [
+                    'raw_item_id' => $defaultRawItemId,
+                    'raw_quantity' => '',
+                ];
+            }
+
+            $totalRawQty = collect($rawMaterials)->sum(fn ($rm) => (float) ($rm['raw_quantity'] ?: 0));
+
             $this->grid[$team->id] = [
                 'production_id' => $prod ? $prod->id : null,
                 'team_name' => $team->name,
-                'raw_item_id' => $prod ? $prod->raw_item_id : $defaultRawItemId,
-                'raw_quantity' => ($prod && $prod->raw_quantity > 0) ? ($prod->raw_quantity + 0) : '',
+                'raw_item_id' => $rawMaterials[0]['raw_item_id'] ?? null,
+                'raw_quantity' => $totalRawQty > 0 ? $totalRawQty : '',
+                'raw_materials' => $rawMaterials,
                 'results' => $results,
             ];
         }
+    }
+
+    public function addRawMaterialRow($teamId): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if (!isset($this->grid[$teamId])) return;
+
+        $this->grid[$teamId]['raw_materials'][] = [
+            'raw_item_id' => null,
+            'raw_quantity' => '',
+        ];
+    }
+
+    public function removeRawMaterialRow($teamId, int $index): void
+    {
+        abort_unless(auth()->user()->can('productions:create'), 403);
+        if (!isset($this->grid[$teamId]['raw_materials'][$index])) return;
+
+        unset($this->grid[$teamId]['raw_materials'][$index]);
+        $this->grid[$teamId]['raw_materials'] = array_values($this->grid[$teamId]['raw_materials']);
+
+        if (empty($this->grid[$teamId]['raw_materials'])) {
+            $this->grid[$teamId]['raw_materials'][] = [
+                'raw_item_id' => null,
+                'raw_quantity' => '',
+            ];
+        }
+
+        $this->saveRow($teamId);
     }
 
     public function saveRow($teamId)
@@ -112,8 +164,19 @@ class Show extends Component
         if (!isset($this->grid[$teamId])) return;
 
         $row = $this->grid[$teamId];
-        $rawQty = (float)($row['raw_quantity'] ?: 0);
-        
+        $rawList = [];
+        $rawQty = 0.0;
+        foreach (($row['raw_materials'] ?? []) as $rm) {
+            $q = (float) ($rm['raw_quantity'] ?: 0);
+            $iid = !empty($rm['raw_item_id']) ? (int) $rm['raw_item_id'] : null;
+            if ($iid && $q > 0) {
+                $rawList[] = ['raw_item_id' => $iid, 'raw_quantity' => $q];
+                $rawQty += $q;
+            }
+        }
+        $this->grid[$teamId]['raw_quantity'] = $rawQty > 0 ? $rawQty : '';
+        $this->grid[$teamId]['raw_item_id'] = $rawList[0]['raw_item_id'] ?? ($row['raw_materials'][0]['raw_item_id'] ?? null);
+
         $totalResultQty = 0;
         foreach ($row['results'] as $qty) {
             $totalResultQty += (float)($qty ?: 0);
@@ -121,8 +184,8 @@ class Show extends Component
 
         $lockKey = "prod_save_{$this->warehouse->id}_{$this->selected_category_id}_{$teamId}_{$this->date}";
 
-        \Illuminate\Support\Facades\Cache::lock($lockKey, 10)->block(5, function () use ($teamId, $row, $rawQty, $totalResultQty) {
-            \Illuminate\Support\Facades\DB::transaction(function () use ($teamId, $row, $rawQty, $totalResultQty) {
+        \Illuminate\Support\Facades\Cache::lock($lockKey, 10)->block(5, function () use ($teamId, $row, $rawList, $rawQty, $totalResultQty) {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($teamId, $row, $rawList, $rawQty, $totalResultQty) {
             // Kunci baris Team sebagai mutex agar dua request blur yang hampir bersamaan
             // tidak membuat record Production ganda untuk tim & tanggal yang sama.
             Team::where('id', $teamId)->lockForUpdate()->first();
@@ -150,7 +213,7 @@ class Show extends Component
                 return;
             }
 
-            $rawItemId = !empty($row['raw_item_id']) ? $row['raw_item_id'] : null;
+            $rawItemId = $rawList[0]['raw_item_id'] ?? (!empty($row['raw_item_id']) ? $row['raw_item_id'] : null);
 
             /** @var Production|null $prod */
             $prod = $matchingProds->shift();
@@ -168,6 +231,7 @@ class Show extends Component
                     'notes' => $this->global_notes,
                 ]);
                 $prod->results()->delete();
+                $prod->rawMaterials()->delete();
             } else {
                 $prod = Production::create([
                     'warehouse_id' => $this->warehouse->id,
@@ -182,6 +246,13 @@ class Show extends Component
             }
 
             $this->grid[$teamId]['production_id'] = $prod->id;
+
+            foreach ($rawList as $rm) {
+                $prod->rawMaterials()->create([
+                    'raw_item_id' => $rm['raw_item_id'],
+                    'raw_quantity' => $rm['raw_quantity'],
+                ]);
+            }
 
             foreach ($row['results'] as $itemId => $qty) {
                 if ((float)$qty > 0) {
@@ -292,11 +363,21 @@ class Show extends Component
         $rawItems = collect($this->raw_items)->keyBy('id');
 
         foreach ($this->grid as $teamId => $row) {
-            $rawQty = (float)($row['raw_quantity'] ?? 0);
-            $rawItemId = $row['raw_item_id'] ?? null;
-            
-            if ($rawQty > 0 && $rawItemId && isset($rawItems[$rawItemId])) {
-                $P += $rawQty * $rawItems[$rawItemId]->weight;
+            $rms = $row['raw_materials'] ?? [];
+            if (!empty($rms)) {
+                foreach ($rms as $rm) {
+                    $q = (float) ($rm['raw_quantity'] ?? 0);
+                    $iid = $rm['raw_item_id'] ?? null;
+                    if ($q > 0 && $iid && isset($rawItems[$iid])) {
+                        $P += $q * $rawItems[$iid]->weight;
+                    }
+                }
+            } else {
+                $rawQty = (float)($row['raw_quantity'] ?? 0);
+                $rawItemId = $row['raw_item_id'] ?? null;
+                if ($rawQty > 0 && $rawItemId && isset($rawItems[$rawItemId])) {
+                    $P += $rawQty * $rawItems[$rawItemId]->weight;
+                }
             }
 
             foreach ($row['results'] ?? [] as $itemId => $qty) {

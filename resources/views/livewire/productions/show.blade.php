@@ -125,17 +125,45 @@
                                         </td>
                                     @endforeach
                                     
-                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700">
-                                        <x-searchable-select wire:model.live="grid.{{ $teamId }}.raw_item_id" :options="$this->raw_items->mapWithKeys(fn($i) => [$i->id => ($i->category?->name ?? '') . ' ' . $i->name])" size="sm" placeholder="Pilih..." />
+                                    @php
+                                        $rawRows = $row['raw_materials'] ?? [['raw_item_id' => $row['raw_item_id'] ?? null, 'raw_quantity' => $row['raw_quantity'] ?? '']];
+                                        $rowRawSum = collect($rawRows)->sum(fn ($rm) => (float) ($rm['raw_quantity'] ?: 0));
+                                        $rowResTotal = collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0));
+                                        $rowMissingRaw = $rowResTotal > 0 && $rowRawSum <= 0;
+                                    @endphp
+                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 align-top">
+                                        <div class="flex flex-col gap-1.5">
+                                            @foreach ($rawRows as $rmIdx => $rm)
+                                                <div class="flex items-center gap-1" wire:key="raw-item-{{ $teamId }}-{{ $rmIdx }}">
+                                                    <div class="flex-1 min-w-[140px]">
+                                                        <x-searchable-select wire:model.live="grid.{{ $teamId }}.raw_materials.{{ $rmIdx }}.raw_item_id"
+                                                            :options="$this->raw_items->mapWithKeys(fn($i) => [$i->id => ($i->category?->name ?? '') . ' ' . $i->name])"
+                                                            size="sm" placeholder="Pilih..." />
+                                                    </div>
+                                                    @if (count($rawRows) > 1)
+                                                        <button type="button" wire:click="removeRawMaterialRow({{ $teamId }}, {{ $rmIdx }})"
+                                                            title="Hapus merk ini"
+                                                            class="w-6 h-6 rounded-lg text-zinc-400 hover:text-rose-500 hover:bg-rose-500/10 flex items-center justify-center shrink-0 cursor-pointer">
+                                                            <flux:icon.x-mark class="w-3.5 h-3.5" />
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                            <button type="button" wire:click="addRawMaterialRow({{ $teamId }})"
+                                                class="self-start inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer">
+                                                <flux:icon.plus class="w-3 h-3" />
+                                                Tambah Merk
+                                            </button>
+                                        </div>
                                     </td>
                                     
-                                    @php
-                                        $rowResTotal = collect($row['results'] ?? [])->sum(fn ($v) => (float) ($v ?: 0));
-                                        $rowMissingRaw = $rowResTotal > 0 && (float) ($row['raw_quantity'] ?? 0) <= 0;
-                                    @endphp
-                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 {{ $rowMissingRaw ? 'bg-rose-500/10 ring-1 ring-inset ring-rose-500/50' : 'bg-accent/5' }}">
-                                        <div class="w-[100px] mx-auto">
-                                            <x-stepper step="1" min="0" variant="inside" wire:key="raw-{{ $teamId }}" wire:model.live.blur="grid.{{ $teamId }}.raw_quantity" />
+                                    <td class="px-2 py-1.5 border-l border-zinc-200 dark:border-zinc-700 align-top {{ $rowMissingRaw ? 'bg-rose-500/10 ring-1 ring-inset ring-rose-500/50' : 'bg-accent/5' }}">
+                                        <div class="flex flex-col gap-1.5">
+                                            @foreach ($rawRows as $rmIdx => $rm)
+                                                <div class="w-[100px] mx-auto" wire:key="raw-qty-{{ $teamId }}-{{ $rmIdx }}">
+                                                    <x-stepper step="1" min="0" variant="inside" wire:model.live.blur="grid.{{ $teamId }}.raw_materials.{{ $rmIdx }}.raw_quantity" />
+                                                </div>
+                                            @endforeach
                                         </div>
                                         @if($rowMissingRaw)
                                             <div class="text-[10px] font-semibold text-rose-600 dark:text-rose-400 text-center mt-0.5">

@@ -10,13 +10,41 @@
     @endif
 
     @if ($orderBook->status !== 'draft')
-        <div class="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex gap-3 items-start">
-            <flux:icon.lock-closed class="w-5 h-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-            <div>
-                <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Buku Order Selesai &amp; Terkunci</h3>
-                <p class="text-sm text-emerald-700 dark:text-emerald-500 mt-1">Buku order ini telah ditandai selesai. Sales tidak dapat menambah, mengubah, atau menghapus pesanan lagi.</p>
+        @if ($this->isAdminUnlocked)
+            <div class="mb-6 p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex gap-3 items-start">
+                    <flux:icon.lock-open class="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                    <div>
+                        <h3 class="text-sm font-semibold text-amber-800 dark:text-amber-400">Mode Edit Admin Aktif</h3>
+                        <p class="text-sm text-amber-700 dark:text-amber-500 mt-0.5">Kunci edit telah dibuka dengan password admin. Segera kunci kembali setelah selesai mengedit.</p>
+                    </div>
+                </div>
+                <flux:button wire:click="lockAgain" variant="outline" size="sm" icon="lock-closed" class="shrink-0">
+                    Kunci Kembali
+                </flux:button>
             </div>
-        </div>
+        @else
+            <div class="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex gap-3 items-start">
+                    <flux:icon.lock-closed class="w-5 h-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+                    <div>
+                        <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Buku Order Selesai &amp; Terkunci</h3>
+                        <p class="text-sm text-emerald-700 dark:text-emerald-500 mt-0.5">
+                            @can('order_books:bypass-lock')
+                                Bisa dilihat &amp; dicetak. Untuk mengedit pesanan setelah Selesai Order, diperlukan konfirmasi password.
+                            @else
+                                Bisa dilihat &amp; dicetak. Untuk mengedit pesanan ini, silakan hubungi admin.
+                            @endcan
+                        </p>
+                    </div>
+                </div>
+                @can('order_books:bypass-lock')
+                    <flux:button wire:click="openUnlockModal" variant="outline" size="sm" icon="key" class="shrink-0">
+                        Buka Kunci Edit
+                    </flux:button>
+                @endcan
+            </div>
+        @endif
     @endif
 
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
@@ -517,6 +545,38 @@
             <flux:button x-on:click="$flux.modal('item-summary').close()" variant="ghost">Tutup</flux:button>
         </div>
     </flux:modal>
+
+    @can('order_books:bypass-lock')
+        <!-- Unlock Edit Modal (Password Admin setelah Selesai Order) -->
+        <flux:modal :closable="false" scroll="body" name="unlock-order-book-modal" class="md:w-96 !rounded-3xl">
+            <form wire:submit="unlockWithPassword" class="space-y-4">
+                <div>
+                    <flux:heading size="lg">Buka Kunci Edit</flux:heading>
+                    <flux:description>
+                        Masukkan password akun Anda untuk mengedit buku order yang sudah selesai.
+                    </flux:description>
+                </div>
+
+                <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
+                    <label class="flex items-center px-4 py-1.5 cursor-text">
+                        <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-2/5 shrink-0 py-2">Password</span>
+                        <input type="password" wire:model="adminPassword" placeholder="Masukkan password..." autocomplete="current-password"
+                            class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2 text-right" />
+                    </label>
+                    <x-error-ios name="adminPassword" />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <flux:button type="submit" variant="primary" icon="lock-open" class="!rounded-full w-full">
+                        Buka Kunci
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button type="button" variant="outline" class="!rounded-full w-full">Batal</flux:button>
+                    </flux:modal.close>
+                </div>
+            </form>
+        </flux:modal>
+    @endcan
 
     @if (config('services.voice_order.enabled'))
     <script src="{{ asset('js/voice-dictionary.js') }}?v={{ file_exists(public_path('js/voice-dictionary.js')) ? filemtime(public_path('js/voice-dictionary.js')) : 1 }}"></script>

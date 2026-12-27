@@ -1,10 +1,33 @@
-<div x-data="shipmentManager(@js($this->ordersWithItems->flatMap->orderItems->mapWithKeys(fn($i) => [$i->id => $i->item?->weight ?? 0])), @js($this->ordersWithItems->flatMap->orderItems->mapWithKeys(fn($i) => [$i->id => $i->order_id])), @entangle('assignments'), @entangle('totalBatches'))">
+<div x-data="shipmentManager(@js($this->ordersWithItems->flatMap->orderItems->mapWithKeys(fn($i) => [$i->id => $i->item?->weight ?? 0])), @js($this->ordersWithItems->flatMap->orderItems->mapWithKeys(fn($i) => [$i->id => $i->order_id])), @js($this->ordersWithItems->flatMap->orderItems->mapWithKeys(fn($i) => [$i->id => (int) $i->quantity])), @entangle('assignments'), @entangle('totalBatches'))">
     <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 mb-6">
         <div>
             <flux:heading size="xl">Atur Pembagian Muatan</flux:heading>
-            <flux:subheading>
-                {{ $orderBook->market?->name }} &bull; {{ $orderBook->book_date->format('d M Y') }} &bull; Sales:
-                {{ $orderBook->employee?->name }}
+            <flux:subheading class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>{{ $orderBook->market?->name }} &bull; {{ $orderBook->book_date->format('d M Y') }} &bull; Sales:
+                {{ $orderBook->employee?->name }}</span>
+                <span x-show="saveState === 'saving'" x-cloak
+                    class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                    <svg class="w-3.5 h-3.5 animate-spin text-emerald-500" viewBox="0 0 24 24" fill="none">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                    </svg>
+                    Menyimpan...
+                </span>
+                <span x-show="saveState === 'saved'" x-cloak
+                    class="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    <flux:icon name="check-circle" class="w-3.5 h-3.5" />
+                    Tersimpan Otomatis
+                </span>
+                <span x-show="saveState === 'unsaved'" x-cloak
+                    class="inline-flex items-center gap-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    Belum tersimpan (Sisa ≠ 0)
+                </span>
+                <span x-show="saveState === 'error'" x-cloak
+                    class="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                    <flux:icon name="exclamation-circle" class="w-3.5 h-3.5" />
+                    Gagal menyimpan
+                </span>
             </flux:subheading>
         </div>
         <div class="flex items-center gap-2 w-full lg:w-auto">
@@ -309,20 +332,11 @@
         </p>
         
         <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            @if ($orderBook->status === 'draft')
-                <flux:button wire:click="save('silent')" variant="primary" icon="check" class="w-full lg:w-auto">Simpan Muatan</flux:button>
-                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
-                @can('order_books:print-deliveries')
-                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
-                @endcan
-                <flux:button wire:click="save('summary')" variant="outline" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
-            @else
-                <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
-                @can('order_books:print-deliveries')
-                    <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
-                @endcan
-                <flux:button wire:click="save('summary')" variant="primary" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
-            @endif
+            <flux:button wire:click="save('nota')" variant="outline" icon="document-text" class="flex-auto lg:flex-none whitespace-nowrap">Nota</flux:button>
+            @can('order_books:print-deliveries')
+                <flux:button wire:click="save('delivery')" variant="outline" icon="clipboard-document-list" class="flex-auto lg:flex-none whitespace-nowrap">Pengiriman</flux:button>
+            @endcan
+            <flux:button wire:click="save('summary')" variant="{{ $orderBook->status === 'draft' ? 'outline' : 'primary' }}" icon="truck" class="flex-auto lg:flex-none whitespace-nowrap">Pengambilan</flux:button>
         </div>
     </div>
     <flux:modal :closable="false" scroll="body" name="complete-order-modal" class="md:w-96 !rounded-3xl">
@@ -445,11 +459,14 @@
 </div>
 @script
     <script>
-        Alpine.data('shipmentManager', (itemsWeight, itemToOrder, assignments, totalBatches) => ({
+        Alpine.data('shipmentManager', (itemsWeight, itemToOrder, itemsMaxQty, assignments, totalBatches) => ({
             itemsWeight,
             itemToOrder,
+            itemsMaxQty,
             assignments,
             totalBatches,
+            _autoSaveTimer: null,
+            saveState: 'idle',
 
             get batchCustomerCounts() {
                 let counts = {};
@@ -526,7 +543,42 @@
                     if (val > allowedMax) {
                         this.assignments[itemId][changedBatch] = Math.max(0, allowedMax);
                     }
+
+                    this.scheduleAutoSave();
                 });
+            },
+
+            isAllBalanced() {
+                for (let itemId in this.itemsMaxQty) {
+                    if (this.remaining(itemId, parseInt(this.itemsMaxQty[itemId]) || 0) !== 0) {
+                        return false;
+                    }
+                }
+                return true;
+            },
+
+            scheduleAutoSave() {
+                clearTimeout(this._autoSaveTimer);
+
+                if (!this.isAllBalanced()) {
+                    this.saveState = 'unsaved';
+                    return;
+                }
+
+                this.saveState = 'saving';
+                this._autoSaveTimer = setTimeout(async () => {
+                    if (!this.isAllBalanced()) {
+                        this.saveState = 'unsaved';
+                        return;
+                    }
+                    try {
+                        const payload = JSON.parse(JSON.stringify(this.assignments));
+                        await this.$wire.autoSaveAssignments(payload, parseInt(this.totalBatches) || 1);
+                        this.saveState = 'saved';
+                    } catch (e) {
+                        this.saveState = 'error';
+                    }
+                }, 350);
             },
 
             remaining(itemId, maxQty) {

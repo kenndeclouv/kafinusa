@@ -398,7 +398,7 @@
     
     Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
         if (component?.name === 'ai-assistant') return;
-        const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync' && c.method !== 'applyVoiceItems');
+        const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync' && c.method !== 'applyVoiceItems' && c.method !== 'autoSaveAssignments');
         if (hasRealCall) {
             startLoading();
             succeed(() => stopLoading());

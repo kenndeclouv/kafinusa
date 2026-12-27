@@ -119,16 +119,18 @@ class GlobalRecap extends Component
 
         return \Illuminate\Support\Facades\Cache::rememberForever("prod_global_balance_{$dt->format('Y-m')}_{$catId}_v{$v}", function () use ($startDate, $endDate, $daysInMonth, $monthLabel, $catId) {
             $productions = DB::table('productions')
+                ->leftJoin('warehouses', 'warehouses.id', '=', 'productions.warehouse_id')
                 ->leftJoin('items as raw_items', 'raw_items.id', '=', 'productions.raw_item_id')
                 ->leftJoin('item_categories as raw_cats', 'raw_cats.id', '=', 'raw_items.item_category_id')
                 ->where('productions.item_category_id', $catId)
                 ->whereBetween('productions.date', [$startDate, $endDate])
-                ->selectRaw('productions.id, DAY(productions.date) as day_num, raw_cats.name as raw_cat_name, raw_items.name as raw_item_name, COALESCE(productions.raw_quantity * raw_items.weight / 1000, 0) as bb_kg')
+                ->selectRaw("productions.id, DAY(productions.date) as day_num, COALESCE(warehouses.name, '-') as warehouse_name, raw_cats.name as raw_cat_name, raw_items.name as raw_item_name, COALESCE(productions.raw_quantity * raw_items.weight / 1000, 0) as bb_kg")
                 ->get();
 
             $bjByDay = [];
             $bbByDay = [];
             $rawTotalsByDay = [];
+            $warehousesByDay = [];
 
             if ($productions->isNotEmpty()) {
                 $prodIds = $productions->pluck('id')->all();
@@ -140,16 +142,57 @@ class GlobalRecap extends Component
                     ->groupBy('production_results.production_id')
                     ->pluck('bj_kg', 'production_id');
 
+                $multiRawRows = DB::table('production_raw_materials')
+                    ->join('items as ri', 'ri.id', '=', 'production_raw_materials.raw_item_id')
+                    ->leftJoin('item_categories as rc', 'rc.id', '=', 'ri.item_category_id')
+                    ->whereIn('production_raw_materials.production_id', $prodIds)
+                    ->selectRaw('production_raw_materials.production_id, rc.name as raw_cat_name, ri.name as raw_item_name, COALESCE(production_raw_materials.raw_quantity * ri.weight / 1000, 0) as bb_kg')
+                    ->get()
+                    ->groupBy('production_id');
+
                 foreach ($productions as $p) {
                     $d = (int) $p->day_num;
                     $bjVal = (float) ($resRows[$p->id] ?? 0);
-                    $bbVal = (float) $p->bb_kg;
-                    $bjByDay[$d] = ($bjByDay[$d] ?? 0) + $bjVal;
-                    $bbByDay[$d] = ($bbByDay[$d] ?? 0) + $bbVal;
+                    $whName = (string) ($p->warehouse_name ?? '-');
+                    $childRaws = $multiRawRows->get($p->id);
 
-                    if (($bbVal > 0 || $bjVal > 0) && $p->raw_item_name) {
-                        $label = trim(($p->raw_cat_name ? $p->raw_cat_name . ' ' : '') . $p->raw_item_name);
-                        $rawTotalsByDay[$d][$label] = ($rawTotalsByDay[$d][$label] ?? 0) + $bbVal;
+                    $bjByDay[$d] = ($bjByDay[$d] ?? 0) + $bjVal;
+
+                    if ($childRaws && $childRaws->isNotEmpty()) {
+                        $prodBbTotal = 0.0;
+                        foreach ($childRaws as $cr) {
+                            $cBb = (float) $cr->bb_kg;
+                            $prodBbTotal += $cBb;
+                            if ($cBb > 0 && $cr->raw_item_name) {
+                                $label = trim(($cr->raw_cat_name ? $cr->raw_cat_name . ' ' : '') . $cr->raw_item_name);
+                                $key = $label . '||' . $whName;
+                                if (!isset($rawTotalsByDay[$d][$key])) {
+                                    $rawTotalsByDay[$d][$key] = ['name' => $label, 'warehouse' => $whName, 'kg' => 0.0];
+                                }
+                                $rawTotalsByDay[$d][$key]['kg'] += $cBb;
+                            }
+                        }
+                        $bbByDay[$d] = ($bbByDay[$d] ?? 0) + $prodBbTotal;
+                        if (($prodBbTotal > 0 || $bjVal > 0) && $whName !== '-' && !in_array($whName, $warehousesByDay[$d] ?? [], true)) {
+                            $warehousesByDay[$d][] = $whName;
+                        }
+                    } else {
+                        $bbVal = (float) $p->bb_kg;
+                        $bbByDay[$d] = ($bbByDay[$d] ?? 0) + $bbVal;
+
+                        if ($bbVal > 0 || $bjVal > 0) {
+                            if ($whName !== '-' && !in_array($whName, $warehousesByDay[$d] ?? [], true)) {
+                                $warehousesByDay[$d][] = $whName;
+                            }
+                            if ($p->raw_item_name) {
+                                $label = trim(($p->raw_cat_name ? $p->raw_cat_name . ' ' : '') . $p->raw_item_name);
+                                $key = $label . '||' . $whName;
+                                if (!isset($rawTotalsByDay[$d][$key])) {
+                                    $rawTotalsByDay[$d][$key] = ['name' => $label, 'warehouse' => $whName, 'kg' => 0.0];
+                                }
+                                $rawTotalsByDay[$d][$key]['kg'] += $bbVal;
+                            }
+                        }
                     }
                 }
             }
@@ -162,11 +205,16 @@ class GlobalRecap extends Component
                 $bb = round((float) ($bbByDay[$d] ?? 0), 2);
                 $diff = round($bj - $bb, 2);
                 $rawList = [];
-                foreach (($rawTotalsByDay[$d] ?? []) as $name => $kg) {
-                    $rawList[] = ['name' => $name, 'kg' => round((float) $kg, 2)];
+                foreach (($rawTotalsByDay[$d] ?? []) as $entry) {
+                    $rawList[] = [
+                        'name' => $entry['name'],
+                        'warehouse' => $entry['warehouse'],
+                        'kg' => round((float) $entry['kg'], 2),
+                    ];
                 }
                 $rows[$d] = [
                     'raw_list' => $rawList,
+                    'warehouses' => $warehousesByDay[$d] ?? [],
                     'bj' => $bj,
                     'bb' => $bb,
                     'diff' => $diff,

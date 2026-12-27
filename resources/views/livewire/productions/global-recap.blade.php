@@ -147,12 +147,25 @@
                             </td>
                             <td class="px-3 py-2 text-left font-sans text-[11px] border-r border-zinc-200 dark:border-white/10 {{ $r['has_data'] ? 'text-zinc-700 dark:text-zinc-300 font-medium' : 'text-zinc-300 dark:text-zinc-700' }}">
                                 @if ($r['has_data'] && !empty($r['raw_list']))
-                                    <div class="space-y-0.5">
+                                    <div class="space-y-1">
                                         @foreach ($r['raw_list'] as $ri)
-                                            <div class="whitespace-nowrap">
+                                            <div class="whitespace-nowrap flex items-center gap-1.5">
                                                 <span>{{ $ri['name'] }}</span>
                                                 <span class="text-zinc-400 font-mono">({{ number_format($ri['kg'], 0, ',', '.') }} kg)</span>
+                                                @if (!empty($ri['warehouse']) && $ri['warehouse'] !== '-')
+                                                    <span class="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-white/10 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300">
+                                                        {{ $ri['warehouse'] }}
+                                                    </span>
+                                                @endif
                                             </div>
+                                        @endforeach
+                                    </div>
+                                @elseif ($r['has_data'] && !empty($r['warehouses']))
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach ($r['warehouses'] as $wh)
+                                            <span class="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-white/10 text-[9px] font-semibold text-zinc-600 dark:text-zinc-300">
+                                                {{ $wh }}
+                                            </span>
                                         @endforeach
                                     </div>
                                 @else

@@ -215,6 +215,7 @@ class ManageShipments extends Component
     public function addBatch(): void
     {
         $this->totalBatches++;
+        $this->autoSaveIfBalanced();
     }
 
     public function removeBatch(int $batchNumber): void
@@ -255,6 +256,7 @@ class ManageShipments extends Component
 
         $this->totalBatches--;
         $this->fillMissingBatchMetadata();
+        $this->autoSaveIfBalanced();
     }
 
     public function updatedAssignments($value, $key = null): void
@@ -299,6 +301,8 @@ class ManageShipments extends Component
                 $this->assignments[$orderItemId][$targetBatchToAdjust] = $newTargetValue;
             }
         }
+
+        $this->autoSaveIfBalanced();
     }
 
     public function moveToBatch(int $orderId, int $batchNumber): void
@@ -317,6 +321,37 @@ class ManageShipments extends Component
             // Set the selected batch to the max quantity
             $this->assignments[$orderItem->id][$batchNumber] = $maxQty;
         }
+
+        $this->autoSaveIfBalanced();
+    }
+
+    public function autoSaveAssignments(array $assignments, int $totalBatches): void
+    {
+        $this->assignments = $assignments;
+        $this->totalBatches = max(1, $totalBatches);
+        $this->autoSaveIfBalanced();
+    }
+
+    private function autoSaveIfBalanced(): void
+    {
+        // Hanya auto-save diam-diam jika semua item sudah pas (Sisa == 0)
+        $orders = Order::where('order_book_id', $this->orderBook->id)
+            ->with('orderItems')
+            ->get();
+
+        foreach ($orders as $order) {
+            foreach ($order->orderItems as $oi) {
+                $total = 0;
+                for ($b = 1; $b <= $this->totalBatches; $b++) {
+                    $total += (int) ($this->assignments[$oi->id][$b] ?? 0);
+                }
+                if ($total !== (int) $oi->quantity) {
+                    return;
+                }
+            }
+        }
+
+        $this->save('silent');
     }
 
     public function save($type = 'summary'): bool

@@ -29,7 +29,9 @@ class Index extends Component
     public $generateEndDate = '';
 
     public $filterMonth;
+    public $filterDate = '';
     public $search = '';
+    public bool $hasCustomSort = false;
 
     public function mount()
     {
@@ -56,6 +58,15 @@ class Index extends Component
 
     public function updatedFilterMonth()
     {
+        $this->filterDate = '';
+        $this->resetPage();
+    }
+
+    public function updatedFilterDate()
+    {
+        if (filled($this->filterDate)) {
+            $this->filterMonth = 'all';
+        }
         $this->resetPage();
     }
 
@@ -222,6 +233,7 @@ class Index extends Component
 
     public function sort($column)
     {
+        $this->hasCustomSort = true;
         if ($this->sortBy === $column) {
             $this->sortDirection = $this->sortDirection === 'asc' ? 'desc' : 'asc';
         } else {
@@ -305,7 +317,7 @@ class Index extends Component
         $query = OrderBook::with(['market', 'employee', 'shipmentPlan.batches'])
             ->withCount('orders');
 
-        if ($this->sortBy === 'book_date') {
+        if ($this->sortBy === 'book_date' && !$this->hasCustomSort && blank($this->filterDate)) {
             $today = now()->toDateString();
             $query->orderByRaw('CASE WHEN DATE(book_date) = ? THEN 0 ELSE 1 END ASC', [$today])
                   ->orderBy('book_date', $this->sortDirection);
@@ -328,7 +340,9 @@ class Index extends Component
             });
         }
 
-        if ($this->filterMonth && $this->filterMonth !== 'all') {
+        if (filled($this->filterDate)) {
+            $query->whereDate('book_date', $this->filterDate);
+        } elseif ($this->filterMonth && $this->filterMonth !== 'all') {
             $parts = explode('-', $this->filterMonth);
             if (count($parts) === 2) {
                 $startDate = "{$parts[0]}-{$parts[1]}-01";
