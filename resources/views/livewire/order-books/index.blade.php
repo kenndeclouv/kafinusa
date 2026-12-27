@@ -18,41 +18,94 @@
      }"
      x-effect="pageIds = @js($pageIds)">
 
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-        <div>
-            <flux:heading size="xl">Buku Order</flux:heading>
-            <flux:subheading>Kelola buku order harian per pasar.</flux:subheading>
-        </div>
-        <div class="flex flex-col lg:flex-row lg:flex-wrap lg:justify-end items-stretch lg:items-center gap-2.5 w-full lg:w-auto mt-3 lg:mt-0">
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari pasar, sales, status..."
-                icon="magnifying-glass" class="w-full lg:w-64" />
-            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto">
-                <div class="w-full sm:w-44 shrink-0">
-                    <x-date-picker type="date" wire:model.live="filterDate" placeholder="Cari tanggal..." />
-                </div>
-                <div class="flex-1 min-w-0 lg:flex-none lg:w-44">
-                    <x-searchable-select wire:model.live="filterMonth" :options="['all' => 'Semua Bulan'] + $this->availableMonths"
-                        :searchable="false" />
-                </div>
+    <div class="space-y-3 mb-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <flux:heading size="xl">Buku Order</flux:heading>
+                <flux:subheading>Kelola buku order harian per pasar.</flux:subheading>
+            </div>
+            <div class="flex items-center gap-2">
+                @can('order_books:delete')
+                    <div x-show="selected.length > 0" x-cloak>
+                        <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true"
+                            title="Hapus Buku Order Terpilih?"
+                            description="Menghapus buku yang dipilih akan menghapus semua pesanan pelanggan di dalamnya. Tindakan ini tidak dapat dibatalkan.">
+                            <flux:button variant="danger" icon="trash" class="whitespace-nowrap">
+                                Hapus (<span x-text="selected.length"></span>)
+                            </flux:button>
+                        </x-delete-modal>
+                    </div>
+                @endcan
                 @can('order_books:create')
-                    <flux:button wire:click="openGenerateModal" variant="outline" icon="calendar-days"
-                        class="shrink-0" title="Generate dari Jadwal" />
+                    <flux:button wire:click="openGenerateModal" variant="outline" icon="squares-plus"
+                        class="shrink-0" title="Generate dari Jadwal">
+                        <span class="hidden sm:inline">Generate</span>
+                    </flux:button>
                     <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="shrink-0 whitespace-nowrap">
                         Buka Buku
                     </flux:button>
                 @endcan
             </div>
-            @can('order_books:delete')
-                <div x-show="selected.length > 0" x-cloak class="w-full lg:w-auto">
-                    <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true"
-                        title="Hapus Buku Order Terpilih?"
-                        description="Menghapus buku yang dipilih akan menghapus semua pesanan pelanggan di dalamnya. Tindakan ini tidak dapat dibatalkan.">
-                        <flux:button variant="danger" icon="trash" class="w-full lg:w-auto whitespace-nowrap">
-                            Hapus (<span x-text="selected.length"></span>)
-                        </flux:button>
-                    </x-delete-modal>
+        </div>
+
+        {{-- Filter Bar (iOS Connected List — jelas & mudah dipakai di HP maupun desktop) --}}
+        <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col lg:flex-row relative overflow-hidden">
+            <label class="flex-1 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                <flux:icon.magnifying-glass class="w-4 h-4 text-zinc-400 mr-2.5 shrink-0" />
+                <input wire:model.live.debounce.300ms="search" type="text"
+                    placeholder="Cari pasar, sales, status..."
+                    class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2" />
+                <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10 lg:hidden"></div>
+                <div class="hidden lg:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
+            </label>
+
+            <label class="w-full lg:w-60 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Tanggal</span>
+                <div class="flex-1 min-w-0">
+                    <x-date-picker type="date" wire:model.live="filterDate" variant="ios" placeholder="Pilih tanggal..." />
                 </div>
-            @endcan
+                <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10 lg:hidden"></div>
+                <div class="hidden lg:block absolute right-0 top-3 bottom-3 w-px bg-zinc-200 dark:bg-white/10"></div>
+            </label>
+
+            <label class="w-full lg:w-56 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Bulan</span>
+                <div class="flex-1 min-w-0">
+                    <x-searchable-select wire:model.live="filterMonth"
+                        :options="['all' => 'Semua Bulan'] + $this->availableMonths"
+                        :searchable="false" variant="ios" />
+                </div>
+            </label>
+        </div>
+
+        {{-- Shortcut Tanggal Cepat (1-tap) --}}
+        @php
+            $todayStr = now()->toDateString();
+            $yesterdayStr = now()->subDay()->toDateString();
+            $tomorrowStr = now()->addDay()->toDateString();
+        @endphp
+        <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" wire:click="setQuickDate('clear')"
+                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ blank($filterDate) ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                Semua
+            </button>
+            <button type="button" wire:click="setQuickDate('yesterday')"
+                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $yesterdayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                Kemarin
+            </button>
+            <button type="button" wire:click="setQuickDate('today')"
+                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $todayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                Hari Ini
+            </button>
+            <button type="button" wire:click="setQuickDate('tomorrow')"
+                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $tomorrowStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                Besok
+            </button>
+            @if (filled($filterDate))
+                <span class="ml-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    Menampilkan: {{ \Carbon\Carbon::parse($filterDate)->translatedFormat('d M Y') }}
+                </span>
+            @endif
         </div>
     </div>
 

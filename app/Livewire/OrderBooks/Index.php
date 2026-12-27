@@ -70,6 +70,24 @@ class Index extends Component
         $this->resetPage();
     }
 
+    public function setQuickDate(string $mode): void
+    {
+        if ($mode === 'today') {
+            $this->filterDate = now()->toDateString();
+            $this->filterMonth = 'all';
+        } elseif ($mode === 'yesterday') {
+            $this->filterDate = now()->subDay()->toDateString();
+            $this->filterMonth = 'all';
+        } elseif ($mode === 'tomorrow') {
+            $this->filterDate = now()->addDay()->toDateString();
+            $this->filterMonth = 'all';
+        } else {
+            $this->filterDate = '';
+            $this->filterMonth = now()->format('Y-m');
+        }
+        $this->resetPage();
+    }
+
     public function updatedSearch()
     {
         $this->resetPage();
