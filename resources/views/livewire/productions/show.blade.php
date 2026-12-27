@@ -169,11 +169,11 @@
                     </div>
                 </div>
                 
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto max-h-[650px] relative">
                     <table class="w-full text-sm text-left">
-                        <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100/50 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
+                        <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20 shadow-xs">
                             <tr>
-                                <th class="px-4 py-3 font-semibold z-10 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 w-32 shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">NO / TIM</th>
+                                <th class="px-4 py-3 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 w-32 min-w-[128px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">NO / TIM</th>
                                 @foreach($this->result_items as $item)
                                     <th class="px-2 py-3 font-semibold text-center min-w-[80px]">{{ $item->name }}</th>
                                 @endforeach
@@ -185,7 +185,7 @@
                         <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
                             @foreach($grid as $teamId => $row)
                                 <tr class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] transition-colors group">
-                                    <td class="px-4 py-2 z-10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 font-medium">
+                                    <td class="px-4 py-2 sticky left-0 z-10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 font-medium shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">
                                         <div class="flex items-center gap-2">
                                             <span class="text-zinc-400 text-xs w-4 shrink-0">{{ $loop->iteration }}</span>
                                             <div class="min-w-0 flex-1">
@@ -296,9 +296,9 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot class="bg-zinc-100/50 dark:bg-zinc-800 border-t border-zinc-200 dark:border-zinc-700 font-bold">
+                        <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
                             <tr>
-                                <td class="px-4 py-3 z-10 bg-zinc-100/50 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
+                                <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">TTL</td>
                                 @foreach($this->result_items as $item)
                                     @php
                                         $colTotal = collect($grid)->sum(fn($row) => (float)($row['results'][$item->id] ?? 0));
