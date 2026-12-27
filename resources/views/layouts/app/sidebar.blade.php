@@ -299,6 +299,10 @@
 
                 <flux:menu.separator />
 
+                <flux:menu.item x-data x-on:click="$dispatch('open-account-switcher')" icon="arrows-right-left" class="cursor-pointer">
+                    {{ __('Ganti Akun') }}
+                </flux:menu.item>
+
                 <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
                     {{ __('Pengaturan') }}
                 </flux:menu.item>
@@ -360,6 +364,8 @@
     <x-context-menu />
 
     <livewire:command-menu />
+
+    <livewire:account-switcher />
 
     @if(config('services.gemini.enabled') && auth()->user()?->can('ai_assistant:use'))
         <livewire:ai-assistant />

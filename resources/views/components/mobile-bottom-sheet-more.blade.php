@@ -247,6 +247,12 @@
                     <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Akun</span>
                 </div>
 
+                <button type="button" x-data x-on:click="open = false; $dispatch('open-account-switcher')"
+                    class="w-full flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5 cursor-pointer">
+                    <flux:icon.arrows-right-left class="w-5 h-5 text-zinc-700 dark:text-zinc-300 mr-4" />
+                    <span class="text-[17px] font-normal text-zinc-900 dark:text-white flex-1 text-left">Ganti Akun</span>
+                </button>
+
                 <!-- Profil & Logout -->
                 <a href="{{ route('profile.edit') }}" wire:navigate
                     class="flex items-center px-5 py-3.5 active:bg-black/5 dark:active:bg-white/5 transition-colors border-b border-black/5 dark:border-white/5">

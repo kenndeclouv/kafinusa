@@ -242,9 +242,15 @@
                                             jika<br>tidak ingin diubah</span>
                                     @endif
                                 </span>
-                                <div class="flex-1">
-                                    <input type="password" wire:model="password" placeholder="Minimal 8 karakter..."
+                                <div class="flex-1 flex items-center gap-2" x-data="{ showPassword: false }">
+                                    <input :type="showPassword ? 'text' : 'password'" wire:model="password" placeholder="Minimal 8 karakter..."
                                         class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-700 dark:text-zinc-300 placeholder-zinc-400 px-0 py-2 text-right" />
+                                    <button type="button" @click.prevent="showPassword = !showPassword" tabindex="-1"
+                                        class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors p-1 shrink-0 cursor-pointer"
+                                        :title="showPassword ? 'Sembunyikan password' : 'Lihat password'">
+                                        <flux:icon.eye x-show="!showPassword" class="w-4 h-4" />
+                                        <flux:icon.eye-slash x-show="showPassword" x-cloak class="w-4 h-4" />
+                                    </button>
                                 </div>
                                 <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
                             </label>
