@@ -8,7 +8,7 @@
             </flux:text>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center justify-end gap-2">
             @if ($activeTab === 'recap')
                 @can('attendances:recap')
                     <flux:button href="{{ route('attendances.export-xlsx', ['month' => $selectedMonth]) }}" variant="primary" icon="arrow-down-tray">
@@ -54,7 +54,7 @@
             </label>
 
             <label class="w-full lg:w-56 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
-                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Tanggal</span>
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 w-16 lg:w-auto shrink-0 mr-2 select-none">Tanggal</span>
                 <div class="flex-1 min-w-0">
                     <x-date-picker type="date" wire:model.live="selectedDate" variant="ios" :clearable="false" />
                 </div>
@@ -63,7 +63,7 @@
             </label>
 
             <label class="w-full lg:w-48 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
-                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Status</span>
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 w-16 lg:w-auto shrink-0 mr-2 select-none">Status</span>
                 <div class="flex-1 min-w-0">
                     <x-searchable-select wire:model.live="statusFilter"
                         :options="['all' => 'Semua', 'hadir' => 'Hadir', 'telat' => 'Telat', 'izin' => 'Izin', 'sakit' => 'Sakit', 'alpa' => 'Alpa', 'libur' => 'Libur', 'belum' => 'Belum Absen']"
@@ -236,7 +236,7 @@
             </label>
 
             <label class="w-full lg:w-64 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
-                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Bulan</span>
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 w-16 lg:w-auto shrink-0 mr-2 select-none">Bulan</span>
                 <div class="flex-1 min-w-0">
                     <x-date-picker type="month" wire:model.live="selectedMonth" variant="ios" :clearable="false" />
                 </div>

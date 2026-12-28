@@ -24,7 +24,7 @@
                 <flux:heading size="xl">Buku Order</flux:heading>
                 <flux:subheading>Kelola buku order harian per pasar.</flux:subheading>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center justify-end gap-2">
                 @can('order_books:delete')
                     <div x-show="selected.length > 0" x-cloak>
                         <x-delete-modal id="bulk-delete" action="deleteSelected" requireSlide="true"
@@ -62,7 +62,7 @@
             </label>
 
             <label class="w-full lg:w-60 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
-                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Tanggal</span>
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 w-16 lg:w-auto shrink-0 mr-2 select-none">Tanggal</span>
                 <div class="flex-1 min-w-0">
                     <x-date-picker type="date" wire:model.live="filterDate" variant="ios" placeholder="Pilih tanggal..." />
                 </div>
@@ -71,7 +71,7 @@
             </label>
 
             <label class="w-full lg:w-56 shrink-0 flex flex-row items-center px-4 py-1.5 relative">
-                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 shrink-0 mr-2 select-none">Bulan</span>
+                <span class="text-[14px] font-medium text-zinc-500 dark:text-zinc-400 w-16 lg:w-auto shrink-0 mr-2 select-none">Bulan</span>
                 <div class="flex-1 min-w-0">
                     <x-searchable-select wire:model.live="filterMonth"
                         :options="['all' => 'Semua Bulan'] + $this->availableMonths"
@@ -151,7 +151,7 @@
                                 <span class="text-xs text-zinc-500 ml-1">({{ $book->market->code }})</span>
                             </flux:table.cell>
                             <flux:table.cell>
-                                <div class="flex items-center gap-2">
+                                <div class="flex items-center justify-end gap-2">
                                     <flux:avatar size="xs" :name="$book->employee?->name" />
                                     <span>{{ $book->employee?->name }}</span>
                                 </div>
@@ -176,7 +176,7 @@
                             @canany(['order_books:read', 'order_books:read-self', 'order_books:update',
                                 'order_books:delete'])
                                 <flux:table.cell x-on:click.stop>
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center justify-end gap-2">
                                         @canany(['order_books:read', 'order_books:read-self'])
                                             <flux:button href="{{ route('order-books.show', $book->id) }}" wire:navigate
                                                 size="sm" variant="filled" icon="document-text">Isi Buku</flux:button>
