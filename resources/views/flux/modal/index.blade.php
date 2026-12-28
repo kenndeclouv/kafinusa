@@ -208,30 +208,45 @@ if ($dismissible === false) {
             opacity: 0 !important;
         }
 
-        /* Desktop modal smooth scale + slide + fade */
+        /* Desktop modal: Scale-First Anti-Fade (mekar dari titik kecil, menyusut penuh baru hilang) */
         @media (min-width: 769px) {
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]) {
-                transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), display 0.45s allow-discrete, overlay 0.45s allow-discrete !important;
+                transform-origin: center center !important;
+                transition:
+                    transform 0.34s cubic-bezier(0.34, 1.24, 0.64, 1),
+                    opacity 0.05s linear,
+                    display 0.34s allow-discrete,
+                    overlay 0.34s allow-discrete !important;
                 animation: none !important;
             }
 
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[open] {
-                transform: translateY(0) scale(1) !important;
+                transform: scale(1) !important;
                 opacity: 1 !important;
+                transition:
+                    transform 0.36s cubic-bezier(0.34, 1.24, 0.64, 1),
+                    opacity 0.05s linear 0s,
+                    display 0.36s allow-discrete,
+                    overlay 0.36s allow-discrete !important;
             }
 
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]):not([open]),
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[data-closing],
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[closing],
             ui-modal[data-flux-modal]>dialog:not([data-flux-flyout]).closing {
-                transform: translateY(14px) scale(0.96) !important;
+                transform: scale(0.04) !important;
                 opacity: 0 !important;
+                transition:
+                    transform 0.24s cubic-bezier(0.32, 0.72, 0, 1),
+                    opacity 0.05s linear 0.19s,
+                    display 0.24s allow-discrete,
+                    overlay 0.24s allow-discrete !important;
             }
 
             @starting-style {
                 ui-modal[data-flux-modal]>dialog:not([data-flux-flyout])[open] {
-                    transform: translateY(14px) scale(0.96) !important;
-                    opacity: 0 !important;
+                    transform: scale(0.05) !important;
+                    opacity: 1 !important;
                 }
             }
 

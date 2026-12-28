@@ -196,7 +196,7 @@
             stroke: rgba(255, 255, 255, 0.30);
         }
 
-        /* ── Knob — pill liquid glass ── */
+        /* ── Knob — clear optical liquid glass (0 blur, pure reflection + refraction) ── */
         .x-switch-knob {
             position: relative;
             width: var(--sw-knob-w);
@@ -204,57 +204,66 @@
             border-radius: 9999px;
             flex-shrink: 0;
             z-index: 2;
-            transform-origin: left center;
-            /* Bounce lebih lebay dan durasi sedikit lebih lama biar lebih kerasa */
-            transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-            background: rgba(255, 255, 255, 0.82);
-            -webkit-backdrop-filter: blur(12px) saturate(1.3) brightness(1.08);
-            backdrop-filter: blur(12px) saturate(1.3) brightness(1.08);
-            isolation: isolate;
-        }
-
-        /* Specular + drop shadow */
-        .x-switch-knob::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            pointer-events: none;
+            transform-origin: center center;
+            transition:
+                transform 0.5s cubic-bezier(0.34, 1.5, 0.64, 1),
+                background 0.25s ease,
+                box-shadow 0.25s ease;
+            background: rgba(255, 255, 255, 0.92);
             box-shadow:
-                inset 0 1.5px 0 0 rgba(255, 255, 255, 0.95),
+                inset 0 1.5px 0 0 rgba(255, 255, 255, 0.98),
                 inset 0 -1px 0 0 rgba(0, 0, 0, 0.06),
-                0 3px 8px rgba(0, 0, 0, 0.22),
-                0 1px 2px rgba(0, 0, 0, 0.14);
-        }
-
-        /* Outer glass rim */
-        .x-switch-knob::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            pointer-events: none;
-            border: 1px solid rgba(255, 255, 255, 0.55);
+                0 3px 8px rgba(0, 0, 0, 0.2),
+                0 1px 2px rgba(0, 0, 0, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+            isolation: isolate;
         }
 
         /* ON — slide right */
         .x-switch-label:has(.x-switch-input:checked) .x-switch-knob {
             transform: translateX(var(--sw-tx));
-            transform-origin: right center;
+        }
+
+        /* Press — clear liquid glass lens swells over track (no blur, pure refraction + reflection) */
+        .x-switch-label:active .x-switch-knob {
+            background: rgba(255, 255, 255, 0);
+            backdrop-filter: url(#lg-switch-filter) saturate(1.5) brightness(1.1);
+            -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05);
+            box-shadow:
+                inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+                inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55),
+                inset 0 0 10px rgba(255, 255, 255, 0.22),
+                0 8px 24px rgba(0, 0, 0, 0.24);
+            border-color: rgba(255, 255, 255, 0.45);
         }
 
         /* Press squish OFF */
         .x-switch-label:active:has(.x-switch-input:not(:checked)) .x-switch-knob {
-            transform: scaleX(1.32);
-            transition: transform 0.15s ease-out;
+            transform: scale(1.26, 1.24);
+            transition: transform 0.18s cubic-bezier(0.34, 1.45, 0.64, 1);
         }
 
         /* Press squish ON */
         .x-switch-label:active:has(.x-switch-input:checked) .x-switch-knob {
-            transform: translateX(var(--sw-tx)) scaleX(1.32);
-            transition: transform 0.15s ease-out;
+            transform: translateX(var(--sw-tx)) scale(1.26, 1.24);
+            transition: transform 0.18s cubic-bezier(0.34, 1.45, 0.64, 1);
         }
     </style>
+
+    {{-- Clear Optical Liquid Glass SVG Filter for x-switch knob --}}
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <filter id="lg-switch-filter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feImage x="0" y="0" width="36" height="22" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2236%22%20height%3D%2222%22%20viewBox%3D%220%200%2036%2022%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22Y%22%20x1%3D%220%22%20x2%3D%220%22%20y1%3D%224%25%22%20y2%3D%2296%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230F0%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23000%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22X%22%20x1%3D%223%25%22%20x2%3D%2297%25%22%20y1%3D%220%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23F00%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23000%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2236%22%20height%3D%2222%22%20fill%3D%22%23808080%22%2F%3E%3Cg%20filter%3D%22blur(1px)%22%3E%3Crect%20width%3D%2236%22%20height%3D%2222%22%20fill%3D%22%23000080%22%2F%3E%3Crect%20width%3D%2236%22%20height%3D%2222%22%20fill%3D%22url(%23Y)%22%20style%3D%22mix-blend-mode%3Ascreen%22%2F%3E%3Crect%20width%3D%2236%22%20height%3D%2222%22%20fill%3D%22url(%23X)%22%20style%3D%22mix-blend-mode%3Ascreen%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%223%22%20width%3D%2230%22%20height%3D%2216%22%20rx%3D%228%22%20ry%3D%228%22%20fill%3D%22%23808080%22%20filter%3D%22blur(2px)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" result="displacementMap" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="14" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedR" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="13" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedG" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="12" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedB" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+            <feBlend in="displacedR" in2="displacedG" mode="screen" result="rg" />
+            <feBlend in="rg" in2="displacedB" mode="screen" />
+        </filter>
+    </svg>
 @endonce
 
 <label class="x-switch-label" data-size="{{ $size }}" data-disabled="{{ $disabled ? 'true' : 'false' }}"

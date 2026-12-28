@@ -249,6 +249,57 @@ input:-webkit-autofill:active {
     will-change: transform, opacity;
 }
 
+.animate-ai-in {
+    transform-origin: 100% 0%;
+    animation: sheet-scale-in 300ms cubic-bezier(0.34, 1.32, 0.64, 1) forwards;
+    will-change: transform, opacity;
+}
+.animate-ai-out {
+    transform-origin: 100% 0%;
+    animation: sheet-scale-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    will-change: transform, opacity;
+}
+@media (min-width: 1024px) {
+    .animate-ai-in,
+    .animate-ai-out {
+        transform-origin: 100% 100%;
+    }
+}
+
+/* Scale-first, anti-fade dropdown popover animation (AGENTS.md §13) */
+@keyframes dropdown-scale-in {
+    0% {
+        transform: scale(0.05);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+@keyframes dropdown-scale-out {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    80% {
+        transform: scale(0.06);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(0.04);
+        opacity: 0;
+    }
+}
+.animate-dropdown-in {
+    animation: dropdown-scale-in 280ms cubic-bezier(0.34, 1.24, 0.64, 1) forwards;
+    will-change: transform, opacity;
+}
+.animate-dropdown-out {
+    animation: dropdown-scale-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    will-change: transform, opacity;
+}
+
 @media print {
 
     /* Hide UI elements not meant for printing */

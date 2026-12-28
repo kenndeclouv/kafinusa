@@ -13,35 +13,42 @@
     "
     x-on:ai-replied.window="scrollToBottom()">
 
-    <!-- Mobile Toggle Button (Liquid Glass, Top Right) -->
+    <!-- Mobile Toggle Button (Clear Optical Liquid Glass, Top Right) -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <filter id="lg-ai-filter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feImage x="0" y="0" width="44" height="44" href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2244%22%20viewBox%3D%220%200%2044%2044%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22Y%22%20x1%3D%220%22%20x2%3D%220%22%20y1%3D%224%25%22%20y2%3D%2296%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230F0%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23000%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22X%22%20x1%3D%223%25%22%20x2%3D%2297%25%22%20y1%3D%220%22%20y2%3D%220%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23F00%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23000%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22%23808080%22%2F%3E%3Cg%20filter%3D%22blur(1.5px)%22%3E%3Crect%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22%23000080%22%2F%3E%3Crect%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22url(%23Y)%22%20style%3D%22mix-blend-mode%3Ascreen%22%2F%3E%3Crect%20width%3D%2244%22%20height%3D%2244%22%20fill%3D%22url(%23X)%22%20style%3D%22mix-blend-mode%3Ascreen%22%2F%3E%3Crect%20x%3D%224%22%20y%3D%224%22%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%2218%22%20ry%3D%2218%22%20fill%3D%22%23808080%22%20filter%3D%22blur(3px)%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" result="displacementMap" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="24" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedR" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="22" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedG" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
+            <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="20" xChannelSelector="R" yChannelSelector="G" />
+            <feColorMatrix type="matrix" result="displacedB" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
+            <feBlend in="displacedR" in2="displacedG" mode="screen" result="rg" />
+            <feBlend in="rg" in2="displacedB" mode="screen" />
+        </filter>
+    </svg>
     <div wire:ignore class="fixed top-4 right-4 z-[90] lg:hidden" style="padding-top: env(safe-area-inset-top);">
-        <x-liquid-glass blur="16" depth="15" tint="rgba(255, 255, 255, 0.7)" darkTint="rgba(24, 24, 27, 0.7)"
-            class="rounded-full shadow-lg border border-white/40 dark:border-white/15">
-            <button type="button" @click="open = !open" title="Asisten AI"
-                class="w-11 h-11 rounded-full text-emerald-600 dark:text-emerald-400 flex items-center justify-center active:scale-95 transition-transform cursor-pointer">
-                <flux:icon.sparkles class="w-5 h-5" x-show="!open" />
-                <flux:icon.x-mark class="w-5 h-5" x-show="open" x-cloak />
-            </button>
-        </x-liquid-glass>
+        <button type="button" @click="open = !open" title="Asisten AI"
+            style="background: rgba(255, 255, 255, 0); backdrop-filter: url(#lg-ai-filter) saturate(1.5) brightness(1.1); -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.2), 0 8px 28px rgba(0, 0, 0, 0.16); will-change: transform;"
+            class="w-11 h-11 rounded-full text-emerald-600 dark:text-emerald-400 flex items-center justify-center active:scale-110 transition-transform cursor-pointer">
+            <flux:icon.sparkles class="w-5 h-5" x-show="!open" />
+            <flux:icon.x-mark class="w-5 h-5" x-show="open" x-cloak />
+        </button>
     </div>
 
     <!-- Desktop Toggle Button (Emerald, Bottom Right) -->
     <button type="button" @click="open = !open" title="Asisten AI"
-        class="fixed bottom-6 right-6 z-[90] hidden lg:flex w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg items-center justify-center active:scale-95 transition-transform cursor-pointer">
+        class="fixed bottom-6 right-6 z-[90] hidden lg:flex w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg items-center justify-center active:scale-105 transition-transform cursor-pointer">
         <flux:icon.sparkles class="w-5 h-5" x-show="!open" />
         <flux:icon.x-mark class="w-5 h-5" x-show="open" x-cloak />
     </button>
 
-    <!-- Chat Drawer (Dedicated Fixed Panel — Zero Flex Reordering) -->
+    <!-- Chat Drawer (Scale-First Anti-Fade, Original Surface Colors) -->
     <div x-show="open" x-cloak
-        x-transition:enter="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[300ms]"
-        x-transition:enter-start="opacity-0 scale-95 -translate-y-2 lg:translate-y-3"
-        x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-        x-transition:leave="transition ease-[cubic-bezier(0.2,0.8,0.2,1)] duration-[200ms]"
-        x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-        x-transition:leave-end="opacity-0 scale-95 -translate-y-2 lg:translate-y-3"
+        x-transition:enter="animate-ai-in"
+        x-transition:leave="animate-ai-out"
         class="fixed z-[90] top-[4.5rem] right-4 left-4 sm:left-auto sm:w-96 lg:top-auto lg:bottom-[5.25rem] lg:right-6 max-h-[70vh] rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 shadow-2xl flex flex-col overflow-hidden"
-        style="max-width: calc(100vw - 2rem); contain: layout paint; will-change: transform, opacity;">
+        style="max-width: calc(100vw - 2rem); contain: layout paint;">
 
         <!-- Header -->
         <div class="px-4 py-3 bg-zinc-50 dark:bg-zinc-800/80 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
@@ -75,15 +82,15 @@
                     <p class="text-xs text-zinc-500 dark:text-zinc-400">Tanyakan ringkasan data operasional bulan ini:</p>
                     <div class="flex flex-col gap-1.5 text-left">
                         <button type="button" wire:click="send('Ringkas kondisi operasional bulan ini')" wire:loading.attr="disabled"
-                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-50">
+                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-50">
                             Ringkas kondisi operasional bulan ini
                         </button>
                         <button type="button" wire:click="send('Pasar mana yang paling ramai dan tersepi?')" wire:loading.attr="disabled"
-                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-50">
+                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-50">
                             Pasar mana yang paling ramai dan tersepi?
                         </button>
                         <button type="button" wire:click="send('Bagaimana selisih BJ vs BB produksi bulan ini?')" wire:loading.attr="disabled"
-                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-50">
+                            class="px-3 py-2 rounded-xl text-xs font-medium bg-zinc-100 dark:bg-zinc-800 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 active:scale-[0.98] transition-transform cursor-pointer disabled:opacity-50">
                             Bagaimana selisih BJ vs BB produksi bulan ini?
                         </button>
                     </div>

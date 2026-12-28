@@ -161,6 +161,9 @@
         this.value = vals.filter(v => String(v) !== String(val));
     },
 
+    openUpward: false,
+    _hideTimer: null,
+
     getPopoverEl() {
         return this.$refs.popoverEl;
     },
@@ -175,6 +178,7 @@
         const spaceAbove = rect.top;
         const dropdownH = 280;
         const goUp = spaceBelow < dropdownH && spaceAbove > spaceBelow;
+        this.openUpward = goUp;
 
         popover.style.top = (goUp ? rect.top - dropdownH - 4 : rect.bottom + 4) + 'px';
         popover.style.left = rect.left + 'px';
@@ -184,18 +188,23 @@
     openDropdown() {
         const popover = this.getPopoverEl();
         if (!popover) return;
+        clearTimeout(this._hideTimer);
         this.positionPopover();
         try { popover.showPopover(); } catch(e) {}
         this.open = true;
     },
 
     closeDropdown() {
-        const popover = this.getPopoverEl();
-        if (popover) {
-            try { popover.hidePopover(); } catch (e) {}
-        }
+        if (!this.open) return;
         this.open = false;
         this.search = '';
+        const popover = this.getPopoverEl();
+        clearTimeout(this._hideTimer);
+        this._hideTimer = setTimeout(() => {
+            if (!this.open && popover) {
+                try { popover.hidePopover(); } catch (e) {}
+            }
+        }, 230);
     },
 
     toggleOpen() {
@@ -332,8 +341,11 @@
         @toggle="if ($event.newState === 'closed') { open = false; search = ''; }" @click.stop popover="manual"
         class="ss-dropdown-popover min-w-[10rem]" @keydown.escape.window="closeDropdown()">
         {{-- Inner wrapper carries all visual styling — keeps rounded corners intact --}}
-        <div
-            class="rounded-lg border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-xl overflow-hidden">
+        <div x-show="open" x-cloak
+            x-transition:enter="animate-dropdown-in"
+            x-transition:leave="animate-dropdown-out"
+            :style="{ transformOrigin: openUpward ? '50% 100%' : '50% 0%' }"
+            class="rounded-xl border border-zinc-200 dark:border-white/10 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md shadow-xl overflow-hidden">
             {{-- Search --}}
             <template x-if="searchable">
                 <div class="p-2 border-b border-zinc-100 bg-white dark:bg-white/10 dark:border-white/10">
@@ -361,7 +373,7 @@
                     <li @click.prevent="!option.disabled && select(option.value)" role="option"
                         :aria-selected="isSelected(option.value)"
                         :class="{
-                            'mx-1.5 flex items-center justify-between gap-2 px-3 py-2 text-sm select-none transition-colors rounded-lg': true,
+                            'mx-1.5 flex items-center justify-between gap-2 px-3 py-2 text-sm select-none rounded-lg': true,
                             'cursor-not-allowed opacity-40': option.disabled,
                             'cursor-pointer hover:bg-zinc-100 dark:hover:bg-white/10 text-zinc-800 dark:text-zinc-200':
                                 !option.disabled,
