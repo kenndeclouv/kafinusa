@@ -238,6 +238,16 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
     const [active, setActive] = useState<string>(initial.active);
     const [dbOpen, setDbOpen] = useState(false);
     const [moreOpen, setMoreOpen] = useState(false);
+    const lastToggleRef = React.useRef<number>(0);
+
+    const handleDbOpenChange = (open: boolean) => {
+        lastToggleRef.current = Date.now();
+        setDbOpen(open);
+    };
+    const handleMoreOpenChange = (open: boolean) => {
+        lastToggleRef.current = Date.now();
+        setMoreOpen(open);
+    };
 
     useEffect(() => {
         const sync = () => {
@@ -268,11 +278,13 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
 
     const handleChange = (val: string) => {
         if (val === 'database') {
+            lastToggleRef.current = Date.now();
             setMoreOpen(false);
             setDbOpen((prev) => !prev);
             return;
         }
         if (val === 'more') {
+            lastToggleRef.current = Date.now();
             setDbOpen(false);
             setMoreOpen((prev) => !prev);
             return;
@@ -301,7 +313,7 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
                 <div
                     className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 flex justify-center"
                 >
-                    <LiquidGlassMenu open={dbOpen} onOpenChange={setDbOpen} material="solid">
+                    <LiquidGlassMenu open={dbOpen} onOpenChange={handleDbOpenChange} material="solid">
                         <LiquidGlassMenuTrigger className="opacity-0 w-1 h-1 p-0 min-h-0 pointer-events-none" aria-hidden="true" tabIndex={-1} />
                         <LiquidGlassMenuContent side="top" align="center" width={menuWidth} maxHeight={menuMaxHeight}>
                             <UpwardMenuGroups
@@ -322,7 +334,7 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
                 <div
                     className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 flex justify-center"
                 >
-                    <LiquidGlassMenu open={moreOpen} onOpenChange={setMoreOpen} material="solid">
+                    <LiquidGlassMenu open={moreOpen} onOpenChange={handleMoreOpenChange} material="solid">
                         <LiquidGlassMenuTrigger className="opacity-0 w-1 h-1 p-0 min-h-0 pointer-events-none" aria-hidden="true" tabIndex={-1} />
                         <LiquidGlassMenuContent side="top" align="center" width={menuWidth} maxHeight={menuMaxHeight}>
                             <UpwardMenuGroups
@@ -341,7 +353,7 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
 
             <div
                 className="w-full flex justify-center"
-                onClick={(e) => {
+                onClickCapture={(e) => {
                     const tabBtn = (e.target as HTMLElement).closest('[role="tab"]');
                     if (!tabBtn) return;
                     const allTabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
@@ -349,15 +361,21 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
                     const clicked = payload.items[idx];
                     if (!clicked) return;
 
-                    // Re-tapping the already-active Database or Lainnya tab won't trigger
-                    // GlassSegments' onSelectedChange, so toggle the upward menu here directly.
-                    if (clicked.value === displayActive) {
-                        if (clicked.value === 'database') {
-                            setMoreOpen(false);
-                            setDbOpen((prev) => !prev);
-                        } else if (clicked.value === 'more') {
-                            setDbOpen(false);
-                            setMoreOpen((prev) => !prev);
+                    if (clicked.value === 'database' || clicked.value === 'more') {
+                        // Cegah double-toggle (baik dari onChange yang baru saja membuka menu,
+                        // maupun dari outside-click yang baru saja menutup menu)
+                        if (Date.now() - lastToggleRef.current < 350) {
+                            return;
+                        }
+                        if (clicked.value === displayActive) {
+                            lastToggleRef.current = Date.now();
+                            if (clicked.value === 'database') {
+                                setMoreOpen(false);
+                                setDbOpen((prev) => !prev);
+                            } else {
+                                setDbOpen(false);
+                                setMoreOpen((prev) => !prev);
+                            }
                         }
                     }
                 }}
