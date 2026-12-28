@@ -1,3 +1,5 @@
+import './mobile-nav-island';
+
 ['pointerdown'].forEach(evt => {
     document.addEventListener(evt, (e) => {
         if (e.pointerType !== 'touch') return;
