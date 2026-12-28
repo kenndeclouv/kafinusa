@@ -983,26 +983,43 @@ class Index extends Component
         }
 
         [$startDate, $endDate] = $this->resolveTargetRange();
+        $today = now()->format('Y-m-d');
+        $effectiveEnd = min($endDate, $today);
         $isSelfOnly = $user->can('order_books:read-self') && !$user->can('order_books:read');
         $employeeId = $isSelfOnly ? (int) ($user->employee->id ?? 0) : 0;
         $scopeKey = $isSelfOnly ? "emp_{$employeeId}" : 'all';
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_unordered_{$startDate}_{$endDate}_{$scopeKey}_v{$v}", function () use ($startDate, $endDate, $isSelfOnly, $employeeId) {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_unordered_v2_{$startDate}_{$effectiveEnd}_{$scopeKey}_v{$v}", function () use ($startDate, $effectiveEnd, $isSelfOnly, $employeeId) {
+            if ($effectiveEnd < $startDate) {
+                return ['total' => 0, 'total_books' => 0, 'groups' => []];
+            }
+
+            // Hanya ambil buku order s/d hari ini yang sudah ada ordernya (hindari buku order masa depan/kosong)
             $books = OrderBook::with(['market', 'employee'])
-                ->whereBetween('book_date', [$startDate, $endDate])
+                ->whereBetween('book_date', [$startDate, $effectiveEnd])
+                ->whereHas('orders')
                 ->when($isSelfOnly, fn ($q) => $q->where('employee_id', $employeeId))
                 ->orderByDesc('book_date')
+                ->orderByDesc('id')
                 ->get();
 
             if ($books->isEmpty()) {
                 return ['total' => 0, 'total_books' => 0, 'groups' => []];
             }
 
-            $marketIds = $books->pluck('market_id')->filter()->unique()->values();
+            // Kelompokkan per pasar (ambil kunjungan terbaru di periode ini sebagai referensi)
+            $latestBookByMarket = [];
+            foreach ($books as $book) {
+                if ($book->market_id && !isset($latestBookByMarket[$book->market_id])) {
+                    $latestBookByMarket[$book->market_id] = $book;
+                }
+            }
+
+            $marketIds = array_keys($latestBookByMarket);
             $bookIds = $books->pluck('id')->values();
 
-            // Ambil semua pelanggan aktif pada pasar yang ada buku ordernya
+            // Ambil semua pelanggan aktif pada pasar yang dikunjungi
             $customersByMarket = \App\Models\Customer::with('category')
                 ->whereIn('market_id', $marketIds)
                 ->where('status', true)
@@ -1010,26 +1027,24 @@ class Index extends Component
                 ->get()
                 ->groupBy('market_id');
 
-            // Ambil customer_id yang sudah order per buku order
-            $buyingByBook = \Illuminate\Support\Facades\DB::table('orders')
+            // Ambil semua customer_id yang pernah order di periode ini (lintas semua kunjungan pasar tersebut)
+            $boughtCustomerIds = \Illuminate\Support\Facades\DB::table('orders')
                 ->whereIn('order_book_id', $bookIds)
                 ->whereNotNull('customer_id')
-                ->select('order_book_id', 'customer_id')
                 ->distinct()
-                ->get()
-                ->groupBy('order_book_id')
-                ->map(fn ($rows) => $rows->pluck('customer_id')->flip()->all());
+                ->pluck('customer_id')
+                ->flip()
+                ->all();
 
             $groups = [];
             $total = 0;
 
-            foreach ($books as $book) {
-                $marketCustomers = $customersByMarket->get($book->market_id, collect());
-                $bought = $buyingByBook->get($book->id, []);
+            foreach ($latestBookByMarket as $marketId => $latestBook) {
+                $marketCustomers = $customersByMarket->get($marketId, collect());
 
                 $missing = [];
                 foreach ($marketCustomers as $c) {
-                    if (!isset($bought[$c->id])) {
+                    if (!isset($boughtCustomerIds[$c->id])) {
                         $missing[] = [
                             'id' => (int) $c->id,
                             'name' => (string) $c->name,
@@ -1046,10 +1061,10 @@ class Index extends Component
                 $cnt = count($missing);
                 $total += $cnt;
                 $groups[] = [
-                    'book_id' => (int) $book->id,
-                    'market_name' => (string) ($book->market?->name ?? '-'),
-                    'sales_name' => (string) ($book->employee?->name ?? '-'),
-                    'date_label' => \Carbon\Carbon::parse($book->book_date)->translatedFormat('d M Y'),
+                    'book_id' => (int) $latestBook->id,
+                    'market_name' => (string) ($latestBook->market?->name ?? '-'),
+                    'sales_name' => (string) ($latestBook->employee?->name ?? '-'),
+                    'date_label' => \Carbon\Carbon::parse($latestBook->book_date)->translatedFormat('d M Y'),
                     'count' => $cnt,
                     'customers' => $missing,
                 ];
