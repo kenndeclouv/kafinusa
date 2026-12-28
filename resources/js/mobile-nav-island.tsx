@@ -340,6 +340,7 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
             )}
 
             <div
+                className="w-full flex justify-center"
                 onClick={(e) => {
                     const tabBtn = (e.target as HTMLElement).closest('[role="tab"]');
                     if (!tabBtn) return;
