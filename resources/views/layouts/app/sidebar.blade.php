@@ -395,6 +395,11 @@
             startLoading();
         }
     });
+    document.addEventListener('livewire:navigating', () => {
+        if (requests === 0) {
+            startLoading();
+        }
+    });
     document.addEventListener('livewire:navigated', () => {
         requests = 0;
         if ($el.isConnected && $el.open) {

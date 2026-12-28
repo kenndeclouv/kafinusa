@@ -4,6 +4,7 @@ namespace App\Livewire\Purchases;
 
 use App\Models\Item;
 use App\Models\ItemCategory;
+use App\Models\SheetLock;
 use App\Models\StockMutation;
 use App\Models\Warehouse;
 use App\Models\WarehouseStock;
@@ -13,6 +14,7 @@ use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
@@ -31,6 +33,7 @@ class Show extends Component
     public $selected_category_id = null;
 
     public array $matrix = []; // ["{$day}_{$itemId}" => qty]
+    public string $adminPassword = '';
 
     public function mount(Warehouse $warehouse): void
     {
@@ -50,18 +53,140 @@ class Show extends Component
 
     public function updatedMonth(): void
     {
+        unset($this->lockRecord, $this->isCompleted, $this->isAdminUnlocked, $this->isLocked);
         $this->loadMatrix();
     }
 
     public function updatedSelectedCategoryId(): void
     {
+        unset($this->lockRecord, $this->isCompleted, $this->isAdminUnlocked, $this->isLocked);
         $this->loadMatrix();
+    }
+
+    private function lockSessionKey(): string
+    {
+        return "purchases_{$this->warehouse->id}_{$this->selected_category_id}_{$this->month}";
+    }
+
+    #[Computed]
+    public function lockRecord(): ?SheetLock
+    {
+        if (!$this->selected_category_id || empty($this->month)) {
+            return null;
+        }
+
+        return SheetLock::where('module', 'purchases')
+            ->where('warehouse_id', $this->warehouse->id)
+            ->where('item_category_id', $this->selected_category_id)
+            ->where('period', $this->month)
+            ->first();
+    }
+
+    #[Computed]
+    public function isCompleted(): bool
+    {
+        return (bool) $this->lockRecord?->locked_at;
+    }
+
+    #[Computed]
+    public function isAdminUnlocked(): bool
+    {
+        if (!$this->isCompleted) {
+            return false;
+        }
+
+        return (bool) (auth()->user()?->can('purchases:bypass-lock')
+            && session("unlocked_sheets.{$this->lockSessionKey()}", false));
+    }
+
+    #[Computed]
+    public function isLocked(): bool
+    {
+        return $this->isCompleted && !$this->isAdminUnlocked;
     }
 
     #[Computed]
     public function canEdit(): bool
     {
-        return auth()->user()?->can('stock_mutations:create') ?? false;
+        return (auth()->user()?->can('stock_mutations:create') ?? false) && !$this->isLocked;
+    }
+
+    public function completeInput(): void
+    {
+        Gate::authorize('stock_mutations:create');
+        if (!$this->selected_category_id || empty($this->month)) return;
+
+        SheetLock::updateOrCreate(
+            [
+                'module' => 'purchases',
+                'warehouse_id' => $this->warehouse->id,
+                'item_category_id' => $this->selected_category_id,
+                'period' => $this->month,
+            ],
+            [
+                'locked_at' => now(),
+                'locked_by' => auth()->id(),
+            ]
+        );
+
+        session()->forget("unlocked_sheets.{$this->lockSessionKey()}");
+        unset($this->lockRecord, $this->isCompleted, $this->isAdminUnlocked, $this->isLocked, $this->canEdit);
+        $this->modal('complete-purchase-modal')->close();
+
+        Flux::toast(
+            heading: 'Input Selesai & Dikunci',
+            text: 'Data pembelian periode ini sudah dikunci. Untuk mengedit kembali diperlukan password admin.',
+            variant: 'success'
+        );
+    }
+
+    public function openUnlockModal(): void
+    {
+        Gate::authorize('purchases:bypass-lock');
+        $this->adminPassword = '';
+        $this->resetValidation('adminPassword');
+        $this->modal('unlock-purchase-modal')->show();
+    }
+
+    public function unlockWithPassword(): void
+    {
+        Gate::authorize('purchases:bypass-lock');
+
+        $this->validate([
+            'adminPassword' => 'required|string',
+        ], [
+            'adminPassword.required' => 'Password wajib diisi.',
+        ]);
+
+        $currentUser = auth()->user();
+        if (!$currentUser || !Hash::check($this->adminPassword, $currentUser->password)) {
+            $this->addError('adminPassword', 'Password salah.');
+            return;
+        }
+
+        session(["unlocked_sheets.{$this->lockSessionKey()}" => true]);
+        $this->adminPassword = '';
+        $this->modal('unlock-purchase-modal')->close();
+        unset($this->isAdminUnlocked, $this->isLocked, $this->canEdit);
+
+        Flux::toast(
+            heading: 'Kunci Edit Dibuka',
+            text: 'Mode edit admin aktif. Jangan lupa kunci kembali setelah selesai.',
+            variant: 'success'
+        );
+    }
+
+    public function lockAgain(): void
+    {
+        Gate::authorize('purchases:bypass-lock');
+        session()->forget("unlocked_sheets.{$this->lockSessionKey()}");
+        unset($this->isAdminUnlocked, $this->isLocked, $this->canEdit);
+
+        Flux::toast(
+            heading: 'Dikunci Kembali',
+            text: 'Input pembelian kembali dikunci.',
+            variant: 'success'
+        );
     }
 
     #[Computed]

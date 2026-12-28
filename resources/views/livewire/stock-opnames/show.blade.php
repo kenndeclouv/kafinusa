@@ -1,6 +1,6 @@
 <div class="space-y-4">
     <!-- Compact Header (persis Mutasi Stok) -->
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
             <flux:button variant="filled" icon="arrow-left" href="{{ route('stock-opnames.index') }}" wire:navigate class="shrink-0" title="Kembali" />
             <div class="min-w-0">
@@ -8,10 +8,65 @@
                 <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">Catat stok nyata/fisik bulanan (otomatis terhubung ke Selisih &amp; Mutasi Stok)</p>
             </div>
         </div>
-        <flux:button href="{{ route('stock-mutations.show', $warehouse->id) }}" wire:navigate variant="outline" size="sm" icon="table-cells" class="shrink-0 whitespace-nowrap">
-            Mutasi Stok
-        </flux:button>
+        <div class="flex items-center justify-end gap-2 shrink-0 ml-auto">
+            @if ($selected_category_id)
+                @if (!$this->isCompleted)
+                    @can('stock_mutations:create')
+                        <flux:modal.trigger name="complete-opname-modal">
+                            <flux:button variant="primary" size="sm" icon="check-circle" class="whitespace-nowrap">
+                                Selesai Input
+                            </flux:button>
+                        </flux:modal.trigger>
+                    @endcan
+                @elseif ($this->isAdminUnlocked)
+                    <flux:button wire:click="lockAgain" variant="outline" size="sm" icon="lock-closed" class="whitespace-nowrap">
+                        Kunci Kembali
+                    </flux:button>
+                @endif
+            @endif
+            <flux:button href="{{ route('stock-mutations.show', $warehouse->id) }}" wire:navigate variant="outline" size="sm" icon="table-cells" class="shrink-0 whitespace-nowrap">
+                Mutasi Stok
+            </flux:button>
+        </div>
     </div>
+
+    @if ($selected_category_id && $this->isCompleted)
+        @if ($this->isAdminUnlocked)
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex gap-3 items-start">
+                    <flux:icon.lock-open class="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+                    <div>
+                        <h3 class="text-sm font-semibold text-amber-800 dark:text-amber-400">Mode Edit Admin Aktif</h3>
+                        <p class="text-sm text-amber-700 dark:text-amber-500 mt-0.5">Kunci edit telah dibuka dengan password admin. Segera kunci kembali setelah selesai mengedit.</p>
+                    </div>
+                </div>
+                <flux:button wire:click="lockAgain" variant="outline" size="sm" icon="lock-closed" class="shrink-0">
+                    Kunci Kembali
+                </flux:button>
+            </div>
+        @else
+            <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex gap-3 items-start">
+                    <flux:icon.lock-closed class="w-5 h-5 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+                    <div>
+                        <h3 class="text-sm font-semibold text-emerald-800 dark:text-emerald-400">Input Stok Fisik Selesai &amp; Terkunci</h3>
+                        <p class="text-sm text-emerald-700 dark:text-emerald-500 mt-0.5">
+                            @can('stock_opnames:bypass-lock')
+                                Data periode ini sudah dikunci. Klik Buka Kunci Edit dan masukkan password Anda untuk mengubah.
+                            @else
+                                Data periode ini sudah dikunci. Untuk mengedit, silakan hubungi admin.
+                            @endcan
+                        </p>
+                    </div>
+                </div>
+                @can('stock_opnames:bypass-lock')
+                    <flux:button wire:click="openUnlockModal" variant="outline" size="sm" icon="key" class="shrink-0">
+                        Buka Kunci Edit
+                    </flux:button>
+                @endcan
+            </div>
+        @endif
+    @endif
 
     <!-- Filter Row -->
     <div class="grid grid-cols-2 lg:flex lg:items-center gap-2.5 bg-zinc-50 dark:bg-zinc-900/60 p-3 rounded-2xl border border-zinc-200 dark:border-white/10">
@@ -42,14 +97,21 @@
                     </span>
                 </div>
                 <div class="shrink-0">
-                    <div wire:loading wire:target="matrix,month,selected_category_id" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
-                        <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
-                        <span>Menyimpan...</span>
-                    </div>
-                    <div wire:loading.remove wire:target="matrix,month,selected_category_id" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-                        <flux:icon.check-circle class="w-4 h-4" />
-                        <span class="hidden sm:inline">Tersimpan otomatis</span>
-                    </div>
+                    @if ($this->isLocked)
+                        <div class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                            <flux:icon.lock-closed class="w-3.5 h-3.5" />
+                            <span>Terkunci</span>
+                        </div>
+                    @else
+                        <div wire:loading wire:target="matrix,month,selected_category_id" class="flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs font-medium">
+                            <flux:icon.arrow-path class="w-3.5 h-3.5 animate-spin" />
+                            <span>Menyimpan...</span>
+                        </div>
+                        <div wire:loading.remove wire:target="matrix,month,selected_category_id" class="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                            <flux:icon.check-circle class="w-4 h-4" />
+                            <span class="hidden sm:inline">Tersimpan otomatis</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
@@ -108,4 +170,67 @@
             </div>
         </div>
     @endif
+
+    <!-- Modal Konfirmasi Selesai Input Stok Fisik -->
+    <flux:modal :closable="false" scroll="body" name="complete-opname-modal" class="md:w-96 !rounded-3xl">
+        <div class="space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <flux:icon.lock-closed class="w-5 h-5" />
+                </div>
+                <div>
+                    <flux:heading size="lg">Selesai Input Stok Fisik?</flux:heading>
+                    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
+                        Setelah dikunci, data stok nyata/fisik periode <strong>{{ \Carbon\Carbon::parse($month . '-01')->translatedFormat('F Y') }}</strong> tidak bisa diedit lagi kecuali dibuka dengan password admin.
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2 pt-2">
+                <flux:button wire:click="completeInput" variant="primary" icon="check-circle" class="!rounded-full w-full">
+                    Ya, Selesai &amp; Kunci
+                </flux:button>
+                <flux:modal.close>
+                    <flux:button type="button" variant="outline" class="!rounded-full w-full">Batal</flux:button>
+                </flux:modal.close>
+            </div>
+        </div>
+    </flux:modal>
+
+    @can('stock_opnames:bypass-lock')
+        <flux:modal :closable="false" scroll="body" name="unlock-opname-modal" class="md:w-96 !rounded-3xl">
+            <form wire:submit="unlockWithPassword" class="space-y-4">
+                <div>
+                    <flux:heading size="lg">Buka Kunci Edit</flux:heading>
+                    <flux:description>
+                        Masukkan password akun Anda untuk mengedit data stok fisik yang sudah dikunci.
+                    </flux:description>
+                </div>
+
+                <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
+                    <label class="flex items-center px-4 py-1.5 cursor-text" x-data="{ showPw: false }">
+                        <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-2/5 shrink-0 py-2">Password</span>
+                        <div class="flex-1 flex items-center gap-1.5">
+                            <input :type="showPw ? 'text' : 'password'" wire:model="adminPassword" placeholder="Masukkan password..." autocomplete="current-password"
+                                class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2 text-right" />
+                            <button type="button" @click.prevent="showPw = !showPw" tabindex="-1"
+                                class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 shrink-0 cursor-pointer">
+                                <flux:icon.eye x-show="!showPw" class="w-4 h-4" />
+                                <flux:icon.eye-slash x-show="showPw" x-cloak class="w-4 h-4" />
+                            </button>
+                        </div>
+                    </label>
+                    <x-error-ios name="adminPassword" />
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <flux:button type="submit" variant="primary" icon="lock-open" class="!rounded-full w-full">
+                        Buka Kunci
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button type="button" variant="outline" class="!rounded-full w-full">Batal</flux:button>
+                    </flux:modal.close>
+                </div>
+            </form>
+        </flux:modal>
+    @endcan
 </div>

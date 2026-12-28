@@ -64,6 +64,8 @@ class PermissionSeeder extends Seeder
             'order_books:bypass-lock',
             'order_books:generate',
             'productions:bypass-lock',
+            'purchases:bypass-lock',
+            'stock_opnames:bypass-lock',
             'stock_mutations:adjustment',
             'stock_mutations:read-global',
             'order_books:manage-shipments',

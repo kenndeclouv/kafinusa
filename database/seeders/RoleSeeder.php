@@ -95,10 +95,12 @@ class RoleSeeder extends Seeder
             'attendances:update',
             'attendances:delete',
             'attendances:recap',
-            // Bypass lock & generate (Buku Order & Produksi Harian)
+            // Bypass lock & generate (Buku Order, Produksi Harian, Pembelian, Stok Gudang)
             'order_books:generate',
             'order_books:bypass-lock',
             'productions:bypass-lock',
+            'purchases:bypass-lock',
+            'stock_opnames:bypass-lock',
         ]);
 
         // Kepala Admin: akses operasional penuh + bypass lock + kelola pengguna + lihat backup,

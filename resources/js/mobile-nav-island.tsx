@@ -121,11 +121,9 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
             value={active}
             onChange={handleChange}
             variant="emerald"
-            searchable
-            searchOpen={false}
-            onSearchOpenChange={handleSearchOpen}
-            tint={0.5}
-            specular
+            material="solid"
+            specular={false}
+            className="shadow-none"
         />
     );
 }
