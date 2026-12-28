@@ -190,8 +190,15 @@
                                     <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Penjualan (Gudang)</p>
                                     <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
                                 </div>
-                                <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
-                                    {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                                <div class="flex items-baseline gap-2 flex-wrap">
+                                    <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
+                                        {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                                    @if ((float) ($this->stats['sales_retur_kg'] ?? 0) > 0)
+                                        <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                                            Retur {{ number_format((float) $this->stats['sales_retur_kg'], 0, ',', '.') }} Kg
+                                        </span>
+                                    @endif
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -966,7 +973,14 @@
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
                             <div class="min-w-0 flex-1">
-                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                                <div class="flex items-center gap-1 flex-wrap">
+                                    <span class="text-sm font-bold text-zinc-900 dark:text-white leading-tight whitespace-nowrap">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</span>
+                                    @if ((float) ($this->stats['sales_retur_kg'] ?? 0) > 0)
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                            R:{{ number_format((float) $this->stats['sales_retur_kg'], 0, ',', '.') }}
+                                        </span>
+                                    @endif
+                                </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
                             </div>
                             <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
@@ -1547,6 +1561,9 @@
                         </div>
                         <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
                             {{ formatQuantity((float) $sl['total_qty']) }} pcs
+                            @if ((float) ($sl['total_retur_qty'] ?? 0) > 0)
+                                &bull; <span class="text-emerald-600 dark:text-emerald-400 font-semibold">Retur {{ number_format((float) $sl['total_retur_kg'], 0, ',', '.') }} Kg ({{ formatQuantity((float) $sl['total_retur_qty']) }} pcs)</span>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -1560,6 +1577,9 @@
                                 </div>
                                 <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
                                     {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['qty']) }} pcs
+                                    @if ((float) ($row['retur_qty'] ?? 0) > 0)
+                                        &bull; <span class="text-emerald-600 dark:text-emerald-400 font-medium">Retur {{ formatQuantity((float) $row['retur_qty']) }}</span>
+                                    @endif
                                 </div>
                             </div>
                             <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-sky-500/15 text-sky-600 dark:text-sky-400">

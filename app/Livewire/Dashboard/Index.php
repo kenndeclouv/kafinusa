@@ -110,14 +110,27 @@ class Index extends Component
         }
 
         if ($user->can('daily_sales:read') || $user->can('order_books:read')) {
-            $stats['sales_today_kg'] = \Illuminate\Support\Facades\Cache::rememberForever("stats_sales_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
-                return (float) \Illuminate\Support\Facades\DB::table('daily_sale_items')
+            $salesAgg = \Illuminate\Support\Facades\Cache::rememberForever("stats_sales_net_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+                $row = \Illuminate\Support\Facades\DB::table('daily_sale_items')
                     ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
                     ->join('items', 'items.id', '=', 'daily_sale_items.item_id')
                     ->whereBetween('daily_sales.date', [$startDate, $endDate])
-                    ->selectRaw('COALESCE(SUM(daily_sale_items.quantity * items.weight / 1000), 0) as total_kg')
-                    ->value('total_kg');
+                    ->selectRaw('
+                        COALESCE(SUM((daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) * items.weight / 1000), 0) as net_kg,
+                        COALESCE(SUM(COALESCE(daily_sale_items.return_quantity, 0) * items.weight / 1000), 0) as retur_kg,
+                        COALESCE(SUM(COALESCE(daily_sale_items.return_quantity, 0)), 0) as retur_pcs
+                    ')
+                    ->first();
+
+                return [
+                    'net_kg' => (float) ($row->net_kg ?? 0),
+                    'retur_kg' => (float) ($row->retur_kg ?? 0),
+                    'retur_pcs' => (float) ($row->retur_pcs ?? 0),
+                ];
             });
+            $stats['sales_today_kg'] = $salesAgg['net_kg'];
+            $stats['sales_retur_kg'] = $salesAgg['retur_kg'];
+            $stats['sales_retur_pcs'] = $salesAgg['retur_pcs'];
         }
 
         if ($user->can('stock_mutations:read') || $user->can('stock_mutations:read-global') || $user->can('order_books:read')) {
@@ -545,7 +558,7 @@ class Index extends Component
         [$startDate, $endDate] = $this->resolveTargetRange();
         $v = \Illuminate\Support\Facades\Cache::get('dashboard_cache_version', 1);
 
-        return \Illuminate\Support\Facades\Cache::rememberForever("dash_sales_breakdown_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
+        return \Illuminate\Support\Facades\Cache::rememberForever("dash_sales_breakdown_net_{$startDate}_{$endDate}_v{$v}", function () use ($startDate, $endDate) {
             $rows = \Illuminate\Support\Facades\DB::table('daily_sale_items')
                 ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
                 ->join('warehouses', 'warehouses.id', '=', 'daily_sales.warehouse_id')
@@ -559,8 +572,11 @@ class Index extends Component
                     markets.name as market_name,
                     items.name as item_name,
                     item_categories.name as category_name,
-                    SUM(daily_sale_items.quantity) as total_qty,
-                    SUM(daily_sale_items.quantity * items.weight / 1000) as total_kg
+                    SUM(daily_sale_items.quantity) as muat_qty,
+                    SUM(COALESCE(daily_sale_items.return_quantity, 0)) as retur_qty,
+                    SUM(daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) as total_qty,
+                    SUM((daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) * items.weight / 1000) as total_kg,
+                    SUM(COALESCE(daily_sale_items.return_quantity, 0) * items.weight / 1000) as retur_kg
                 ')
                 ->groupByRaw('DATE(daily_sales.date), warehouses.name, markets.name, items.name, item_categories.name')
                 ->orderByDesc('sale_date')
@@ -570,11 +586,16 @@ class Index extends Component
             $items = [];
             $grandKg = 0.0;
             $grandQty = 0.0;
+            $grandReturKg = 0.0;
+            $grandReturQty = 0.0;
 
             foreach ($rows as $r) {
                 $kg = (float) $r->total_kg;
                 $qty = (float) $r->total_qty;
-                if ($qty <= 0 && $kg <= 0) {
+                $muatQty = (float) $r->muat_qty;
+                $retQty = (float) $r->retur_qty;
+                $retKg = (float) $r->retur_kg;
+                if ($muatQty <= 0 && $retQty <= 0) {
                     continue;
                 }
                 $items[] = [
@@ -583,17 +604,24 @@ class Index extends Component
                     'market_name' => $r->market_name ?? '-',
                     'item_name' => $r->item_name,
                     'category_name' => $r->category_name ?? '-',
+                    'muat_qty' => $muatQty,
+                    'retur_qty' => $retQty,
+                    'retur_kg' => $retKg,
                     'qty' => $qty,
                     'kg' => $kg,
                 ];
                 $grandKg += $kg;
                 $grandQty += $qty;
+                $grandReturKg += $retKg;
+                $grandReturQty += $retQty;
             }
 
             return [
                 'items' => $items,
                 'total_kg' => round($grandKg, 2),
                 'total_qty' => round($grandQty, 2),
+                'total_retur_kg' => round($grandReturKg, 2),
+                'total_retur_qty' => round($grandReturQty, 2),
             ];
         });
     }
