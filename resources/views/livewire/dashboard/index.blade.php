@@ -193,11 +193,10 @@
                                 <div class="flex items-baseline gap-2 flex-wrap">
                                     <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                         {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
-                                    @if ((float) ($this->stats['sales_retur_kg'] ?? 0) > 0)
-                                        <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-                                            Retur {{ number_format((float) $this->stats['sales_retur_kg'], 0, ',', '.') }} Kg
-                                        </span>
-                                    @endif
+                                    @php $dRetur = (float) ($this->stats['sales_retur_kg'] ?? 0); @endphp
+                                    <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full {{ $dRetur > 0 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400' }}">
+                                        Retur {{ number_format($dRetur, 0, ',', '.') }} Kg
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -975,11 +974,10 @@
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-1 flex-wrap">
                                     <span class="text-sm font-bold text-zinc-900 dark:text-white leading-tight whitespace-nowrap">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</span>
-                                    @if ((float) ($this->stats['sales_retur_kg'] ?? 0) > 0)
-                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                            R:{{ number_format((float) $this->stats['sales_retur_kg'], 0, ',', '.') }}
-                                        </span>
-                                    @endif
+                                    @php $mRetur = (float) ($this->stats['sales_retur_kg'] ?? 0); @endphp
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none {{ $mRetur > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400' }}">
+                                        R:{{ number_format($mRetur, 0, ',', '.') }}
+                                    </span>
                                 </div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
                             </div>
