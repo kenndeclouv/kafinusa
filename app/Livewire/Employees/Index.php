@@ -29,6 +29,7 @@ class Index extends Component
     // User details
     public $has_user = false;
     public $create_user = false;
+    public $existing_user_id = null;
     public $email = '';
     public $password = '';
     public $role = '';
@@ -45,7 +46,11 @@ class Index extends Component
         ];
 
         if ($this->create_user) {
-            if ($this->editingEmployeeId && $this->has_user) {
+            if ($this->existing_user_id) {
+                $rules['existing_user_id'] = 'exists:users,id';
+                $rules['email'] = 'required|email|unique:users,email,' . $this->existing_user_id;
+                $rules['password'] = 'nullable|min:8';
+            } elseif ($this->editingEmployeeId && $this->has_user) {
                 $employee = Employee::find($this->editingEmployeeId);
                 $rules['email'] = 'required|email|unique:users,email,' . $employee->user_id;
                 $rules['password'] = 'nullable|min:8'; // optional if editing
@@ -57,6 +62,26 @@ class Index extends Component
         }
 
         return $rules;
+    }
+
+    public function updatedExistingUserId($value)
+    {
+        $this->password = '';
+        $this->resetValidation(['email', 'password', 'role']);
+
+        if (empty($value)) {
+            $this->has_user = false;
+            $this->email = '';
+            $this->role = '';
+            return;
+        }
+
+        $user = \App\Models\User::with('roles')->find($value);
+        if ($user) {
+            $this->has_user = true;
+            $this->email = $user->email;
+            $this->role = $user->roles->first()?->name ?? '';
+        }
     }
 
     public function updatedSearch()
@@ -78,10 +103,11 @@ class Index extends Component
     {
         $this->reset([
             'editingEmployeeId', 'employee_id_number', 'name', 'phone_number', 
-            'position', 'has_user', 'create_user', 'email', 'password', 'role'
+            'position', 'has_user', 'create_user', 'existing_user_id', 'email', 'password', 'role'
         ]);
         $this->status = true;
         $this->resetValidation();
+        unset($this->availableUsers);
         $this->modal('create-employee-modal')->show();
     }
 
@@ -99,6 +125,7 @@ class Index extends Component
 
         $this->has_user = false;
         $this->create_user = false;
+        $this->existing_user_id = null;
         $this->email = '';
         $this->password = '';
         $this->role = '';
@@ -106,6 +133,7 @@ class Index extends Component
         if ($employee->user) {
             $this->has_user = true;
             $this->create_user = true;
+            $this->existing_user_id = $employee->user_id;
             $this->email = $employee->user->email;
             
             $userRole = $employee->user->roles->first();
@@ -114,6 +142,7 @@ class Index extends Component
             }
         }
         
+        unset($this->availableUsers);
         $this->modal('create-employee-modal')->show();
     }
 
@@ -126,8 +155,10 @@ class Index extends Component
             $userId = $employee->user_id;
             
             if ($this->create_user) {
-                if ($this->has_user && $userId) {
-                    $user = \App\Models\User::find($userId);
+                $targetUserId = $this->existing_user_id ?: ($this->has_user ? $userId : null);
+
+                if ($targetUserId) {
+                    $user = \App\Models\User::findOrFail($targetUserId);
                     $userData = [
                         'name' => $this->name,
                         'email' => $this->email,
@@ -137,6 +168,7 @@ class Index extends Component
                     }
                     $user->update($userData);
                     $user->syncRoles([$this->role]);
+                    $userId = $user->id;
                 } else {
                     $user = \App\Models\User::create([
                         'name' => $this->name,
@@ -188,6 +220,22 @@ class Index extends Component
     public function roles()
     {
         return \Spatie\Permission\Models\Role::orderBy('name')->pluck('name', 'name')->toArray();
+    }
+
+    #[Computed]
+    public function availableUsers()
+    {
+        $usedUserIds = Employee::whereNotNull('user_id')
+            ->when($this->editingEmployeeId, fn ($q) => $q->where('id', '!=', $this->editingEmployeeId))
+            ->pluck('user_id')
+            ->all();
+
+        return \App\Models\User::query()
+            ->when(!empty($usedUserIds), fn ($q) => $q->whereNotIn('id', $usedUserIds))
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn ($u) => [$u->id => "{$u->name} ({$u->email})"])
+            ->toArray();
     }
 
     public function render()

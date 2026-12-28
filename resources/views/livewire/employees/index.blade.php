@@ -216,6 +216,22 @@
 
                         <!-- User Details Form (only visible if create_user is true) -->
                         @if ($create_user)
+                            <!-- Link Existing Account (optional) -->
+                            <label
+                                class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07]">
+                                <span
+                                    class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none flex flex-col">
+                                    <span>Akun Lama</span>
+                                    <span class="text-[10px] text-zinc-500 font-normal leading-tight">Opsional, tautkan<br>akun yg sudah ada</span>
+                                </span>
+                                <div class="flex-1 min-w-0">
+                                    <x-searchable-select wire:model.live="existing_user_id" :options="$this->availableUsers" variant="ios"
+                                        placeholder="Buat akun baru..." />
+                                </div>
+                                <div class="absolute bottom-0 right-4 left-4 h-px bg-zinc-200 dark:bg-white/10"></div>
+                            </label>
+                            <x-error-ios name="existing_user_id" />
+
                             <!-- Email -->
                             <label
                                 class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
