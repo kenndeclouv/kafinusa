@@ -124,3 +124,21 @@ Dokumen ini berisi standar dan aturan yang **wajib** diikuti oleh setiap AI Agen
 - **DILARANG KERAS** menggunakan class Tailwind **`transition-colors`**, **`transition-all`**, atau **`transition`** generik pada card, baris tabel, tombol, input, maupun container halaman (terutama di Dashboard dan halaman yang sering diakses via `wire:navigate`).
 - **Alasan:** Transisi warna/border/all menyebabkan *Flash of Unstyled Content (FOUC)* dan kedip border/background putih-ke-gelap saat perpindahan halaman SPA (`wire:navigate`) atau pergantian tema dark/light.
 - **Yang diperbolehkan:** Hanya transisi spesifik non-warna seperti `transition-transform` (mis. rotasi ikon chevron atau `active:scale-95`) dan `transition-opacity` bila benar-benar diperlukan.
+
+## 13. Standar Animasi Muncul & Hilang (Scale-First, Anti-Fade)
+- **DILARANG** membuat animasi buka/tutup elemen interaktif (popup, menu, popover, dropdown, modal, floating panel, dsb.) yang hanya mengandalkan *fade-in / fade-out* (`opacity: 0 ↔ 1` atau sekadar `scale: 0.95 ↔ 1`).
+- **Wajib Scale-First (Mekar & Menyusut Penuh):**
+  - **Saat Muncul (Open):** Elemen harus membesar halus dari titik kecil (`scale: ~0.05` → `1`) dari titik jangkarnya (`transform-origin` yang sesuai) menggunakan kurva *spring* yang organik, tanpa efek *fade* yang lambat.
+  - **Saat Hilang (Close):** Elemen harus **mengecil penuh dulu sampai sangat kecil (`scale: ~0.04`) baru benar-benar hilang** — jaga `opacity` tetap solid selama proses penyusutan dan hanya transisikan ke `0` di akhir (~50ms terakhir) setelah bentuknya sudah sekecil titik.
+- **Prinsip Micro-Animation Konsisten:**
+  - Untuk interaksi tekan/drag pada bar/container (seperti bottom navigation), terapkan animasi membesar secara menyeluruh pada **container/bar & indikator aktif**, bukan membesarkan ikon per item secara terpisah agar visual tetap rapi dan tidak berlebihan.
+  - Selalu gunakan properti GPU (`transform`, `opacity`, `will-change: transform`) agar tetap mulus 60/120fps tanpa membebani CPU/WebGL di perangkat *mobile*.
+
+## 13. Standar Animasi Muncul & Hilang (Scale-First, Anti-Fade)
+- **DILARANG** membuat animasi buka/tutup elemen interaktif (popup, menu, popover, dropdown, modal, floating panel, dsb.) yang hanya mengandalkan *fade-in / fade-out* (`opacity: 0 ↔ 1` atau sekadar `scale: 0.95 ↔ 1`).
+- **Wajib Scale-First (Mekar & Menyusut Penuh):**
+  - **Saat Muncul (Open):** Elemen harus membesar halus dari titik kecil (`scale: ~0.05` → `1`) dari titik jangkarnya (`transform-origin` yang sesuai) menggunakan kurva *spring* yang organik, tanpa efek *fade* yang lambat.
+  - **Saat Hilang (Close):** Elemen harus **mengecil penuh dulu sampai sangat kecil (`scale: ~0.04`) baru benar-benar hilang** — jaga `opacity` tetap solid selama proses penyusutan dan hanya transisikan ke `0` di akhir (~50ms terakhir) setelah bentuknya sudah sekecil titik.
+- **Prinsip Micro-Animation Konsisten:**
+  - Untuk interaksi tekan/drag pada bar/container (seperti bottom navigation), terapkan animasi membesar secara menyeluruh pada **container/bar & indikator aktif**, bukan membesarkan ikon per item secara terpisah agar visual tetap rapi dan tidak berlebihan.
+  - Selalu gunakan properti GPU (`transform`, `opacity`, `will-change: transform`) agar tetap mulus 60/120fps tanpa membebani CPU/WebGL di perangkat *mobile*.

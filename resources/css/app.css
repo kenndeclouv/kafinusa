@@ -213,6 +213,42 @@ input:-webkit-autofill:active {
     z-index: 30;
 }
 
+/* Scale-first, anti-fade sheet pop animation (AGENTS.md §13) */
+@keyframes sheet-scale-in {
+    0% {
+        transform: translate3d(0, 26px, 0) scale(0.05);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+    }
+}
+@keyframes sheet-scale-out {
+    0% {
+        transform: translate3d(0, 0, 0) scale(1);
+        opacity: 1;
+    }
+    80% {
+        transform: translate3d(0, 22px, 0) scale(0.06);
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(0, 26px, 0) scale(0.04);
+        opacity: 0;
+    }
+}
+.animate-sheet-in {
+    transform-origin: 50% 100%;
+    animation: sheet-scale-in 320ms cubic-bezier(0.34, 1.36, 0.64, 1) forwards;
+    will-change: transform, opacity;
+}
+.animate-sheet-out {
+    transform-origin: 50% 100%;
+    animation: sheet-scale-out 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    will-change: transform, opacity;
+}
+
 @media print {
 
     /* Hide UI elements not meant for printing */

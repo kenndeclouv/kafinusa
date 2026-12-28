@@ -1,4 +1,4 @@
-import './mobile-nav-island';
+import './mobile-nav';
 
 ['pointerdown'].forEach(evt => {
     document.addEventListener(evt, (e) => {
