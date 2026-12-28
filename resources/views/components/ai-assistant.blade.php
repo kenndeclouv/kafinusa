@@ -1,5 +1,6 @@
 <div x-data="{
         open: localStorage.getItem('ai_open') === 'true',
+        _savedScrollTop: 0,
         scrollToBottom() {
             this.$nextTick(() => {
                 const el = this.$refs.messages;
@@ -10,6 +11,16 @@
     x-init="
         $watch('open', v => { localStorage.setItem('ai_open', v); if (v) scrollToBottom(); });
         if (open) scrollToBottom();
+        document.addEventListener('livewire:navigating', () => {
+            if ($refs.messages) _savedScrollTop = $refs.messages.scrollTop;
+        });
+        document.addEventListener('livewire:navigated', () => {
+            requestAnimationFrame(() => {
+                if ($refs.messages && _savedScrollTop > 0) {
+                    $refs.messages.scrollTop = _savedScrollTop;
+                }
+            });
+        });
     "
     x-on:ai-replied.window="scrollToBottom()">
 
@@ -101,7 +112,8 @@
                         @if($m['role'] === 'user')
                             <div class="max-w-[85%] px-3 py-2 rounded-2xl text-xs leading-relaxed whitespace-pre-wrap bg-emerald-600 text-white rounded-br-sm">{{ $m['text'] }}</div>
                         @else
-                            <div class="max-w-[90%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-xs leading-relaxed bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:space-y-1 [&_ol]:my-1.5 [&_strong]:font-bold [&_strong]:text-zinc-950 dark:[&_strong]:text-white [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_code]:font-mono [&_code]:text-[11px]">
+                            <div @click="const a = $event.target.closest('a[href^=&quot;/&quot;]'); if (a) { $event.preventDefault(); Livewire.navigate(a.getAttribute('href')); }"
+                                class="max-w-[90%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-xs leading-relaxed bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:space-y-1 [&_ul]:my-1.5 [&_ol]:list-decimal [&_ol]:pl-4 [&_ol]:space-y-1 [&_ol]:my-1.5 [&_strong]:font-bold [&_strong]:text-zinc-950 dark:[&_strong]:text-white [&_a]:text-emerald-600 dark:[&_a]:text-emerald-400 [&_a]:underline [&_a]:font-medium [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-black/10 dark:[&_code]:bg-white/10 [&_code]:font-mono [&_code]:text-[11px]">
                                 {!! \Illuminate\Support\Str::markdown($m['text'], ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}
                             </div>
                         @endif

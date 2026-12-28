@@ -366,7 +366,9 @@
     <livewire:account-switcher />
 
     @if(config('services.gemini.enabled') && auth()->user()?->can('ai_assistant:use'))
-        <livewire:ai-assistant />
+        @persist('ai-assistant')
+            <livewire:ai-assistant />
+        @endpersist
     @endif
 
     @fluxScripts
