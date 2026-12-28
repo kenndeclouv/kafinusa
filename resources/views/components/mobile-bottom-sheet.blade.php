@@ -5,7 +5,7 @@
     <div x-show="open" x-transition:enter="transition-opacity ease-out duration-300" x-transition:enter-start="opacity-0"
         x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-in duration-300"
         x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" @click="open = false"
-        class="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-[2px]"></div>
+        class="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-md"></div>
 
     <!-- Floating Context Menu (iOS Style) -->
     <div x-show="open" x-transition:enter="transition-all ease-out duration-300 transform"
