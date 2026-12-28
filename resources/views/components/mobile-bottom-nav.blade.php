@@ -247,16 +247,18 @@
         ></div>
 
         <div class="relative z-[101] w-full flex flex-col items-center">
-            {{-- Upward Sheet Menu: Database --}}
-            @if (!empty($databaseGroups))
-                <div class="mb-3 flex justify-center w-full pointer-events-none">
-                    <div
-                        x-show="openMenu === 'database'"
-                        x-cloak
-                        x-transition:enter="animate-sheet-in"
-                        x-transition:leave="animate-sheet-out"
-                        class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/90 dark:bg-zinc-900/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_20px_56px_rgba(0,0,0,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.68)] select-none"
-                    >
+            {{-- Shared Zero-Height Anchor above Tab Bar so Database & Lainnya never push each other --}}
+            <div class="relative w-full h-0 mb-3 pointer-events-none">
+                {{-- Upward Sheet Menu: Database --}}
+                @if (!empty($databaseGroups))
+                    <div class="absolute bottom-0 inset-x-0 flex justify-center pointer-events-none">
+                        <div
+                            x-show="openMenu === 'database'"
+                            x-cloak
+                            x-transition:enter="animate-sheet-in"
+                            x-transition:leave="animate-sheet-out"
+                            class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/90 dark:bg-zinc-900/90 backdrop-blur-2xl border border-black/[0.08] dark:border-white/[0.12] shadow-[0_20px_56px_rgba(0,0,0,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.68)] select-none"
+                        >
                         <div class="max-h-[68dvh] overflow-y-auto overscroll-contain p-2">
                             @foreach ($databaseGroups as $gIdx => $group)
                                 @if ($gIdx > 0)
@@ -287,7 +289,7 @@
             @endif
 
             {{-- Upward Sheet Menu: Lainnya --}}
-            <div class="mb-3 flex justify-center w-full pointer-events-none">
+            <div class="absolute bottom-0 inset-x-0 flex justify-center pointer-events-none">
                 <div
                     x-show="openMenu === 'more'"
                     x-cloak
@@ -349,6 +351,7 @@
                         @endforeach
                     </div>
                 </div>
+            </div>
             </div>
 
             {{-- Floating iOS 26 Tab Bar (Pure Blade + Alpine Spring Physics) --}}

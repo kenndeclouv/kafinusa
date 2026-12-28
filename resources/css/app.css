@@ -216,7 +216,7 @@ input:-webkit-autofill:active {
 /* Scale-first, anti-fade sheet pop animation (AGENTS.md §13) */
 @keyframes sheet-scale-in {
     0% {
-        transform: translate3d(0, 26px, 0) scale(0.05);
+        transform: translate3d(0, 28px, 0) scale(0.05);
         opacity: 1;
     }
     100% {
@@ -229,23 +229,23 @@ input:-webkit-autofill:active {
         transform: translate3d(0, 0, 0) scale(1);
         opacity: 1;
     }
-    80% {
-        transform: translate3d(0, 22px, 0) scale(0.06);
+    86% {
+        transform: translate3d(0, 24px, 0) scale(0.05);
         opacity: 1;
     }
     100% {
-        transform: translate3d(0, 26px, 0) scale(0.04);
+        transform: translate3d(0, 28px, 0) scale(0.03);
         opacity: 0;
     }
 }
 .animate-sheet-in {
     transform-origin: 50% 100%;
-    animation: sheet-scale-in 320ms cubic-bezier(0.34, 1.36, 0.64, 1) forwards;
+    animation: sheet-scale-in 460ms cubic-bezier(0.22, 1.16, 0.36, 1) forwards;
     will-change: transform, opacity;
 }
 .animate-sheet-out {
     transform-origin: 50% 100%;
-    animation: sheet-scale-out 240ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    animation: sheet-scale-out 360ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
     will-change: transform, opacity;
 }
 
