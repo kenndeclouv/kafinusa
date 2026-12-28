@@ -232,18 +232,12 @@
             </filter>
         </svg>
 
-        {{-- Backdrop lembut saat menu terbuka --}}
+        {{-- Backdrop transparan untuk tap-outside tanpa meredupkan layar --}}
         <div
             x-show="openMenu !== null"
             x-cloak
-            x-transition:enter="transition-opacity duration-150"
-            x-transition:enter-start="opacity-0"
-            x-transition:enter-end="opacity-100"
-            x-transition:leave="transition-opacity duration-150"
-            x-transition:leave-start="opacity-100"
-            x-transition:leave-end="opacity-0"
             @click="openMenu = null"
-            class="fixed inset-0 z-[90] bg-black/15 dark:bg-black/40 pointer-events-auto"
+            class="fixed inset-0 z-[90] bg-transparent pointer-events-auto"
         ></div>
 
         <div class="relative z-[101] w-full flex flex-col items-center">
