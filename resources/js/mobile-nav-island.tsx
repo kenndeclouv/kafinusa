@@ -339,15 +339,38 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
                 </div>
             )}
 
-            <LiquidGlassTabBar
-                tabs={tabs}
-                value={displayActive}
-                onChange={handleChange}
-                variant="emerald"
-                material="solid"
-                specular={false}
-                className="shadow-none"
-            />
+            <div
+                onClick={(e) => {
+                    const tabBtn = (e.target as HTMLElement).closest('[role="tab"]');
+                    if (!tabBtn) return;
+                    const allTabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
+                    const idx = allTabs.indexOf(tabBtn);
+                    const clicked = payload.items[idx];
+                    if (!clicked) return;
+
+                    // Re-tapping the already-active Database or Lainnya tab won't trigger
+                    // GlassSegments' onSelectedChange, so toggle the upward menu here directly.
+                    if (clicked.value === displayActive) {
+                        if (clicked.value === 'database') {
+                            setMoreOpen(false);
+                            setDbOpen((prev) => !prev);
+                        } else if (clicked.value === 'more') {
+                            setDbOpen(false);
+                            setMoreOpen((prev) => !prev);
+                        }
+                    }
+                }}
+            >
+                <LiquidGlassTabBar
+                    tabs={tabs}
+                    value={displayActive}
+                    onChange={handleChange}
+                    variant="emerald"
+                    material="solid"
+                    specular={false}
+                    className="shadow-none"
+                />
+            </div>
         </div>
     );
 }
