@@ -268,7 +268,7 @@
             $todayStr = now()->toDateString();
         @endphp
         <div class="print-matrix-wrap rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden shadow-xs">
-            <div class="print-matrix-scroll overflow-x-auto">
+            <div class="print-matrix-scroll sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
                 <table class="print-matrix-table w-full text-xs border-collapse">
                     <thead>
                         <tr class="bg-zinc-100/90 dark:bg-white/[0.04] border-b border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300">

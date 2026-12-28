@@ -101,7 +101,7 @@
             $canEditPrice = auth()->user()?->can('competitor_prices:update');
         @endphp
         <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-xs w-full">
-            <div class="overflow-x-auto">
+            <div class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
                 <table class="w-full text-xs border-collapse">
                     <thead>
                         <tr class="bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">

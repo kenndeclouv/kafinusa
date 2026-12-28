@@ -175,6 +175,44 @@ input:-webkit-autofill:active {
     }
 }
 
+/* iOS Safari-safe sticky headers, footers, and first column for matrix/spreadsheet tables */
+.sticky-matrix {
+    -webkit-overflow-scrolling: touch;
+}
+.sticky-matrix table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.sticky-matrix thead th {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background-color: var(--color-zinc-100);
+}
+.dark .sticky-matrix thead th {
+    background-color: var(--color-zinc-800);
+}
+.sticky-matrix thead th:first-child {
+    left: 0;
+    z-index: 30;
+}
+.sticky-matrix tfoot td,
+.sticky-matrix tfoot th {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    background-color: var(--color-zinc-100);
+}
+.dark .sticky-matrix tfoot td,
+.dark .sticky-matrix tfoot th {
+    background-color: var(--color-zinc-800);
+}
+.sticky-matrix tfoot td:first-child,
+.sticky-matrix tfoot th:first-child {
+    left: 0;
+    z-index: 30;
+}
+
 @media print {
 
     /* Hide UI elements not meant for printing */

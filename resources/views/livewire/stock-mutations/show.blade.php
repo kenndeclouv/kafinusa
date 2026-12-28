@@ -191,7 +191,7 @@
                     @endif
                 </div>
                 @foreach (['matrix_in', 'matrix_out', 'matrix_book', 'matrix_opname', 'matrix_diff'] as $modeKey)
-                    <div x-show="mode === '{{ $modeKey }}'" @if($modeKey !== $monthlyMode) style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="overflow-x-auto max-h-[650px] relative">
+                    <div x-show="mode === '{{ $modeKey }}'" @if($modeKey !== $monthlyMode) style="display: none; contain: layout paint;" @else style="contain: layout paint;" @endif class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
                         <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
                             <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
                                 <tr>

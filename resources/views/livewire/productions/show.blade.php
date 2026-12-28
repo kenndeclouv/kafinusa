@@ -169,7 +169,7 @@
                     </div>
                 </div>
                 
-                <div class="overflow-x-auto max-h-[650px] relative">
+                <div class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
                     <table class="w-full text-sm text-left">
                         <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20 shadow-xs">
                             <tr>

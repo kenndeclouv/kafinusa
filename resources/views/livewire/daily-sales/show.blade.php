@@ -89,7 +89,7 @@
             </div>
 
             {{-- MODE 1 (DEFAULT): Item atas ke bawah (rows), Pasar kiri ke kanan (columns) --}}
-            <div x-show="layout === 'item_rows'" class="overflow-x-auto max-h-[650px] relative" style="contain: layout paint;">
+            <div x-show="layout === 'item_rows'" class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative" style="contain: layout paint;">
                 <table class="w-auto text-xs text-left border-r border-zinc-200 dark:border-zinc-700/60">
                     <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
                         <tr>
@@ -182,7 +182,7 @@
             </div>
 
             {{-- MODE 2: Pasar atas ke bawah (rows), Item kiri ke kanan (columns) --}}
-            <div x-show="layout === 'market_rows'" style="display: none; contain: layout paint;" class="overflow-x-auto max-h-[650px] relative">
+            <div x-show="layout === 'market_rows'" style="display: none; contain: layout paint;" class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
                 <table class="w-full text-sm text-left">
                     <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
                         <tr>
