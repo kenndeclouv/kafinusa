@@ -584,6 +584,7 @@ class Index extends Component
                 ->get();
 
             $items = [];
+            $byWarehouseRetur = [];
             $grandKg = 0.0;
             $grandQty = 0.0;
             $grandReturKg = 0.0;
@@ -610,14 +611,26 @@ class Index extends Component
                     'qty' => $qty,
                     'kg' => $kg,
                 ];
+                if ($retQty > 0 || $retKg > 0) {
+                    $wh = (string) $r->warehouse_name;
+                    if (!isset($byWarehouseRetur[$wh])) {
+                        $byWarehouseRetur[$wh] = ['warehouse_name' => $wh, 'qty' => 0.0, 'kg' => 0.0];
+                    }
+                    $byWarehouseRetur[$wh]['qty'] += $retQty;
+                    $byWarehouseRetur[$wh]['kg'] += $retKg;
+                }
                 $grandKg += $kg;
                 $grandQty += $qty;
                 $grandReturKg += $retKg;
                 $grandReturQty += $retQty;
             }
 
+            $byWarehouseRetur = array_values($byWarehouseRetur);
+            usort($byWarehouseRetur, fn ($a, $b) => $b['kg'] <=> $a['kg']);
+
             return [
                 'items' => $items,
+                'by_warehouse_retur' => $byWarehouseRetur,
                 'total_kg' => round($grandKg, 2),
                 'total_qty' => round($grandQty, 2),
                 'total_retur_kg' => round($grandReturKg, 2),

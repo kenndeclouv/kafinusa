@@ -193,9 +193,32 @@
                                 <div class="flex items-baseline gap-2 flex-wrap">
                                     <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
                                         {{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
-                                    @php $dRetur = (float) ($this->stats['sales_retur_kg'] ?? 0); @endphp
-                                    <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full {{ $dRetur > 0 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400' }}">
-                                        Retur {{ number_format($dRetur, 0, ',', '.') }} Kg
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Stat 5b: Total Retur (Semua Gudang) -->
+                    <div
+                        x-on:click="$flux.modal('retur-breakdown-modal').show()"
+                        role="button"
+                        tabindex="0"
+                        x-on:keydown.enter="$flux.modal('retur-breakdown-modal').show()"
+                        class="lg:col-span-3 bg-white dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-6 shadow-sm cursor-pointer hover:border-emerald-500/50 dark:hover:border-emerald-400/50 group">
+                        <div class="flex items-center gap-4">
+                            <div class="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-3 rounded-xl">
+                                <flux:icon.arrow-uturn-left class="w-6 h-6" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Total Retur</p>
+                                    <span class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 opacity-80 group-hover:opacity-100 whitespace-nowrap">Detail ›</span>
+                                </div>
+                                <div class="flex items-baseline gap-2 flex-wrap">
+                                    <h3 class="text-2xl font-bold text-zinc-900 dark:text-white">
+                                        {{ number_format((float) ($this->stats['sales_retur_kg'] ?? 0), 0, ',', '.') }} Kg</h3>
+                                    <span class="text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                                        ({{ formatQuantity((float) ($this->stats['sales_retur_pcs'] ?? 0)) }} pcs)
                                     </span>
                                 </div>
                             </div>
@@ -972,14 +995,18 @@
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
                             <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-1 flex-wrap">
-                                    <span class="text-sm font-bold text-zinc-900 dark:text-white leading-tight whitespace-nowrap">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</span>
-                                    @php $mRetur = (float) ($this->stats['sales_retur_kg'] ?? 0); @endphp
-                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none {{ $mRetur > 0 ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-zinc-500/15 text-zinc-500 dark:text-zinc-400' }}">
-                                        R:{{ number_format($mRetur, 0, ',', '.') }}
-                                    </span>
-                                </div>
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight whitespace-nowrap">{{ number_format((float) ($this->stats['sales_today_kg'] ?? 0), 0, ',', '.') }} Kg</div>
                                 <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Penjualan</div>
+                            </div>
+                            <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        </button>
+                        <button type="button" x-on:click="$flux.modal('retur-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
+                            <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <flux:icon.arrow-uturn-left class="w-4 h-4" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 leading-tight whitespace-nowrap">{{ number_format((float) ($this->stats['sales_retur_kg'] ?? 0), 0, ',', '.') }} Kg</div>
+                                <div class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">Total Retur</div>
                             </div>
                             <flux:icon.chevron-right class="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                         </button>
@@ -1344,6 +1371,74 @@
                 </div>
             </div>
         </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
     @endcan
 
     @canany(['stock_mutations:read', 'stock_mutations:read-global', 'order_books:read'])
@@ -1402,6 +1497,74 @@
                 </div>
 
                 <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
+                    </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
                     </flux:modal.close>
@@ -1479,6 +1642,74 @@
                 </div>
             </div>
         </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
     @endcanany
 
     @canany(['stock_mutations:read', 'order_books:read'])
@@ -1530,6 +1761,74 @@
                 <div class="pt-1 flex items-center justify-between gap-2">
                     <flux:button href="{{ route('purchases.index') }}" wire:navigate variant="outline" size="sm">
                         Buka Pembelian
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
                     </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
@@ -1594,6 +1893,74 @@
                 <div class="pt-1 flex items-center justify-between gap-2">
                     <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
                         Buka Penjualan
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
                     </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
@@ -1698,6 +2065,74 @@
                 </div>
             </div>
         </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
+                    </flux:button>
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
     @endcanany
 
     {{-- Modal Preview Item per Pasar (dari Target Pasar) --}}
@@ -1786,6 +2221,74 @@
                 </div>
 
                 <div class="pt-1 flex justify-end">
+                    <flux:modal.close>
+                        <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
+                    </flux:modal.close>
+                </div>
+            </div>
+        </flux:modal>
+
+        <!-- Detail Total Retur (Semua Gudang) Modal -->
+        @php $returItems = array_values(array_filter($sl['items'], fn ($r) => (float) ($r['retur_qty'] ?? 0) > 0)); @endphp
+        <flux:modal :closable="false" scroll="body" name="retur-breakdown-modal" class="md:max-w-lg !rounded-3xl">
+            <div class="space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <flux:heading size="lg">Detail Total Retur</flux:heading>
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {{ $slRangeLabel }} &bull; Barang tidak terkirim / kembali ke gudang
+                        </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                            {{ number_format((float) ($sl['total_retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                            {{ formatQuantity((float) ($sl['total_retur_qty'] ?? 0)) }} pcs
+                        </div>
+                    </div>
+                </div>
+
+                @if (!empty($sl['by_warehouse_retur']))
+                    <div class="grid grid-cols-2 gap-2">
+                        @foreach ($sl['by_warehouse_retur'] as $whRet)
+                            <div class="px-3 py-2 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06]">
+                                <div class="text-[11px] font-medium text-zinc-600 dark:text-zinc-300 truncate">{{ $whRet['warehouse_name'] }}</div>
+                                <div class="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                                    {{ number_format((float) $whRet['kg'], 0, ',', '.') }} Kg
+                                    <span class="text-[11px] font-normal text-zinc-500">({{ formatQuantity((float) $whRet['qty']) }} pcs)</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                <div class="space-y-2 max-h-[48vh] overflow-y-auto pr-0.5">
+                    @forelse($returItems as $row)
+                        <div class="px-3.5 py-2.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white truncate">
+                                    {{ $row['category_name'] }} &bull; {{ $row['item_name'] }}
+                                </div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                    {{ $row['date_label'] }} &bull; {{ $row['warehouse_name'] }} &bull; {{ $row['market_name'] }} &bull; {{ formatQuantity((float) $row['retur_qty']) }} pcs
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold font-mono shrink-0 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                {{ number_format((float) ($row['retur_kg'] ?? 0), 0, ',', '.') }} Kg
+                            </span>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                            Belum ada data retur pada periode ini.
+                        </div>
+                    @endforelse
+                </div>
+
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <flux:button href="{{ route('daily-sales.global') }}" wire:navigate variant="outline" size="sm">
+                        Buka Rekap Retur
+                    </flux:button>
                     <flux:modal.close>
                         <flux:button variant="filled" class="w-full sm:w-auto">Tutup</flux:button>
                     </flux:modal.close>
