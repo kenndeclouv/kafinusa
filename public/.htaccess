@@ -1,3 +1,14 @@
+<IfModule mod_headers.c>
+    # Cache immutable hashed Vite build assets (JS, CSS, Fonts) for 1 year
+    <FilesMatch "\.(js|css|woff2|woff|svg|png|jpg|jpeg|webp)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

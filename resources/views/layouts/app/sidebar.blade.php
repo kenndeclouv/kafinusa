@@ -8,7 +8,7 @@
 <body class="min-h-screen bg-white dark:bg-zinc-800 overflow-x-clip">
     <flux:sidebar sticky collapsible class="bg-zinc-200 border-r border-zinc-300 dark:border-zinc-700 dark:bg-zinc-900 max-lg:hidden">
         <flux:sidebar.header>
-            <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate.hover />
+            <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate.hover.hover />
             <flux:sidebar.collapse
                 class="in-data-flux-sidebar-on-desktop:not-in-data-flux-sidebar-collapsed-desktop:-mr-2" />
         </flux:sidebar.header>
@@ -24,7 +24,7 @@
             </div>
 
             <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')"
-                wire:navigate.hover>
+                wire:navigate.hover.hover>
                 {{ __('Beranda') }}
             </flux:sidebar.item>
 
@@ -32,28 +32,28 @@
 
             @canany(['order_books:read', 'order_books:read-self'])
                 <flux:sidebar.item icon="book-open" :href="route('order-books.index')"
-                    :current="request()->routeIs('order-books.*')" wire:navigate.hover>
+                    :current="request()->routeIs('order-books.*')" wire:navigate.hover.hover>
                     {{ __('Buku Order') }}
                 </flux:sidebar.item>
             @endcanany
 
             @can('attendances:self')
                 <flux:sidebar.item icon="finger-print" :href="route('attendances.me')"
-                    :current="request()->routeIs('attendances.me')" wire:navigate.hover>
+                    :current="request()->routeIs('attendances.me')" wire:navigate.hover.hover>
                     {{ __('Absen Saya') }}
                 </flux:sidebar.item>
             @endcan
 
             @can('attendances:read')
                 <flux:sidebar.item icon="clock" :href="route('attendances.index')"
-                    :current="request()->routeIs('attendances.index')" wire:navigate.hover>
+                    :current="request()->routeIs('attendances.index')" wire:navigate.hover.hover>
                     {{ __('Absensi Karyawan') }}
                 </flux:sidebar.item>
             @endcan
 
             @can('sales_schedules:read')
                 <flux:sidebar.item icon="calendar-days" :href="route('sales-schedules.index')"
-                    :current="request()->routeIs('sales-schedules.*')" wire:navigate.hover>
+                    :current="request()->routeIs('sales-schedules.*')" wire:navigate.hover.hover>
                     {{ __('Jadwal Mingguan') }}
                 </flux:sidebar.item>
             @endcan
@@ -66,35 +66,35 @@
 
             @canany(['stock_mutations:read', 'stock_mutations:read-self'])
                 <flux:sidebar.item icon="clipboard-document-list" :href="route('stock-mutations.index')"
-                    :current="request()->routeIs('stock-mutations.*')" wire:navigate.hover>
+                    :current="request()->routeIs('stock-mutations.*')" wire:navigate.hover.hover>
                     {{ __('Mutasi Stok') }}
                 </flux:sidebar.item>
             @endcanany
 
             @can('stock_mutations:read')
                 <flux:sidebar.item icon="shopping-cart" :href="route('purchases.index')"
-                    :current="request()->routeIs('purchases.*')" wire:navigate.hover>
+                    :current="request()->routeIs('purchases.*')" wire:navigate.hover.hover>
                     {{ __('Pembelian Harian') }}
                 </flux:sidebar.item>
             @endcan
 
             @can('productions:read')
                 <flux:sidebar.item icon="wrench-screwdriver" :href="route('productions.index')"
-                    :current="request()->routeIs('productions.*')" wire:navigate.hover>
+                    :current="request()->routeIs('productions.*')" wire:navigate.hover.hover>
                     {{ __('Produksi Harian') }}
                 </flux:sidebar.item>
             @endcan
 
             @can('daily_sales:read')
                 <flux:sidebar.item icon="truck" :href="route('daily-sales.index')"
-                    :current="request()->routeIs('daily-sales.*')" wire:navigate.hover>
+                    :current="request()->routeIs('daily-sales.*')" wire:navigate.hover.hover>
                     {{ __('Penjualan Harian') }}
                 </flux:sidebar.item>
             @endcan
 
             @can('stock_mutations:read')
                 <flux:sidebar.item icon="clipboard-document-check" :href="route('stock-opnames.index')"
-                    :current="request()->routeIs('stock-opnames.*')" wire:navigate.hover>
+                    :current="request()->routeIs('stock-opnames.*')" wire:navigate.hover.hover>
                     {{ __('Stok Gudang') }}
                 </flux:sidebar.item>
             @endcan
@@ -103,13 +103,13 @@
                 <flux:sidebar.group expandable :expanded="request()->routeIs('petis.*')" icon="fire" :heading="__('Produksi Petis')">
                     @canany(['petis_raw_materials:read', 'petis_productions:read'])
                         <flux:sidebar.item icon="cube" :href="route('petis.raw-materials.index')"
-                            :current="request()->routeIs('petis.raw-materials.*')" wire:navigate.hover>
+                            :current="request()->routeIs('petis.raw-materials.*')" wire:navigate.hover.hover>
                             {{ __('Bahan Baku') }}
                         </flux:sidebar.item>
                     @endcanany
                     @canany(['petis_cookings:read', 'petis_productions:read'])
                         <flux:sidebar.item icon="fire" :href="route('petis.cookings.index')"
-                            :current="request()->routeIs('petis.cookings.*')" wire:navigate.hover>
+                            :current="request()->routeIs('petis.cookings.*')" wire:navigate.hover.hover>
                             {{ __('Proses Masakan') }}
                         </flux:sidebar.item>
                     @endcanany
@@ -128,53 +128,53 @@
                     icon="circle-stack" :heading="__('Database')">
                     @can('markets:read')
                         <flux:sidebar.item icon="building-storefront" :href="route('markets.index')"
-                            :current="request()->routeIs('markets.*')" wire:navigate.hover>
+                            :current="request()->routeIs('markets.*')" wire:navigate.hover.hover>
                             {{ __('Pasar') }}
                         </flux:sidebar.item>
                         <flux:sidebar.item icon="chart-bar" :href="route('market-targets.index')"
-                            :current="request()->routeIs('market-targets.*')" wire:navigate.hover>
+                            :current="request()->routeIs('market-targets.*')" wire:navigate.hover.hover>
                             {{ __('Target Pasar') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('customers:read')
                         <flux:sidebar.item icon="user-group" :href="route('customers.index')"
-                            :current="request()->routeIs('customers.*')" wire:navigate.hover>
+                            :current="request()->routeIs('customers.*')" wire:navigate.hover.hover>
                             {{ __('Pelanggan') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('warehouses:read')
                         <flux:sidebar.item icon="building-office" :href="route('warehouses.index')"
-                            :current="request()->routeIs('warehouses.*')" wire:navigate.hover>
+                            :current="request()->routeIs('warehouses.*')" wire:navigate.hover.hover>
                             {{ __('Gudang') }}
                         </flux:sidebar.item>
                     @endcan
                     @canany(['warehouses:read', 'petis_cookers:read'])
                         <flux:sidebar.item icon="user-group" :href="route('teams.index')"
-                            :current="request()->routeIs('teams.*')" wire:navigate.hover>
+                            :current="request()->routeIs('teams.*')" wire:navigate.hover.hover>
                             {{ __('Master Tim & Koki') }}
                         </flux:sidebar.item>
                     @endcanany
                     @can('employees:read')
                         <flux:sidebar.item icon="identification" :href="route('employees.index')"
-                            :current="request()->routeIs('employees.*')" wire:navigate.hover>
+                            :current="request()->routeIs('employees.*')" wire:navigate.hover.hover>
                             {{ __('Pegawai') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('items:read')
                         <flux:sidebar.item icon="cube" :href="route('items.index')"
-                            :current="request()->routeIs('items.*')" wire:navigate.hover>
+                            :current="request()->routeIs('items.*')" wire:navigate.hover.hover>
                             {{ __('Barang') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('customer_categories:read')
                         <flux:sidebar.item icon="users" :href="route('customer-categories.index')"
-                            :current="request()->routeIs('customer-categories.*')" wire:navigate.hover>
+                            :current="request()->routeIs('customer-categories.*')" wire:navigate.hover.hover>
                             {{ __('Kategori Pelanggan') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('item_categories:read')
                         <flux:sidebar.item icon="tag" :href="route('item-categories.index')"
-                            :current="request()->routeIs('item-categories.*')" wire:navigate.hover>
+                            :current="request()->routeIs('item-categories.*')" wire:navigate.hover.hover>
                             {{ __('Kategori Barang') }}
                         </flux:sidebar.item>
                     @endcan
@@ -187,20 +187,20 @@
                     icon="shield-check" :heading="__('Hak Akses')">
                     @can('users:read')
                         <flux:sidebar.item icon="users" :href="route('users.index')"
-                            :current="request()->routeIs('users.index')" wire:navigate>
+                            :current="request()->routeIs('users.index')" wire:navigate.hover>
                             {{ __('Pengguna') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('roles:read')
                         <flux:sidebar.item icon="key" :href="route('roles.index')"
-                            :current="request()->routeIs('roles.index')" wire:navigate>
+                            :current="request()->routeIs('roles.index')" wire:navigate.hover>
                             {{ __('Peran') }}
                         </flux:sidebar.item>
                     @endcan
                     @if (env('ONESIGNAL_APP_ID'))
                         @can('notifications:send')
                             <flux:sidebar.item icon="paper-airplane" :href="route('notifications.index')"
-                                :current="request()->routeIs('notifications.index')" wire:navigate>
+                                :current="request()->routeIs('notifications.index')" wire:navigate.hover>
                                 {{ __('Kirim Notifikasi') }}
                             </flux:sidebar.item>
                         @endcan
@@ -213,31 +213,31 @@
                     :heading="__('Laporan')">
                     @can('competitor_prices:read')
                         <flux:sidebar.item icon="scale" :href="route('competitor-prices.index')"
-                            :current="request()->routeIs('competitor-prices.*')" wire:navigate.hover>
+                            :current="request()->routeIs('competitor-prices.*')" wire:navigate.hover.hover>
                             {{ __('Harga Kompetitor') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('reports:daily-recap')
                         <flux:sidebar.item icon="document-text" :href="route('reports.daily-recap')"
-                            :current="request()->routeIs('reports.daily-recap')" wire:navigate.hover>
+                            :current="request()->routeIs('reports.daily-recap')" wire:navigate.hover.hover>
                             {{ __('Rekap Penjualan') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('reports:stock-circulation')
                         <flux:sidebar.item icon="clipboard-document-list" :href="route('reports.stock-circulation')"
-                            :current="request()->routeIs('reports.stock-circulation')" wire:navigate.hover>
+                            :current="request()->routeIs('reports.stock-circulation')" wire:navigate.hover.hover>
                             {{ __('Sirkulasi Stok') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('reports:daily-production')
                         <flux:sidebar.item icon="clipboard-document-check" :href="route('reports.daily-production')"
-                            :current="request()->routeIs('reports.daily-production')" wire:navigate.hover>
+                            :current="request()->routeIs('reports.daily-production')" wire:navigate.hover.hover>
                             {{ __('Daftar Produksi') }}
                         </flux:sidebar.item>
                     @endcan
                     @canany(['reports:petis-recap', 'petis_productions:read'])
                         <flux:sidebar.item icon="fire" :href="route('reports.petis-recap')"
-                            :current="request()->routeIs('reports.petis-recap')" wire:navigate.hover>
+                            :current="request()->routeIs('reports.petis-recap')" wire:navigate.hover.hover>
                             {{ __('Rekap Petis') }}
                         </flux:sidebar.item>
                     @endcanany
@@ -250,25 +250,25 @@
                     icon="cpu-chip" :heading="__('Sistem / Developer')">
                     @can('backups:read')
                         <flux:sidebar.item icon="archive-box" :href="route('backups.index')"
-                            :current="request()->routeIs('backups.*')" wire:navigate.hover>
+                            :current="request()->routeIs('backups.*')" wire:navigate.hover.hover>
                             {{ __('Backup & Tutup Buku') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('logs.view')
                         <flux:sidebar.item icon="document-text" :href="route('logs.index')"
-                            :current="request()->routeIs('logs.*')" wire:navigate.hover>
+                            :current="request()->routeIs('logs.*')" wire:navigate.hover.hover>
                             {{ __('Logs Viewer') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('system_monitor.view')
                         <flux:sidebar.item icon="cpu-chip" :href="route('system-monitor.index')"
-                            :current="request()->routeIs('system-monitor.*')" wire:navigate.hover>
+                            :current="request()->routeIs('system-monitor.*')" wire:navigate.hover.hover>
                             {{ __('System Monitor') }}
                         </flux:sidebar.item>
                     @endcan
                     @can('app_reset:execute')
                         <flux:sidebar.item icon="arrow-path-rounded-square" :href="route('app-reset.index')"
-                            :current="request()->routeIs('app-reset.*')" wire:navigate.hover>
+                            :current="request()->routeIs('app-reset.*')" wire:navigate.hover.hover>
                             {{ __('Reset Aplikasi') }}
                         </flux:sidebar.item>
                     @endcan
@@ -303,7 +303,7 @@
                     {{ __('Ganti Akun') }}
                 </flux:menu.item>
 
-                <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
+                <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate.hover>
                     {{ __('Pengaturan') }}
                 </flux:menu.item>
 
@@ -333,7 +333,7 @@
         
         <!-- User Avatar / Notification (Liquid Glass) -->
         <x-liquid-glass blur="16" depth="15" tint="rgba(255, 255, 255, 0.7)" darkTint="rgba(24, 24, 27, 0.7)" class="shrink-0 rounded-full shadow-sm border border-zinc-200/50 dark:border-white/10 p-1">
-            <a href="{{ route('profile.edit') }}" wire:navigate class="relative block active:scale-90 transition-transform">
+            <a href="{{ route('profile.edit') }}" wire:navigate.hover class="relative block active:scale-90 transition-transform">
                 <flux:avatar :src="auth()->user()->avatarUrl()" :name="auth()->user()->name" :initials="auth()->user()->initials()" class="!w-9 !h-9 border border-zinc-200/50 dark:border-zinc-700/50" />
                 <!-- Notification Dot -->
                 <span class="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 border border-white dark:border-zinc-800 rounded-full"></span>
@@ -436,8 +436,8 @@
             document.addEventListener('livewire:navigating', () => {
                 if (requests === 0) show();
             });
-            document.addEventListener('livewire:navigated', reset);
-            document.addEventListener('livewire:navigate-failed', reset);
+            document.addEventListener('livewire:navigate.hoverd', reset);
+            document.addEventListener('livewire:navigate.hover-failed', reset);
             window.addEventListener('pageshow', reset);
 
             const bindLivewireHook = () => {

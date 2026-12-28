@@ -271,7 +271,7 @@
                                     @foreach ($group['items'] as $item)
                                         <a
                                             href="{{ $item['href'] }}"
-                                            wire:navigate
+                                            wire:navigate.hover
                                             @click="openMenu = null"
                                             class="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-left text-[15px] font-medium text-zinc-900 dark:text-white active:bg-black/[0.06] dark:active:bg-white/[0.08] active:scale-[0.96] transition-transform"
                                         >
@@ -336,7 +336,7 @@
                                     @else
                                         <a
                                             href="{{ $item['href'] }}"
-                                            wire:navigate
+                                            wire:navigate.hover
                                             @click="openMenu = null"
                                             class="w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-2xl text-left text-[15px] font-medium active:scale-[0.96] transition-transform {{ $isDestructive ? 'text-rose-600 dark:text-rose-400 active:bg-rose-500/10' : 'text-zinc-900 dark:text-white active:bg-black/[0.06] dark:active:bg-white/[0.08]' }}"
                                         >
