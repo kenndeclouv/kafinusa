@@ -70,15 +70,30 @@
                 $watch('sheet', v => localStorage.setItem('ds_sheet_tab', v));
                 $watch('layout', v => localStorage.setItem('ds_layout_mode', v));
              "
-             class="rounded-2xl border border-zinc-200 dark:border-white/10 overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
-            {{-- Card Header with Mode Tabs (Muat / Retur / GT) & Layout Toggle --}}
-            <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-6 py-3 border-b border-zinc-200 dark:border-white/5 flex flex-col gap-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+             class="space-y-4">
+            {{-- Sheet Tabs di luar card table: Muat | Retur Pasar | GT (Netto) --}}
+            <div class="w-full sm:w-auto">
+                <x-tabs active="muat" :full="true" class="sm:!w-auto" @tab-change="sheet = $event.detail" x-init="$nextTick(() => { active = sheet; sync(); })">
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="muat" @click="select('muat', $el)">
+                        Muat (Keluar)
+                    </button>
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="retur" @click="select('retur', $el)">
+                        Retur Pasar
+                    </button>
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="gt" @click="select('gt', $el)">
+                        GT (Netto)
+                    </button>
+                </x-tabs>
+            </div>
+
+            <div class="rounded-2xl border border-zinc-200 dark:border-white/10 overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
+                {{-- Card Header with Layout Toggle --}}
+                <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-6 py-3 border-b border-zinc-200 dark:border-white/5 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2 min-w-0">
                         <flux:icon.truck class="w-4 h-4 text-zinc-400 shrink-0" />
                         <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate">{{ $this->spreadsheet_title }} — {{ $warehouse->name }}</span>
                     </div>
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex items-center gap-3">
                         <x-tabs active="item_rows" @tab-change="layout = $event.detail" x-init="$nextTick(() => { active = layout; sync(); })">
                             <button type="button" class="x-tabs-btn !py-1 !px-2.5 !text-xs" data-tab="item_rows" @click="select('item_rows', $el)">
                                 Item ↓ Pasar →
@@ -93,22 +108,6 @@
                         </div>
                     </div>
                 </div>
-
-                {{-- Sheet Tabs: Muat | Retur Pasar | GT (Netto) --}}
-                <div class="w-full sm:w-auto">
-                    <x-tabs active="muat" :full="true" class="sm:!w-auto" @tab-change="sheet = $event.detail" x-init="$nextTick(() => { active = sheet; sync(); })">
-                        <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="muat" @click="select('muat', $el)">
-                            Muat (Keluar)
-                        </button>
-                        <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="retur" @click="select('retur', $el)">
-                            Retur Pasar
-                        </button>
-                        <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="gt" @click="select('gt', $el)">
-                            GT (Netto)
-                        </button>
-                    </x-tabs>
-                </div>
-            </div>
 
             {{-- ===================== TAB 1: MUAT (KELUAR) ===================== --}}
             <div x-show="sheet === 'muat'">
@@ -510,6 +509,7 @@
                     </table>
                 </div>
             </div>
+        </div>
         </div>
     @endif
 </div>
