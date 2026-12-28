@@ -373,66 +373,11 @@
 
     @fluxScripts
 
-    <!-- Global Loading Overlay -->
+    {{-- Global Loading Overlay (Pure Vanilla JS + @persist — zero Alpine/dialog timing issues) --}}
     @persist('global-loading')
-    <dialog x-data="{
-        requests: 0,
-        _watchdog: null,
-        startLoading() {
-            this.requests++;
-            clearTimeout(this._watchdog);
-            this._watchdog = setTimeout(() => this.resetLoading(), 12000);
-            if (this.$el.isConnected && !this.$el.open) {
-                try { this.$el.showModal(); } catch (e) {}
-            }
-        },
-        stopLoading() {
-            if (this.requests > 0) this.requests--;
-            if (this.requests === 0) {
-                clearTimeout(this._watchdog);
-                if (this.$el.isConnected && this.$el.open) {
-                    try { this.$el.close(); } catch (e) {}
-                }
-            }
-        },
-        resetLoading() {
-            clearTimeout(this._watchdog);
-            this.requests = 0;
-            if (this.$el.isConnected && this.$el.open) {
-                try { this.$el.close(); } catch (e) {}
-            }
-        }
-    }" x-init="document.addEventListener('click', (e) => {
-        const link = e.target.closest('a[wire\\:navigate], a[wire\\:navigate\\.hover]');
-        if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href.split('#')[0] !== window.location.href.split('#')[0]) {
-            this.startLoading();
-        }
-    });
-    window.addEventListener('app:loading-start', () => {
-        if (this.requests === 0) {
-            this.startLoading();
-        }
-    });
-    document.addEventListener('livewire:navigating', () => {
-        if (this.requests === 0) {
-            this.startLoading();
-        }
-    });
-    document.addEventListener('livewire:navigated', () => this.resetLoading());
-    document.addEventListener('livewire:navigate-failed', () => this.resetLoading());
-    window.addEventListener('pageshow', () => this.resetLoading());
-    
-    Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
-        if (component?.name === 'ai-assistant') return;
-        const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync' && c.method !== 'applyVoiceItems' && c.method !== 'autoSaveAssignments');
-        if (hasRealCall) {
-            startLoading();
-            succeed(() => stopLoading());
-            fail(() => stopLoading());
-        }
-    });"
-        class="backdrop:bg-white/40 dark:backdrop:bg-black/40 backdrop:backdrop-blur-[2px] bg-transparent outline-none m-auto inset-0 open:flex flex-col items-center justify-center p-0 border-none"
-        style="max-width: none; max-height: none; width: 100vw; height: 100vh; overflow: hidden;">
+    <div id="global-loading-overlay"
+        style="display: none;"
+        class="fixed inset-0 z-[9999] flex-col items-center justify-center bg-white/40 dark:bg-black/40 backdrop-blur-[2px]">
         <svg class="animate-spin h-12 w-12 text-zinc-900 dark:text-white mb-4" xmlns="http://www.w3.org/2000/svg"
             fill="none" viewBox="0 0 24 24">
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
@@ -441,11 +386,81 @@
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
             </path>
         </svg>
-        {{-- <div class="px-4 py-2 bg-white dark:bg-zinc-800 rounded-full shadow-lg border border-zinc-200 dark:border-zinc-700">
-            <span class="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Mohon Tunggu...</span>
-        </div> --}}
-    </dialog>
+    </div>
     @endpersist
+
+    <script>
+        (function () {
+            if (window.__globalLoadingBound) return;
+            window.__globalLoadingBound = true;
+
+            let requests = 0;
+            let watchdog = null;
+
+            const getEl = () => document.getElementById('global-loading-overlay');
+
+            const show = () => {
+                requests++;
+                clearTimeout(watchdog);
+                watchdog = setTimeout(reset, 15000);
+                const el = getEl();
+                if (el) el.style.display = 'flex';
+            };
+
+            const hide = () => {
+                if (requests > 0) requests--;
+                if (requests === 0) {
+                    clearTimeout(watchdog);
+                    const el = getEl();
+                    if (el) el.style.display = 'none';
+                }
+            };
+
+            const reset = () => {
+                clearTimeout(watchdog);
+                requests = 0;
+                const el = getEl();
+                if (el) el.style.display = 'none';
+            };
+
+            document.addEventListener('click', (e) => {
+                const link = e.target.closest('a[wire\\:navigate], a[wire\\:navigate\\.hover]');
+                if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href.split('#')[0] !== window.location.href.split('#')[0]) {
+                    show();
+                }
+            }, true);
+
+            window.addEventListener('app:loading-start', () => {
+                if (requests === 0) show();
+            });
+            document.addEventListener('livewire:navigating', () => {
+                if (requests === 0) show();
+            });
+            document.addEventListener('livewire:navigated', reset);
+            document.addEventListener('livewire:navigate-failed', reset);
+            window.addEventListener('pageshow', reset);
+
+            const bindLivewireHook = () => {
+                if (window.__globalLoadingLwBound || !window.Livewire?.hook) return;
+                window.__globalLoadingLwBound = true;
+                Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
+                    if (component?.name === 'ai-assistant') return;
+                    const hasRealCall = commit.calls.some(c => c.method !== '$refresh' && c.method !== '__sync' && c.method !== 'applyVoiceItems' && c.method !== 'autoSaveAssignments');
+                    if (hasRealCall) {
+                        show();
+                        succeed(() => hide());
+                        fail(() => hide());
+                    }
+                });
+            };
+
+            if (window.Livewire?.hook) {
+                bindLivewireHook();
+            } else {
+                document.addEventListener('livewire:init', bindLivewireHook);
+            }
+        })();
+    </script>
 </body>
 
 </html>

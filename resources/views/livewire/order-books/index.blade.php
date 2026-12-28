@@ -39,7 +39,7 @@
                 @can('order_books:generate')
                     <flux:button wire:click="openGenerateModal" variant="outline" icon="squares-plus"
                         class="shrink-0" title="Generate dari Jadwal">
-                        <span class="hidden sm:inline">Generate</span>
+                        <span>Generate</span>
                     </flux:button>
                 @endcan
                 @can('order_books:create')
