@@ -395,6 +395,7 @@
             window.__globalLoadingBound = true;
 
             let requests = 0;
+            let showTimer = null;
             let watchdog = null;
 
             const getEl = () => document.getElementById('global-loading-overlay');
@@ -403,13 +404,22 @@
                 requests++;
                 clearTimeout(watchdog);
                 watchdog = setTimeout(reset, 15000);
-                const el = getEl();
-                if (el) el.style.display = 'flex';
+                if (!showTimer) {
+                    showTimer = setTimeout(() => {
+                        showTimer = null;
+                        if (requests > 0) {
+                            const el = getEl();
+                            if (el) el.style.display = 'flex';
+                        }
+                    }, 100);
+                }
             };
 
             const hide = () => {
                 if (requests > 0) requests--;
                 if (requests === 0) {
+                    clearTimeout(showTimer);
+                    showTimer = null;
                     clearTimeout(watchdog);
                     const el = getEl();
                     if (el) el.style.display = 'none';
@@ -417,27 +427,19 @@
             };
 
             const reset = () => {
+                clearTimeout(showTimer);
+                showTimer = null;
                 clearTimeout(watchdog);
                 requests = 0;
                 const el = getEl();
                 if (el) el.style.display = 'none';
             };
 
-            document.addEventListener('click', (e) => {
-                const link = e.target.closest('a[wire\\:navigate], a[wire\\:navigate\\.hover]');
-                if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href.split('#')[0] !== window.location.href.split('#')[0]) {
-                    show();
-                }
-            }, true);
-
-            window.addEventListener('app:loading-start', () => {
-                if (requests === 0) show();
-            });
             document.addEventListener('livewire:navigating', () => {
                 if (requests === 0) show();
             });
-            document.addEventListener('livewire:navigate.hoverd', reset);
-            document.addEventListener('livewire:navigate.hover-failed', reset);
+            document.addEventListener('livewire:navigated', reset);
+            document.addEventListener('livewire:navigate-failed', reset);
             window.addEventListener('pageshow', reset);
 
             const bindLivewireHook = () => {

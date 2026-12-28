@@ -185,7 +185,6 @@ window.mobileLiquidNav = function (initialActive, items) {
             this.startLoop();
 
             if (item.href && item.href !== window.location.href) {
-                window.dispatchEvent(new CustomEvent('app:loading-start'));
                 if (window.Livewire?.navigate) {
                     window.Livewire.navigate(item.href);
                 } else {
