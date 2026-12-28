@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { LiquidGlassTabBar, type LiquidGlassTab } from '@/components/lightswind/liquid-glass-tab-bar';
+import {
+    LiquidGlassMenu,
+    LiquidGlassMenuContent,
+    LiquidGlassMenuItem,
+    LiquidGlassMenuLabel,
+    LiquidGlassMenuSeparator,
+    LiquidGlassMenuTrigger,
+} from '@/components/lightswind/liquid-glass-menu';
 
 interface NavItemConfig {
     value: string;
@@ -12,9 +20,99 @@ interface NavItemConfig {
     close?: string;
 }
 
+interface MenuItemConfig {
+    label: string;
+    icon: string;
+    href?: string;
+    event?: string;
+    action?: 'logout';
+    destructive?: boolean;
+}
+
+interface MenuGroupConfig {
+    heading: string;
+    items: MenuItemConfig[];
+}
+
 interface NavPayload {
     active: string;
+    logoutUrl: string;
+    csrfToken: string;
     items: NavItemConfig[];
+    databaseGroups: MenuGroupConfig[];
+    moreGroups: MenuGroupConfig[];
+}
+
+function MenuIcon({ name, className = 'w-[18px] h-[18px]' }: { name: string; className?: string }) {
+    const props = {
+        viewBox: '0 0 24 24',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round' as const,
+        strokeLinejoin: 'round' as const,
+        className,
+        'aria-hidden': true,
+    };
+
+    switch (name) {
+        case 'building-storefront':
+            return <svg {...props}><path d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z" /></svg>;
+        case 'chart-bar':
+            return <svg {...props}><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>;
+        case 'user-group':
+            return <svg {...props}><path d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" /></svg>;
+        case 'users':
+            return <svg {...props}><path d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>;
+        case 'building-office':
+            return <svg {...props}><path d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>;
+        case 'identification':
+            return <svg {...props}><path d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Zm6-10.125a1.875 1.875 0 1 1-3.75 0 1.875 1.875 0 0 1 3.75 0Zm1.294 6.336a6.721 6.721 0 0 1-3.17.789 6.721 6.721 0 0 1-3.168-.789 3.376 3.376 0 0 1 6.338 0Z" /></svg>;
+        case 'calendar-days':
+            return <svg {...props}><path d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>;
+        case 'cube':
+            return <svg {...props}><path d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg>;
+        case 'tag':
+            return <svg {...props}><path d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3Z" /><path d="M6 6h.008v.008H6V6Z" /></svg>;
+        case 'finger-print':
+            return <svg {...props}><path d="M7.864 4.243A7.5 7.5 0 0 1 19.5 10.5c0 2.92-.556 5.709-1.568 8.268M5.742 6.364A7.465 7.465 0 0 0 4.5 10.5a7.464 7.464 0 0 1-1.15 3.993m1.989 3.559A11.209 11.209 0 0 0 8.25 10.5a3.75 3.75 0 1 1 7.5 0c0 .527-.021 1.049-.064 1.565M12 10.5a14.94 14.94 0 0 1-3.6 9.75m6.633-4.596a18.666 18.666 0 0 1-2.485 5.33" /></svg>;
+        case 'clock':
+            return <svg {...props}><path d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>;
+        case 'clipboard-document-list':
+            return <svg {...props}><path d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z" /></svg>;
+        case 'clipboard-document-check':
+            return <svg {...props}><path d="M11.35 3.836c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m8.9-4.414c.376.023.75.05 1.124.08 1.131.094 1.976 1.057 1.976 2.192V16.5A2.25 2.25 0 0 1 18 18.75h-2.25m-7.5-10.5H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V18.75m-7.5-10.5h6.375c.621 0 1.125.504 1.125 1.125v9.375m-8.25-3 1.5 1.5 3-3.75" /></svg>;
+        case 'shopping-cart':
+            return <svg {...props}><path d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" /></svg>;
+        case 'wrench-screwdriver':
+            return <svg {...props}><path d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 0 0 4.486-6.336l-3.276 3.277a3.004 3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085" /></svg>;
+        case 'truck':
+            return <svg {...props}><path d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" /></svg>;
+        case 'fire':
+            return <svg {...props}><path d="M15.362 5.214A8.252 8.252 0 0 1 12 21 8.25 8.25 0 0 1 6.038 7.047 8.287 8.287 0 0 0 9 9.601a8.983 8.983 0 0 1 3.361-6.867 8.21 8.21 0 0 0 3 2.48Z" /><path d="M12 18a3.75 3.75 0 0 0 .495-7.468 5.99 5.99 0 0 0-1.925 3.547 5.975 5.975 0 0 1-2.133-1.001A3.75 3.75 0 0 0 12 18Z" /></svg>;
+        case 'scale':
+            return <svg {...props}><path d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0 0 12 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 0 1-2.031.352 5.988 5.988 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971Zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0 2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 0 1-2.031.352 5.989 5.989 0 0 1-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971Z" /></svg>;
+        case 'document-text':
+            return <svg {...props}><path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>;
+        case 'key':
+            return <svg {...props}><path d="M15.75 5.25a3 3 0 0 1 3 3m3 0a6 6 0 0 1-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1 1 21.75 8.25Z" /></svg>;
+        case 'paper-airplane':
+            return <svg {...props}><path d="M6 12 3.269 3.125A59.769 59.769 0 0 1 21.485 12 59.768 59.768 0 0 1 3.27 20.875L5.999 12Zm0 0h7.5" /></svg>;
+        case 'archive-box':
+            return <svg {...props}><path d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" /></svg>;
+        case 'cpu-chip':
+            return <svg {...props}><path d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 0 0 2.25-2.25V6.75a2.25 2.25 0 0 0-2.25-2.25H6.75A2.25 2.25 0 0 0 4.5 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25Zm.75-12h9v9h-9v-9Z" /></svg>;
+        case 'arrow-path-rounded-square':
+            return <svg {...props}><path d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 0 0-3.7-3.7 48.678 48.678 0 0 0-7.324 0 4.006 4.006 0 0 0-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 0 0 3.7 3.7 48.656 48.656 0 0 0 7.324 0 4.006 4.006 0 0 0 3.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3-3 3" /></svg>;
+        case 'arrows-right-left':
+            return <svg {...props}><path d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>;
+        case 'cog':
+            return <svg {...props}><path d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" /><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>;
+        case 'logout':
+            return <svg {...props}><path d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" /></svg>;
+        default:
+            return <svg {...props}><circle cx="12" cy="12" r="4" /></svg>;
+    }
 }
 
 function NavIcon({ name }: { name: string }) {
@@ -67,9 +165,79 @@ function readPayload(): NavPayload | null {
     }
 }
 
+function navigateTo(url: string) {
+    if (url === window.location.href) {
+        return;
+    }
+    window.dispatchEvent(new CustomEvent('app:loading-start'));
+    const lw = (window as unknown as { Livewire?: { navigate?: (url: string) => void } }).Livewire;
+    if (lw?.navigate) {
+        lw.navigate(url);
+    } else {
+        window.location.href = url;
+    }
+}
+
+function submitLogout(logoutUrl: string, csrfToken: string) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = logoutUrl;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = '_token';
+    input.value = csrfToken;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function UpwardMenuGroups({
+    groups,
+    logoutUrl,
+    csrfToken,
+    closeAll,
+}: {
+    groups: MenuGroupConfig[];
+    logoutUrl: string;
+    csrfToken: string;
+    closeAll: () => void;
+}) {
+    return (
+        <>
+            {groups.map((group, gIdx) => (
+                <React.Fragment key={group.heading}>
+                    {gIdx > 0 && <LiquidGlassMenuSeparator />}
+                    <LiquidGlassMenuLabel>{group.heading}</LiquidGlassMenuLabel>
+                    {group.items.map((item) => (
+                        <LiquidGlassMenuItem
+                            key={`${group.heading}-${item.label}`}
+                            icon={<MenuIcon name={item.icon} />}
+                            destructive={item.destructive}
+                            onSelect={() => {
+                                closeAll();
+                                if (item.action === 'logout') {
+                                    submitLogout(logoutUrl, csrfToken);
+                                } else if (item.event) {
+                                    window.dispatchEvent(new CustomEvent(item.event));
+                                } else if (item.href) {
+                                    navigateTo(item.href);
+                                }
+                            }}
+                        >
+                            {item.label}
+                        </LiquidGlassMenuItem>
+                    ))}
+                </React.Fragment>
+            ))}
+        </>
+    );
+}
+
 function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
     const [payload, setPayload] = useState<NavPayload>(initial);
     const [active, setActive] = useState<string>(initial.active);
+    const [dbOpen, setDbOpen] = useState(false);
+    const [moreOpen, setMoreOpen] = useState(false);
 
     useEffect(() => {
         const sync = () => {
@@ -77,9 +245,19 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
             if (!next) return;
             setPayload(next);
             setActive(next.active);
+            setDbOpen(false);
+            setMoreOpen(false);
         };
+        const closeDb = () => setDbOpen(false);
+        const closeMore = () => setMoreOpen(false);
         document.addEventListener('livewire:navigated', sync);
-        return () => document.removeEventListener('livewire:navigated', sync);
+        window.addEventListener('close-mobile-master-data', closeDb);
+        window.addEventListener('close-mobile-more', closeMore);
+        return () => {
+            document.removeEventListener('livewire:navigated', sync);
+            window.removeEventListener('close-mobile-master-data', closeDb);
+            window.removeEventListener('close-mobile-more', closeMore);
+        };
     }, []);
 
     const tabs: LiquidGlassTab[] = payload.items.map((item) => ({
@@ -89,42 +267,88 @@ function MobileLiquidGlassNav({ initial }: { initial: NavPayload }) {
     }));
 
     const handleChange = (val: string) => {
-        const item = payload.items.find((i) => i.value === val);
-        if (!item) return;
-
-        if (item.kind === 'button') {
-            if (item.open) window.dispatchEvent(new CustomEvent(item.open));
-            if (item.close) window.dispatchEvent(new CustomEvent(item.close));
+        if (val === 'database') {
+            setMoreOpen(false);
+            setDbOpen((prev) => !prev);
+            return;
+        }
+        if (val === 'more') {
+            setDbOpen(false);
+            setMoreOpen((prev) => !prev);
             return;
         }
 
-        if (item.href) {
+        setDbOpen(false);
+        setMoreOpen(false);
+        const item = payload.items.find((i) => i.value === val);
+        if (item?.href) {
             setActive(val);
-            const lw = (window as unknown as { Livewire?: { navigate?: (url: string) => void } }).Livewire;
-            if (lw?.navigate) {
-                lw.navigate(item.href);
-            } else {
-                window.location.href = item.href;
-            }
+            navigateTo(item.href);
         }
     };
 
-    const handleSearchOpen = (open: boolean) => {
-        if (open) {
-            window.dispatchEvent(new CustomEvent('open-command-menu'));
-        }
-    };
+    const dbIdx = payload.items.findIndex((i) => i.value === 'database');
+    const moreIdx = payload.items.findIndex((i) => i.value === 'more');
+    const tabCount = Math.max(1, payload.items.length);
+    const displayActive = dbOpen ? 'database' : moreOpen ? 'more' : active;
+    const menuWidth = Math.min(340, Math.max(280, window.innerWidth - 28));
+    const menuMaxHeight = Math.min(580, Math.max(380, Math.round(window.innerHeight * 0.68)));
 
     return (
-        <LiquidGlassTabBar
-            tabs={tabs}
-            value={active}
-            onChange={handleChange}
-            variant="emerald"
-            material="solid"
-            specular={false}
-            className="shadow-none"
-        />
+        <div className="relative w-full flex justify-center">
+            {/* Anchors positioned above tab bar so LiquidGlassMenu opens upward without overlapping */}
+            {dbIdx >= 0 && payload.databaseGroups?.length > 0 && (
+                <div
+                    className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 flex justify-center"
+                >
+                    <LiquidGlassMenu open={dbOpen} onOpenChange={setDbOpen} material="solid">
+                        <LiquidGlassMenuTrigger className="opacity-0 w-1 h-1 p-0 min-h-0 pointer-events-none" aria-hidden="true" tabIndex={-1} />
+                        <LiquidGlassMenuContent side="top" align="center" width={menuWidth} maxHeight={menuMaxHeight}>
+                            <UpwardMenuGroups
+                                groups={payload.databaseGroups}
+                                logoutUrl={payload.logoutUrl}
+                                csrfToken={payload.csrfToken}
+                                closeAll={() => {
+                                    setDbOpen(false);
+                                    setMoreOpen(false);
+                                }}
+                            />
+                        </LiquidGlassMenuContent>
+                    </LiquidGlassMenu>
+                </div>
+            )}
+
+            {moreIdx >= 0 && payload.moreGroups?.length > 0 && (
+                <div
+                    className="pointer-events-none absolute -top-4 left-1/2 -translate-x-1/2 flex justify-center"
+                >
+                    <LiquidGlassMenu open={moreOpen} onOpenChange={setMoreOpen} material="solid">
+                        <LiquidGlassMenuTrigger className="opacity-0 w-1 h-1 p-0 min-h-0 pointer-events-none" aria-hidden="true" tabIndex={-1} />
+                        <LiquidGlassMenuContent side="top" align="center" width={menuWidth} maxHeight={menuMaxHeight}>
+                            <UpwardMenuGroups
+                                groups={payload.moreGroups}
+                                logoutUrl={payload.logoutUrl}
+                                csrfToken={payload.csrfToken}
+                                closeAll={() => {
+                                    setDbOpen(false);
+                                    setMoreOpen(false);
+                                }}
+                            />
+                        </LiquidGlassMenuContent>
+                    </LiquidGlassMenu>
+                </div>
+            )}
+
+            <LiquidGlassTabBar
+                tabs={tabs}
+                value={displayActive}
+                onChange={handleChange}
+                variant="emerald"
+                material="solid"
+                specular={false}
+                className="shadow-none"
+            />
+        </div>
     );
 }
 

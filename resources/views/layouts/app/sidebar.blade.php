@@ -345,8 +345,6 @@
     {{ $slot }}
 
     <x-mobile-bottom-nav />
-    <x-mobile-bottom-sheet />
-    <x-mobile-bottom-sheet-more />
 
     @persist('toast')
         <style>ui-toast-group { pointer-events: none !important; }</style>
@@ -395,15 +393,20 @@
             startLoading();
         }
     });
+    window.addEventListener('app:loading-start', () => {
+        if (this.requests === 0) {
+            this.startLoading();
+        }
+    });
     document.addEventListener('livewire:navigating', () => {
-        if (requests === 0) {
-            startLoading();
+        if (this.requests === 0) {
+            this.startLoading();
         }
     });
     document.addEventListener('livewire:navigated', () => {
-        requests = 0;
-        if ($el.isConnected && $el.open) {
-            try { $el.close(); } catch (e) {}
+        this.requests = 0;
+        if (this.$el.isConnected && this.$el.open) {
+            try { this.$el.close(); } catch (e) {}
         }
     });
     
