@@ -91,14 +91,14 @@ class DailyRecap extends Component
             $sales[(int) $row->day][(int) $row->item_id] = (float) $row->total_qty;
         }
 
-        // 2. Penjualan Gudang (agregasi SQL langsung dari DailySaleItem)
+        // 2. Penjualan Gudang Netto (Muat - Retur, agregasi SQL langsung dari DailySaleItem)
         $warehouseRows = DB::table('daily_sale_items')
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
             ->where('daily_sales.item_category_id', $categoryId)
             ->whereIn('daily_sale_items.item_id', $itemIds)
             ->whereBetween('daily_sales.date', [$startDate, $endDate])
             ->when($marketId !== 'all' && is_numeric($marketId), fn ($q) => $q->where('daily_sales.market_id', (int) $marketId))
-            ->selectRaw('DAY(daily_sales.date) as day, daily_sale_items.item_id, SUM(daily_sale_items.quantity) as total_qty')
+            ->selectRaw('DAY(daily_sales.date) as day, daily_sale_items.item_id, SUM(daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) as total_qty')
             ->groupByRaw('DAY(daily_sales.date), daily_sale_items.item_id')
             ->get();
 
