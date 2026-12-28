@@ -8,7 +8,7 @@
             display: inline-flex;
             align-items: center;
             padding: 3px;
-            margin: 4px 10px;
+            margin: 4px 0;
             border-radius: 100px;
             background: rgba(0, 0, 0, 0.07);
             border: 1px solid rgba(0, 0, 0, 0.09);
@@ -169,7 +169,9 @@
         },
 
         applyTransforms() {
-            this.$el.style.transform = `translate3d(${this._nudge.value.toFixed(2)}px, 0, 0) scale(${this.pressed ? 1.015 : 1})`;
+            const isFull = this.$el.classList.contains('x-tabs-full');
+            const s = (this.pressed && !isFull) ? 1.015 : 1;
+            this.$el.style.transform = `translate3d(${this._nudge.value.toFixed(2)}px, 0, 0) scale(${s})`;
             if (this.$refs.pillWrap) {
                 this.$refs.pillWrap.style.transform = `translate3d(${this._px.value.toFixed(2)}px, 0, 0)`;
                 this.$refs.pillWrap.style.width = `${Math.max(20, this._pw.value).toFixed(2)}px`;

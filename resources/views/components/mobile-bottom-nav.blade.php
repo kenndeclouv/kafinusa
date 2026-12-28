@@ -355,7 +355,7 @@
                 @pointermove="onPointerMove($event)"
                 @pointerup="finishPointer($event, false)"
                 @pointercancel="finishPointer($event, true)"
-                style="width: min({{ count($navItems) * 84 + 8 }}px, calc(100vw - 24px)); height: 62px; touch-action: none; -webkit-tap-highlight-color: transparent; will-change: transform; transition: transform 180ms cubic-bezier(0.34, 1.45, 0.64, 1);"
+                style="width: min({{ count($navItems) * 84 + 8 }}px, calc(100vw - 24px)); height: 62px; touch-action: none; -webkit-tap-highlight-color: transparent; will-change: transform; transition: transform 300ms cubic-bezier(0.22, 1.32, 0.36, 1);"
                 class="pointer-events-auto relative flex items-center p-1 rounded-full select-none"
             >
                 {{-- Frosted Bar Background sebagai sibling (bukan parent) agar lens tidak kena Backdrop Root hitam --}}
@@ -375,8 +375,8 @@
                     <div x-ref="lensJelly" class="w-full h-full" style="will-change: transform;">
                         <div
                             :style="pressed
-                                ? 'will-change: transform; transform: scale(1.16, 1.32); transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1); background: rgba(255, 255, 255, 0.08); backdrop-filter: url(#lg-filter) saturate(1.5) brightness(1.1); -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.2), 0 8px 32px rgba(0, 0, 0, 0.2);'
-                                : 'will-change: transform; transform: scale(1, 1); transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1);'"
+                                ? 'will-change: transform; transform: scale(1.16, 1.32); transition: transform 340ms cubic-bezier(0.22, 1.38, 0.36, 1); background: rgba(255, 255, 255, 0.08); backdrop-filter: url(#lg-filter) saturate(1.5) brightness(1.1); -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.2), 0 8px 32px rgba(0, 0, 0, 0.2);'
+                                : 'will-change: transform; transform: scale(1, 1); transition: transform 360ms cubic-bezier(0.22, 1.32, 0.36, 1);'"
                             :class="pressed ? '' : 'bg-black/[0.065] dark:bg-white/[0.11] ring-1 ring-inset ring-white/55 dark:ring-white/15'"
                             class="w-full h-full rounded-full"
                         ></div>

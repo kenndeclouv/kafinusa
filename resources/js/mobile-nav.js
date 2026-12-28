@@ -144,10 +144,12 @@ window.mobileLiquidNav = function (initialActive, items) {
 
                 let done = true;
                 if (!this._drag.moved) {
-                    if (!stepSpring(this._lens, this._lens.target, 360, 27, dt)) done = false;
+                    if (!stepSpring(this._lens, this._lens.target, 300, 20, dt)) done = false;
+                    // Liquid droplet stretch during tap-glide based on spring velocity
+                    this._jelly.target = Math.min(0.24, (Math.abs(this._lens.velocity) / 850) * 0.24);
                 }
-                if (!stepSpring(this._nudge, this._nudge.target, 420, 23, dt)) done = false;
-                if (!stepSpring(this._jelly, this._jelly.target, 320, 24, dt)) done = false;
+                if (!stepSpring(this._nudge, this._nudge.target, 340, 19, dt)) done = false;
+                if (!stepSpring(this._jelly, this._jelly.target, 280, 18, dt)) done = false;
 
                 this.applyTransforms();
 
@@ -250,7 +252,7 @@ window.mobileLiquidNav = function (initialActive, items) {
                 this._lens.value = pos;
                 this._lens.target = pos;
                 this._nudge.target = nudge;
-                this._jelly.target = Math.min(0.14, (vel / 1400) * 0.14);
+                this._jelly.target = Math.min(0.24, (vel / 950) * 0.24);
 
                 const clamped = Math.max(0, Math.min(max, rawX));
                 this.dragIndex = Math.max(0, Math.min(this.count - 1, Math.round(clamped / st.tabWidth)));
