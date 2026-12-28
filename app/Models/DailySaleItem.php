@@ -13,10 +13,12 @@ class DailySaleItem extends Model
         'daily_sale_id',
         'item_id',
         'quantity',
+        'return_quantity',
     ];
 
     protected $casts = [
         'quantity' => 'float',
+        'return_quantity' => 'float',
     ];
 
     public function dailySale()

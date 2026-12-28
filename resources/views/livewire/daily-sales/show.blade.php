@@ -285,127 +285,193 @@
             </div>
         </div>
 
-        {{-- Retur dari Pasar (Otomatis dari Buku Order / PrintShipments) --}}
-        @php $ret = $this->marketReturns; @endphp
+        {{-- Retur dari Pasar (Input Manual Gudang -> tambah stok) --}}
         <div class="rounded-2xl border border-zinc-200 dark:border-white/10 overflow-hidden bg-white dark:bg-zinc-900 shadow-sm">
             <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-6 py-3 border-b border-zinc-200 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <flux:icon.arrow-uturn-left class="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate">Retur dari Pasar</span>
+                    <span class="font-bold text-zinc-800 dark:text-zinc-200 tracking-wide text-sm truncate">Retur dari Pasar — {{ $warehouse->name }}</span>
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-                        Otomatis Buku Order
+                        + Stok Gudang
                     </span>
                 </div>
-                @if($ret['grandTotal'] > 0)
-                    <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
-                        Total: {{ $ret['grandTotal'] }}
-                    </span>
-                @endif
+                <div class="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500 shrink-0">
+                    <flux:icon.check-circle class="w-4 h-4 text-green-500" />
+                    <span>Auto-save</span>
+                </div>
             </div>
 
-            @if(empty($ret['markets']))
-                <div class="px-4 py-8 text-center text-xs sm:text-sm text-zinc-400 dark:text-zinc-500">
-                    Belum ada retur dari pasar untuk {{ $this->spreadsheet_title }} di {{ $warehouse->name }} pada tanggal ini.
-                </div>
-            @else
-                {{-- MODE 1: Item ↓ Pasar → --}}
-                <div x-show="layout === 'item_rows'" class="sticky-matrix overflow-auto max-h-[50dvh] lg:max-h-[58vh] overscroll-contain relative" style="contain: layout paint;">
-                    <table class="w-auto text-xs text-left border-r border-zinc-200 dark:border-zinc-700/60">
-                        <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
-                            <tr>
-                                <th class="px-2.5 py-2.5 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 w-[112px] min-w-[104px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">ITEM</th>
-                                @foreach($ret['markets'] as $mKey => $mName)
-                                    <th class="px-2 py-2 font-semibold text-center w-[92px] min-w-[84px] max-w-[110px] border-r border-zinc-200 dark:border-zinc-700/60 truncate">
-                                        {{ $mName }}
-                                    </th>
-                                @endforeach
-                                <th class="px-2 py-2.5 font-semibold text-center border-l border-zinc-200 dark:border-zinc-700 w-[68px] min-w-[64px] bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">TOTAL</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
-                            @foreach($this->result_items as $item)
-                                @php $rowTot = $ret['itemTotals'][$item->id] ?? 0; @endphp
-                                <tr>
-                                    <td class="px-2.5 py-1.5 sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700 font-medium whitespace-nowrap">
-                                        <div>{{ $item->name }}</div>
-                                        <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
-                                    </td>
-                                    @foreach($ret['markets'] as $mKey => $mName)
-                                        @php $qty = $ret['matrix'][$mKey][$item->id] ?? 0; @endphp
-                                        <td class="px-2 py-1.5 text-center text-sm border-r border-zinc-200/60 dark:border-zinc-800 {{ $qty > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-zinc-300 dark:text-zinc-700' }}">
-                                            {{ $qty > 0 ? $qty : '' }}
-                                        </td>
-                                    @endforeach
-                                    <td class="px-2 py-1.5 text-center font-bold border-l border-zinc-200 dark:border-zinc-700 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
-                                        {{ $rowTot > 0 ? $rowTot : '' }}
-                                    </td>
-                                </tr>
+            {{-- MODE 1: Item ↓ Pasar → --}}
+            <div x-show="layout === 'item_rows'" class="sticky-matrix overflow-auto max-h-[55dvh] lg:max-h-[62vh] overscroll-contain relative" style="contain: layout paint;">
+                <table class="w-auto text-xs text-left border-r border-zinc-200 dark:border-zinc-700/60">
+                    <thead class="text-[11px] text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
+                        <tr>
+                            <th class="px-2.5 py-2.5 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 w-[112px] min-w-[104px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">ITEM</th>
+                            @foreach($grid as $marketId => $row)
+                                <th wire:key="ds-ret-th-m-{{ $marketId }}" class="px-1.5 py-2 font-semibold text-center w-[92px] min-w-[84px] max-w-[110px] border-r border-zinc-200 dark:border-zinc-700/60">
+                                    <span class="truncate block">{{ $row['market_name'] }}</span>
+                                </th>
                             @endforeach
-                        </tbody>
-                        <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
-                            <tr>
-                                <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
-                                @foreach($ret['markets'] as $mKey => $mName)
-                                    <td class="px-2 py-3 text-center text-emerald-600 dark:text-emerald-400 border-r border-zinc-200 dark:border-zinc-700/60">
-                                        {{ ($ret['marketTotals'][$mKey] ?? 0) > 0 ? $ret['marketTotals'][$mKey] : '' }}
+                            @if($this->canEdit && count($this->availableMarkets) > 0)
+                                <th class="px-1.5 py-1.5 w-[140px] min-w-[135px] bg-zinc-50 dark:bg-zinc-800/60">
+                                    <x-searchable-select
+                                        wire:key="ds-ret-add-market-tr-{{ count($grid) }}-{{ $date }}-{{ $selected_category_id }}"
+                                        wire:model.live="addMarketId"
+                                        :options="$this->availableMarkets"
+                                        size="sm"
+                                        placeholder="+ Pasar..."
+                                    />
+                                </th>
+                            @endif
+                            <th class="px-2 py-2.5 font-semibold text-center border-l border-zinc-200 dark:border-zinc-700 w-[68px] min-w-[64px] bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                        @foreach($this->result_items as $item)
+                            @php
+                                $retItemRowTotal = collect($grid)->sum(fn($r) => (float)($r['returns'][$item->id] ?? 0));
+                            @endphp
+                            <tr wire:key="ds-ret-item-row-{{ $item->id }}-{{ $date }}-{{ $selected_category_id }}"
+                                class="hover:bg-zinc-50 dark:hover:bg-white/[0.02]">
+                                <td class="px-2.5 py-1.5 sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700 font-medium whitespace-nowrap">
+                                    <div>{{ $item->name }}</div>
+                                    <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                </td>
+                                @foreach($grid as $marketId => $row)
+                                    <td class="px-1 py-1 border-r border-zinc-200/60 dark:border-zinc-800">
+                                        @if($this->canEdit)
+                                            <input type="number" step="1" min="0"
+                                                wire:key="ds-ret-cell-tr-{{ $marketId }}-{{ $item->id }}"
+                                                wire:model.live.blur="grid.{{ $marketId }}.returns.{{ $item->id }}"
+                                                x-on:keydown.enter.prevent="$el.blur()"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1 text-sm text-emerald-600 dark:text-emerald-400 font-medium"
+                                                placeholder="" />
+                                        @else
+                                            <div class="text-center py-1 text-sm text-emerald-600 dark:text-emerald-400 font-medium">
+                                                {{ (float)($row['returns'][$item->id] ?? 0) > 0 ? $row['returns'][$item->id] : '' }}
+                                            </div>
+                                        @endif
                                     </td>
                                 @endforeach
-                                <td class="px-3 py-3 text-center bg-emerald-500/10 border-l border-zinc-200 dark:border-zinc-700 text-emerald-600 dark:text-emerald-400">
-                                    {{ $ret['grandTotal'] > 0 ? $ret['grandTotal'] : '' }}
+                                @if($this->canEdit && count($this->availableMarkets) > 0)
+                                    <td class="px-1 py-1 text-center text-xs text-zinc-300 dark:text-zinc-700"></td>
+                                @endif
+                                <td class="px-2 py-1 text-center font-bold border-l border-zinc-200 dark:border-zinc-700 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
+                                    {{ $retItemRowTotal > 0 ? $retItemRowTotal : '' }}
                                 </td>
                             </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                        @endforeach
+                    </tbody>
+                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
+                        <tr>
+                            <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
+                            @php $grandRetTotalTr = 0; @endphp
+                            @foreach($grid as $marketId => $row)
+                                @php
+                                    $mRetColTotal = collect($row['returns'] ?? [])->sum(fn($q) => (float)($q ?: 0));
+                                    $grandRetTotalTr += $mRetColTotal;
+                                @endphp
+                                <td class="px-2 py-3 text-center text-emerald-600 dark:text-emerald-400 border-r border-zinc-200 dark:border-zinc-700/60">{{ $mRetColTotal > 0 ? $mRetColTotal : '' }}</td>
+                            @endforeach
+                            @if($this->canEdit && count($this->availableMarkets) > 0)
+                                <td></td>
+                            @endif
+                            <td class="px-3 py-3 text-center bg-emerald-500/10 border-l border-zinc-200 dark:border-zinc-700 text-emerald-600 dark:text-emerald-400">
+                                {{ $grandRetTotalTr > 0 ? $grandRetTotalTr : '' }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
 
-                {{-- MODE 2: Pasar ↓ Item → --}}
-                <div x-show="layout === 'market_rows'" style="display: none; contain: layout paint;" class="sticky-matrix overflow-auto max-h-[50dvh] lg:max-h-[58vh] overscroll-contain relative">
-                    <table class="w-full text-sm text-left">
-                        <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
-                            <tr>
-                                <th class="px-4 py-3 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 min-w-[200px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">PASAR</th>
-                                @foreach($this->result_items as $item)
-                                    <th class="px-2 py-3 font-semibold text-center min-w-[90px]">
-                                        <div>{{ $item->name }}</div>
-                                        <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
-                                    </th>
-                                @endforeach
-                                <th class="px-3 py-3 font-semibold text-center border-l border-zinc-200 dark:border-zinc-700 min-w-[90px] bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">TOTAL</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
-                            @foreach($ret['markets'] as $mKey => $mName)
-                                <tr>
-                                    <td class="px-3 py-2 sticky left-0 z-10 bg-white dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700 font-medium truncate">
-                                        {{ $mName }}
-                                    </td>
-                                    @foreach($this->result_items as $item)
-                                        @php $qty = $ret['matrix'][$mKey][$item->id] ?? 0; @endphp
-                                        <td class="px-2 py-2 text-center text-[15px] {{ $qty > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-zinc-300 dark:text-zinc-700' }}">
-                                            {{ $qty > 0 ? $qty : '' }}
-                                        </td>
-                                    @endforeach
-                                    <td class="px-3 py-2 text-center font-bold border-l border-zinc-200 dark:border-zinc-700 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
-                                        {{ ($ret['marketTotals'][$mKey] ?? 0) > 0 ? $ret['marketTotals'][$mKey] : '' }}
-                                    </td>
-                                </tr>
+            {{-- MODE 2: Pasar ↓ Item → --}}
+            <div x-show="layout === 'market_rows'" style="display: none; contain: layout paint;" class="sticky-matrix overflow-auto max-h-[55dvh] lg:max-h-[62vh] overscroll-contain relative">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-zinc-700 dark:text-zinc-300 uppercase bg-zinc-100 dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700 sticky top-0 z-20">
+                        <tr>
+                            <th class="px-4 py-3 font-semibold sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 min-w-[200px] shadow-[1px_0_0_0_rgba(0,0,0,0.05)] dark:shadow-none">PASAR</th>
+                            @foreach($this->result_items as $item)
+                                <th class="px-2 py-3 font-semibold text-center min-w-[90px]">
+                                    <div>{{ $item->name }}</div>
+                                    <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
+                                </th>
                             @endforeach
-                        </tbody>
-                        <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
-                            <tr>
-                                <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
+                            <th class="px-3 py-3 font-semibold text-center border-l border-zinc-200 dark:border-zinc-700 min-w-[90px] bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">TOTAL</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                        @forelse($grid as $marketId => $row)
+                            @php
+                                $retRowTotal = collect($row['returns'] ?? [])->sum(fn($q) => (float)($q ?: 0));
+                            @endphp
+                            <tr wire:key="ds-ret-row-{{ $marketId }}-{{ $date }}-{{ $selected_category_id }}"
+                                class="hover:bg-zinc-50 dark:hover:bg-white/[0.02] group">
+                                <td class="px-3 py-2 sticky left-0 z-10 bg-white dark:bg-zinc-900 group-hover:bg-zinc-50 dark:group-hover:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 font-medium truncate">
+                                    {{ $row['market_name'] }}
+                                </td>
                                 @foreach($this->result_items as $item)
-                                    @php $cTot = $ret['itemTotals'][$item->id] ?? 0; @endphp
-                                    <td class="px-2 py-3 text-center text-emerald-600 dark:text-emerald-400">{{ $cTot > 0 ? $cTot : '' }}</td>
+                                    <td class="px-1 py-1.5">
+                                        @if($this->canEdit)
+                                            <input type="number" step="1" min="0"
+                                                wire:key="ds-ret-cell-{{ $marketId }}-{{ $item->id }}"
+                                                wire:model.live.blur="grid.{{ $marketId }}.returns.{{ $item->id }}"
+                                                x-on:keydown.enter.prevent="$el.blur()"
+                                                class="w-full text-center bg-transparent border-transparent hover:border-zinc-300 dark:hover:border-zinc-600 focus:bg-white dark:focus:bg-zinc-800 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-md py-1.5 text-[15px] text-emerald-600 dark:text-emerald-400 font-medium"
+                                                placeholder="" />
+                                        @else
+                                            <div class="text-center py-1.5 text-[15px] text-emerald-600 dark:text-emerald-400 font-medium">
+                                                {{ (float)($row['returns'][$item->id] ?? 0) > 0 ? $row['returns'][$item->id] : '' }}
+                                            </div>
+                                        @endif
+                                    </td>
                                 @endforeach
-                                <td class="px-3 py-3 text-center bg-emerald-500/10 border-l border-zinc-200 dark:border-zinc-700 text-emerald-600 dark:text-emerald-400">
-                                    {{ $ret['grandTotal'] > 0 ? $ret['grandTotal'] : '' }}
+                                <td class="px-3 py-1.5 text-center font-bold border-l border-zinc-200 dark:border-zinc-700 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400">
+                                    {{ $retRowTotal > 0 ? $retRowTotal : '' }}
                                 </td>
                             </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            @endif
+                        @empty
+                            <tr>
+                                <td colspan="{{ $this->result_items->count() + 2 }}" class="px-4 py-8 text-center text-sm text-zinc-400">
+                                    Belum ada pasar ditambahkan. Pilih pasar lewat dropdown di bawah untuk mulai mengisi.
+                                </td>
+                            </tr>
+                        @endforelse
+
+                        @if($this->canEdit && count($this->availableMarkets) > 0)
+                            <tr class="bg-zinc-50/70 dark:bg-white/[0.02]">
+                                <td class="px-3 py-2 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900 border-r border-zinc-200 dark:border-zinc-700">
+                                    <x-searchable-select
+                                        wire:key="ds-ret-add-market-{{ count($grid) }}-{{ $date }}-{{ $selected_category_id }}"
+                                        wire:model.live="addMarketId"
+                                        :options="$this->availableMarkets"
+                                        size="sm"
+                                        placeholder="+ Tambah Pasar..."
+                                    />
+                                </td>
+                                <td colspan="{{ $this->result_items->count() + 1 }}" class="px-4 py-2 text-xs text-zinc-400">
+                                    Pilih pasar di sebelah kiri untuk menambahkan baris baru
+                                </td>
+                            </tr>
+                        @endif
+                    </tbody>
+                    <tfoot class="bg-zinc-100 dark:bg-zinc-800 border-t-2 border-zinc-200 dark:border-zinc-700 font-bold sticky bottom-0 z-20">
+                        <tr>
+                            <td class="px-4 py-3 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 border-r border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 text-right">TTL</td>
+                            @php $grandRetTotal = 0; @endphp
+                            @foreach($this->result_items as $item)
+                                @php
+                                    $retColTotal = collect($grid)->sum(fn($row) => (float)($row['returns'][$item->id] ?? 0));
+                                    $grandRetTotal += $retColTotal;
+                                @endphp
+                                <td class="px-2 py-3 text-center text-emerald-600 dark:text-emerald-400">{{ $retColTotal > 0 ? $retColTotal : '' }}</td>
+                            @endforeach
+                            <td class="px-3 py-3 text-center bg-emerald-500/10 border-l border-zinc-200 dark:border-zinc-700 text-emerald-600 dark:text-emerald-400">
+                                {{ $grandRetTotal > 0 ? $grandRetTotal : '' }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
         </div>
         </div>
     @endif

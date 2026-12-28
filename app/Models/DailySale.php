@@ -82,7 +82,7 @@ class DailySale extends Model
     }
 
     /**
-     * Memproses mutasi stok OUT untuk penjualan harian ini.
+     * Memproses mutasi stok OUT (Penjualan Harian) & IN (Retur Pasar) untuk penjualan harian ini.
      * Harus dipanggil setelah DailySale & DailySaleItem disimpan.
      */
     public function processMutations(): void
@@ -93,7 +93,8 @@ class DailySale extends Model
 
             foreach ($saleItems as $saleItem) {
                 $qty = (float) $saleItem->quantity;
-                if ($qty <= 0) {
+                $retQty = (float) ($saleItem->return_quantity ?? 0);
+                if ($qty <= 0 && $retQty <= 0) {
                     continue;
                 }
 
@@ -102,23 +103,46 @@ class DailySale extends Model
                     ['current_stock' => 0, 'physical_stock' => 0]
                 );
                 $stock = WarehouseStock::where('id', $stock->id)->lockForUpdate()->first();
-                $stock->current_stock -= $qty;
-                $stock->physical_stock -= $qty;
-                $stock->save();
 
-                StockMutation::create([
-                    'warehouse_id' => $this->warehouse_id,
-                    'item_id' => $saleItem->item_id,
-                    'type' => 'out',
-                    'quantity' => $qty,
-                    'reference_type' => self::class,
-                    'reference_id' => $this->id,
-                    'user_id' => $this->user_id,
-                    'mutation_date' => $this->date,
-                    'sender_name' => "Pasar: {$marketName}",
-                    'transaction_category' => 'Penjualan Harian',
-                    'notes' => "Penjualan Harian Pasar {$marketName}" . ($this->notes ? ": {$this->notes}" : ''),
-                ]);
+                if ($qty > 0) {
+                    $stock->current_stock -= $qty;
+                    $stock->physical_stock -= $qty;
+
+                    StockMutation::create([
+                        'warehouse_id' => $this->warehouse_id,
+                        'item_id' => $saleItem->item_id,
+                        'type' => 'out',
+                        'quantity' => $qty,
+                        'reference_type' => self::class,
+                        'reference_id' => $this->id,
+                        'user_id' => $this->user_id,
+                        'mutation_date' => $this->date,
+                        'sender_name' => "Pasar: {$marketName}",
+                        'transaction_category' => 'Penjualan Harian',
+                        'notes' => "Penjualan Harian Pasar {$marketName}" . ($this->notes ? ": {$this->notes}" : ''),
+                    ]);
+                }
+
+                if ($retQty > 0) {
+                    $stock->current_stock += $retQty;
+                    $stock->physical_stock += $retQty;
+
+                    StockMutation::create([
+                        'warehouse_id' => $this->warehouse_id,
+                        'item_id' => $saleItem->item_id,
+                        'type' => 'in',
+                        'quantity' => $retQty,
+                        'reference_type' => self::class,
+                        'reference_id' => $this->id,
+                        'user_id' => $this->user_id,
+                        'mutation_date' => $this->date,
+                        'sender_name' => "Retur Pasar: {$marketName}",
+                        'transaction_category' => 'Retur Pasar',
+                        'notes' => "Retur dari Pasar {$marketName}" . ($this->notes ? ": {$this->notes}" : ''),
+                    ]);
+                }
+
+                $stock->save();
             }
         });
     }

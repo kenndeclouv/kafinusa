@@ -6,9 +6,6 @@ use App\Models\DailySale;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\Market;
-use App\Models\ShipmentBatch;
-use App\Models\ShipmentPlan;
-use App\Models\StockMutation;
 use App\Models\Warehouse;
 use App\Traits\SortsReportCategories;
 use Carbon\Carbon;
@@ -98,15 +95,18 @@ class Show extends Component
             }
 
             $itemsMap = [];
+            $returnsMap = [];
             foreach ($resultItems as $item) {
                 $rowItem = $sale->items->firstWhere('item_id', $item->id);
                 $itemsMap[$item->id] = ($rowItem && $rowItem->quantity > 0) ? ($rowItem->quantity + 0) : '';
+                $returnsMap[$item->id] = ($rowItem && $rowItem->return_quantity > 0) ? ($rowItem->return_quantity + 0) : '';
             }
 
             $this->grid[$sale->market_id] = [
                 'daily_sale_id' => $sale->id,
                 'market_name' => $sale->market?->name ?? 'Pasar Terhapus',
                 'items' => $itemsMap,
+                'returns' => $returnsMap,
             ];
         }
 
@@ -123,13 +123,16 @@ class Show extends Component
             $missingMarkets = Market::whereIn('id', $missingIds)->orderBy('name')->get();
             foreach ($missingMarkets as $market) {
                 $itemsMap = [];
+                $returnsMap = [];
                 foreach ($resultItems as $item) {
                     $itemsMap[$item->id] = '';
+                    $returnsMap[$item->id] = '';
                 }
                 $this->grid[$market->id] = [
                     'daily_sale_id' => null,
                     'market_name' => $market->name,
                     'items' => $itemsMap,
+                    'returns' => $returnsMap,
                 ];
             }
         }
@@ -170,14 +173,17 @@ class Show extends Component
         }
 
         $itemsMap = [];
+        $returnsMap = [];
         foreach ($this->result_items as $item) {
             $itemsMap[$item->id] = '';
+            $returnsMap[$item->id] = '';
         }
 
         $this->grid[$market->id] = [
             'daily_sale_id' => $sale?->id,
             'market_name' => $market->name,
             'items' => $itemsMap,
+            'returns' => $returnsMap,
         ];
 
         $this->addMarketId = null;
@@ -260,6 +266,9 @@ class Show extends Component
         foreach ($row['items'] as $qty) {
             $totalQty += max(0, (float) ($qty ?: 0));
         }
+        foreach (($row['returns'] ?? []) as $retQty) {
+            $totalQty += max(0, (float) ($retQty ?: 0));
+        }
 
         try {
             $lockKey = "daily_sale_save_{$this->warehouse->id}_{$this->selected_category_id}_{$marketId}_{$this->date}";
@@ -322,10 +331,12 @@ class Show extends Component
 
                     foreach ($row['items'] as $itemId => $qty) {
                         $cleanQty = max(0, (float) ($qty ?: 0));
-                        if ($cleanQty > 0) {
+                        $cleanRet = max(0, (float) ($row['returns'][$itemId] ?? 0));
+                        if ($cleanQty > 0 || $cleanRet > 0) {
                             $sale->items()->create([
                                 'item_id' => (int) $itemId,
                                 'quantity' => $cleanQty,
+                                'return_quantity' => $cleanRet,
                             ]);
                         }
                     }
@@ -350,91 +361,6 @@ class Show extends Component
                 variant: 'danger'
             );
         }
-    }
-
-    #[Computed]
-    public function marketReturns(): array
-    {
-        if (!$this->selected_category_id || !$this->date) {
-            return ['markets' => [], 'matrix' => [], 'itemTotals' => [], 'marketTotals' => [], 'grandTotal' => 0];
-        }
-
-        $itemIds = $this->result_items->pluck('id')->all();
-        if (empty($itemIds)) {
-            return ['markets' => [], 'matrix' => [], 'itemTotals' => [], 'marketTotals' => [], 'grandTotal' => 0];
-        }
-
-        $mutations = StockMutation::where('warehouse_id', $this->warehouse->id)
-            ->whereDate('mutation_date', $this->date)
-            ->whereIn('transaction_category', ['Retur', 'Koreksi Retur'])
-            ->whereIn('item_id', $itemIds)
-            ->get();
-
-        if ($mutations->isEmpty()) {
-            return ['markets' => [], 'matrix' => [], 'itemTotals' => [], 'marketTotals' => [], 'grandTotal' => 0];
-        }
-
-        $batchIds = $mutations->where('reference_type', ShipmentBatch::class)->pluck('reference_id')->filter()->unique()->all();
-        $planIds = $mutations->where('reference_type', ShipmentPlan::class)->pluck('reference_id')->filter()->unique()->all();
-
-        $batches = !empty($batchIds)
-            ? ShipmentBatch::with('shipmentPlan.orderBook.market')->whereIn('id', $batchIds)->get()->keyBy('id')
-            : collect();
-
-        $plans = !empty($planIds)
-            ? ShipmentPlan::with('orderBook.market')->whereIn('id', $planIds)->get()->keyBy('id')
-            : collect();
-
-        $markets = [];
-        $matrix = [];
-
-        foreach ($mutations as $mut) {
-            $market = null;
-            if ($mut->reference_type === ShipmentBatch::class && $mut->reference_id) {
-                $market = $batches->get($mut->reference_id)?->shipmentPlan?->orderBook?->market;
-            } elseif ($mut->reference_type === ShipmentPlan::class && $mut->reference_id) {
-                $market = $plans->get($mut->reference_id)?->orderBook?->market;
-            }
-
-            $marketKey = $market ? 'm_' . $market->id : 'other';
-            $marketName = $market?->name ?? 'Pasar Lainnya';
-
-            $markets[$marketKey] = $marketName;
-            $delta = $mut->type === 'in' ? (float) $mut->quantity : -(float) $mut->quantity;
-            $matrix[$marketKey][$mut->item_id] = ($matrix[$marketKey][$mut->item_id] ?? 0) + $delta;
-        }
-
-        $itemTotals = [];
-        $marketTotals = [];
-        $grandTotal = 0.0;
-
-        foreach ($matrix as $mKey => $itemsMap) {
-            $mSum = 0.0;
-            foreach ($itemsMap as $itemId => $qty) {
-                $clean = $qty > 0 ? ($qty + 0) : 0;
-                $matrix[$mKey][$itemId] = $clean;
-                if ($clean > 0) {
-                    $mSum += $clean;
-                    $itemTotals[$itemId] = ($itemTotals[$itemId] ?? 0) + $clean;
-                }
-            }
-            if ($mSum <= 0) {
-                unset($markets[$mKey], $matrix[$mKey]);
-            } else {
-                $marketTotals[$mKey] = $mSum + 0;
-                $grandTotal += $mSum;
-            }
-        }
-
-        asort($markets);
-
-        return [
-            'markets' => $markets,
-            'matrix' => $matrix,
-            'itemTotals' => $itemTotals,
-            'marketTotals' => $marketTotals,
-            'grandTotal' => $grandTotal + 0,
-        ];
     }
 
     #[Computed]
