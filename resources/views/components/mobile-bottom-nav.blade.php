@@ -221,11 +221,11 @@
         <svg width="0" height="0" style="position: absolute" aria-hidden="true">
             <filter id="lg-filter" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
                 <feImage x="0" y="0" :width="lensW" :height="lensH" :href="lensMapUri" result="displacementMap" />
-                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="34" xChannelSelector="R" yChannelSelector="G" />
+                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="12" xChannelSelector="R" yChannelSelector="G" />
                 <feColorMatrix type="matrix" result="displacedR" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" />
-                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="32" xChannelSelector="R" yChannelSelector="G" />
+                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="11" xChannelSelector="R" yChannelSelector="G" />
                 <feColorMatrix type="matrix" result="displacedG" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" />
-                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="30" xChannelSelector="R" yChannelSelector="G" />
+                <feDisplacementMap in="SourceGraphic" in2="displacementMap" scale="10" xChannelSelector="R" yChannelSelector="G" />
                 <feColorMatrix type="matrix" result="displacedB" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" />
                 <feBlend in="displacedR" in2="displacedG" mode="screen" result="rg" />
                 <feBlend in="rg" in2="displacedB" mode="screen" />
@@ -257,7 +257,7 @@
                             x-cloak
                             x-transition:enter="animate-sheet-in"
                             x-transition:leave="animate-sheet-out"
-                            class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/70 dark:bg-zinc-900/68 backdrop-blur-2xl backdrop-saturate-150 border border-white/50 dark:border-white/[0.14] shadow-[0_20px_56px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.16)] select-none"
+                            class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/55 dark:bg-zinc-900/55 backdrop-blur-md backdrop-saturate-150 border border-white/60 dark:border-white/[0.16] shadow-[0_20px_56px_rgba(0,0,0,0.18),inset_0_1.5px_0_rgba(255,255,255,0.75)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] select-none"
                         >
                         <div class="max-h-[68dvh] overflow-y-auto overscroll-contain p-2">
                             @foreach ($databaseGroups as $gIdx => $group)
@@ -295,7 +295,7 @@
                     x-cloak
                     x-transition:enter="animate-sheet-in"
                     x-transition:leave="animate-sheet-out"
-                    class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/70 dark:bg-zinc-900/68 backdrop-blur-2xl backdrop-saturate-150 border border-white/50 dark:border-white/[0.14] shadow-[0_20px_56px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.65)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,255,255,0.16)] select-none"
+                    class="pointer-events-auto w-[min(340px,calc(100vw-24px))] overflow-hidden rounded-[28px] bg-white/55 dark:bg-zinc-900/55 backdrop-blur-md backdrop-saturate-150 border border-white/60 dark:border-white/[0.16] shadow-[0_20px_56px_rgba(0,0,0,0.18),inset_0_1.5px_0_rgba(255,255,255,0.75)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)] select-none"
                 >
                     <div class="max-h-[68dvh] overflow-y-auto overscroll-contain p-2">
                         @foreach ($moreGroups as $gIdx => $group)
@@ -362,8 +362,14 @@
                 @pointerup="finishPointer($event, false)"
                 @pointercancel="finishPointer($event, true)"
                 style="width: min({{ count($navItems) * 84 + 8 }}px, calc(100vw - 24px)); height: 62px; touch-action: none; -webkit-tap-highlight-color: transparent; will-change: transform; transition: transform 180ms cubic-bezier(0.34, 1.45, 0.64, 1);"
-                class="pointer-events-auto relative flex items-center p-1 rounded-full select-none bg-white/45 dark:bg-zinc-900/45 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/[0.16] shadow-[0_8px_32px_rgba(0,0,0,0.12),inset_0_1.5px_0_rgba(255,255,255,0.75),inset_0_-1px_0_rgba(0,0,0,0.05)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]"
+                class="pointer-events-auto relative flex items-center p-1 rounded-full select-none"
             >
+                {{-- Frosted Bar Background sebagai sibling (bukan parent) agar lens tidak kena Backdrop Root hitam --}}
+                <div
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-0 z-0 rounded-full bg-white/45 dark:bg-zinc-900/45 backdrop-blur-md backdrop-saturate-150 border border-white/60 dark:border-white/[0.16] shadow-[0_8px_32px_rgba(0,0,0,0.12),inset_0_1.5px_0_rgba(255,255,255,0.75),inset_0_-1px_0_rgba(0,0,0,0.05)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]"
+                ></div>
+
                 {{-- Active Clear Liquid Glass Lens (0 blur, pure optical refraction + specular reflection) --}}
                 <div
                     x-ref="lensWrap"
@@ -375,7 +381,7 @@
                     <div x-ref="lensJelly" class="w-full h-full" style="will-change: transform;">
                         <div
                             :style="pressed
-                                ? 'will-change: transform; transform: scale(1.16, 1.32); transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1); background: rgba(255, 255, 255, 0); backdrop-filter: url(#lg-filter) saturate(1.5) brightness(1.1); -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.5), inset 0 0 12px rgba(255, 255, 255, 0.2), 0 8px 32px rgba(0, 0, 0, 0.2);'
+                                ? 'will-change: transform; transform: scale(1.16, 1.32); transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1); background: rgba(255, 255, 255, 0.08); backdrop-filter: url(#lg-filter) saturate(1.5) brightness(1.1); -webkit-backdrop-filter: saturate(1.8) brightness(1.15) contrast(1.05); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 0 12px rgba(255, 255, 255, 0.2), 0 8px 32px rgba(0, 0, 0, 0.2);'
                                 : 'will-change: transform; transform: scale(1, 1); transition: transform 220ms cubic-bezier(0.34, 1.45, 0.64, 1);'"
                             :class="pressed ? '' : 'bg-black/[0.065] dark:bg-white/[0.11] ring-1 ring-inset ring-white/55 dark:ring-white/15'"
                             class="w-full h-full rounded-full"
