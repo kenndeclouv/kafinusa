@@ -375,22 +375,35 @@
     @persist('global-loading')
     <dialog x-data="{
         requests: 0,
+        _watchdog: null,
         startLoading() {
             this.requests++;
+            clearTimeout(this._watchdog);
+            this._watchdog = setTimeout(() => this.resetLoading(), 12000);
             if (this.$el.isConnected && !this.$el.open) {
                 try { this.$el.showModal(); } catch (e) {}
             }
         },
         stopLoading() {
             if (this.requests > 0) this.requests--;
-            if (this.requests === 0 && this.$el.isConnected && this.$el.open) {
+            if (this.requests === 0) {
+                clearTimeout(this._watchdog);
+                if (this.$el.isConnected && this.$el.open) {
+                    try { this.$el.close(); } catch (e) {}
+                }
+            }
+        },
+        resetLoading() {
+            clearTimeout(this._watchdog);
+            this.requests = 0;
+            if (this.$el.isConnected && this.$el.open) {
                 try { this.$el.close(); } catch (e) {}
             }
         }
     }" x-init="document.addEventListener('click', (e) => {
         const link = e.target.closest('a[wire\\:navigate], a[wire\\:navigate\\.hover]');
-        if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href !== window.location.href) {
-            startLoading();
+        if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && link.target !== '_blank' && link.href.split('#')[0] !== window.location.href.split('#')[0]) {
+            this.startLoading();
         }
     });
     window.addEventListener('app:loading-start', () => {
@@ -403,12 +416,9 @@
             this.startLoading();
         }
     });
-    document.addEventListener('livewire:navigated', () => {
-        this.requests = 0;
-        if (this.$el.isConnected && this.$el.open) {
-            try { this.$el.close(); } catch (e) {}
-        }
-    });
+    document.addEventListener('livewire:navigated', () => this.resetLoading());
+    document.addEventListener('livewire:navigate-failed', () => this.resetLoading());
+    window.addEventListener('pageshow', () => this.resetLoading());
     
     Livewire.hook('commit', ({ component, commit, succeed, fail }) => {
         if (component?.name === 'ai-assistant') return;
