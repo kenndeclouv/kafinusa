@@ -8,10 +8,19 @@
             </flux:text>
         </div>
 
-        @canany(['competitors:read', 'competitors:create'])
-            <flux:button wire:click="openCompetitorsModal" variant="primary" icon="building-storefront">
-                Kelola Kompetitor ({{ $this->competitors->count() }})
-            </flux:button>
+        @canany(['competitors:read', 'competitors:create', 'competitor_prices:update'])
+            <div class="flex flex-wrap items-center gap-2">
+                @can('competitor_prices:update')
+                    <flux:button wire:click="saveSnapshot" variant="outline" icon="camera">
+                        Simpan Snapshot Hari Ini
+                    </flux:button>
+                @endcan
+                @canany(['competitors:read', 'competitors:create'])
+                    <flux:button wire:click="openCompetitorsModal" variant="primary" icon="building-storefront">
+                        Kelola Kompetitor ({{ $this->competitors->count() }})
+                    </flux:button>
+                @endcanany
+            </div>
         @endcanany
     </div>
 
@@ -79,6 +88,26 @@
         @endif
     </div>
 
+    <!-- Tabs: Harga Saat Ini vs Riwayat Harga (Bulanan) -->
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="w-full sm:w-auto">
+            <x-tabs :active="$viewMode" :full="true" class="sm:!w-auto" @tab-change="$wire.set('viewMode', $event.detail)">
+                <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="current" @click="select('current', $el)">
+                    Harga Saat Ini
+                </button>
+                <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="history" @click="select('history', $el)">
+                    Riwayat Harga (Per Bulan)
+                </button>
+            </x-tabs>
+        </div>
+
+        @if ($viewMode === 'history')
+            <div class="w-full sm:w-52">
+                <x-searchable-select wire:model.live="historyMonth" :options="$this->availableHistoryMonths" variant="ios" :searchable="false" placeholder="Pilih Bulan..." />
+            </div>
+        @endif
+    </div>
+
     <!-- Excel-style Comparison Matrix -->
     @if ($this->competitors->isEmpty())
         <div class="rounded-3xl border border-dashed border-zinc-300 dark:border-white/15 bg-zinc-50 dark:bg-white/[0.02] py-16 px-6 text-center">
@@ -94,6 +123,104 @@
                     Tambah Kompetitor
                 </flux:button>
             @endcan
+        </div>
+    @elseif ($viewMode === 'history')
+        @php
+            $hMatrix = $this->historyMatrix;
+            $hCells = $hMatrix['cells'];
+            $hOur = $hMatrix['ourPrices'];
+        @endphp
+        <div class="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden shadow-xs w-full">
+            <div class="px-4 py-2.5 bg-zinc-50 dark:bg-zinc-800/70 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-semibold text-zinc-700 dark:text-zinc-200">
+                    Riwayat Perbandingan: {{ $this->availableHistoryMonths[$historyMonth] ?? $historyMonth }}
+                </span>
+                <span class="text-zinc-500 dark:text-zinc-400">
+                    Menampilkan snapshot terakhir di bulan tersebut. Klik &ldquo;Simpan Snapshot Hari Ini&rdquo; untuk merekam semua harga saat ini.
+                </span>
+            </div>
+            <div class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200">
+                            <th rowspan="2" class="sticky left-0 z-20 bg-zinc-100 dark:bg-zinc-800 text-left px-3.5 py-2 font-bold border border-zinc-200 dark:border-zinc-700/80 min-w-[200px] whitespace-nowrap">
+                                Barang
+                            </th>
+                            <th rowspan="2" class="text-right px-3.5 py-2 font-bold border border-zinc-200 dark:border-zinc-700/80 min-w-[115px] whitespace-nowrap">
+                                Harga Kita<br>
+                                <span class="text-[10px] font-normal text-zinc-500 dark:text-zinc-400">({{ $this->availablePriceTypes[$ourPriceType] ?? ucfirst($ourPriceType) }})</span>
+                            </th>
+                            @foreach ($this->competitors as $comp)
+                                <th colspan="2" class="text-center px-3 py-1.5 font-bold border border-zinc-200 dark:border-zinc-700/80 whitespace-nowrap bg-zinc-100/80 dark:bg-zinc-800">
+                                    {{ $comp->name }}
+                                </th>
+                            @endforeach
+                        </tr>
+                        <tr class="bg-zinc-50 dark:bg-zinc-800/70 text-zinc-500 dark:text-zinc-400 text-[10px] uppercase tracking-wider">
+                            @foreach ($this->competitors as $comp)
+                                <th class="text-right px-2.5 py-1.5 font-semibold border border-zinc-200 dark:border-zinc-700/80 w-[135px] whitespace-nowrap">Harga</th>
+                                <th class="text-right px-2.5 py-1.5 font-semibold border border-zinc-200 dark:border-zinc-700/80 min-w-[140px] whitespace-nowrap">Selisih</th>
+                            @endforeach
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($this->items as $item)
+                            @php
+                                $ourHistPrice = (int) ($hOur[$item->id] ?? 0);
+                            @endphp
+                            <tr class="hover:bg-zinc-50 dark:hover:bg-white/[0.03]" wire:key="cph-item-{{ $item->id }}">
+                                <td class="sticky left-0 z-10 bg-white dark:bg-zinc-900 px-3.5 py-2 border border-zinc-200 dark:border-zinc-800 whitespace-nowrap font-semibold text-zinc-900 dark:text-white">
+                                    {{ ($item->category?->name ?? 'Lain-lain') . ' ' . $item->name }}
+                                </td>
+                                <td class="px-3.5 py-2 text-right font-mono font-semibold text-zinc-900 dark:text-white border border-zinc-200 dark:border-zinc-800 whitespace-nowrap tabular-nums bg-zinc-50/50 dark:bg-white/[0.02]">
+                                    {{ $ourHistPrice > 0 ? number_format($ourHistPrice, 0, ',', '.') : '—' }}
+                                </td>
+
+                                @foreach ($this->competitors as $comp)
+                                    @php
+                                        $hCell = $hCells[$item->id][$comp->id] ?? null;
+                                        $cPrice = $hCell ? $hCell['price'] : null;
+                                        $rowOur = $hCell && $hCell['our_price'] > 0 ? $hCell['our_price'] : $ourHistPrice;
+                                        $hDiff = ($cPrice !== null && $cPrice > 0 && $rowOur > 0) ? ($rowOur - $cPrice) : null;
+                                    @endphp
+                                    <td class="px-2.5 py-2 text-right border border-zinc-200 dark:border-zinc-800 align-middle">
+                                        @if ($hCell && $cPrice > 0)
+                                            <div class="font-mono font-medium text-zinc-800 dark:text-zinc-200 tabular-nums">
+                                                {{ number_format($cPrice, 0, ',', '.') }}
+                                            </div>
+                                            <div class="text-[9px] text-zinc-400">
+                                                {{ $hCell['date'] }}
+                                            </div>
+                                        @else
+                                            <span class="text-zinc-400">—</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-2.5 py-2 text-right border border-zinc-200 dark:border-zinc-800 align-middle whitespace-nowrap">
+                                        @if ($hDiff === null)
+                                            <span class="text-zinc-400">—</span>
+                                        @elseif ($hDiff < 0)
+                                            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">-{{ number_format(abs($hDiff), 0, ',', '.') }}</span>
+                                            <span class="ml-1 text-[9px] font-medium text-emerald-600/80 dark:text-emerald-400/80">murah</span>
+                                        @elseif ($hDiff > 0)
+                                            <span class="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">+{{ number_format($hDiff, 0, ',', '.') }}</span>
+                                            <span class="ml-1 text-[9px] font-medium text-rose-600/80 dark:text-rose-400/80">mahal</span>
+                                        @else
+                                            <span class="font-mono font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">0</span>
+                                            <span class="ml-1 text-[9px] text-zinc-400">sama</span>
+                                        @endif
+                                    </td>
+                                @endforeach
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="{{ 2 + ($this->competitors->count() * 2) }}" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800">
+                                    Belum ada riwayat harga pada bulan ini.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </div>
     @else
         @php

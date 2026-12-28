@@ -27,6 +27,58 @@ class Item extends Model
         'is_saleable' => 'boolean',
     ];
 
+    protected static function booted(): void
+    {
+        static::created(function (Item $item) {
+            if (!is_array($item->prices)) {
+                return;
+            }
+            foreach ($item->prices as $type => $val) {
+                ItemPriceHistory::create([
+                    'item_id' => $item->id,
+                    'price_type' => (string) $type,
+                    'old_price' => null,
+                    'new_price' => (int) $val,
+                    'changed_by' => auth()->id(),
+                ]);
+            }
+        });
+
+        static::updated(function (Item $item) {
+            if (!$item->wasChanged('prices')) {
+                return;
+            }
+
+            $rawOld = $item->getOriginal('prices');
+            $old = is_string($rawOld) ? (json_decode($rawOld, true) ?: []) : (is_array($rawOld) ? $rawOld : []);
+            $new = is_array($item->prices) ? $item->prices : [];
+
+            $allTypes = array_unique(array_merge(array_keys($old), array_keys($new)));
+            foreach ($allTypes as $type) {
+                $hadOld = array_key_exists($type, $old);
+                $oldVal = $hadOld ? (int) $old[$type] : null;
+                $newVal = array_key_exists($type, $new) ? (int) $new[$type] : 0;
+
+                if ($oldVal === $newVal) {
+                    continue;
+                }
+
+                ItemPriceHistory::create([
+                    'item_id' => $item->id,
+                    'price_type' => (string) $type,
+                    'old_price' => $oldVal,
+                    'new_price' => $newVal,
+                    'changed_by' => auth()->id(),
+                ]);
+            }
+        });
+    }
+
+    public function priceHistories()
+    {
+        return $this->hasMany(ItemPriceHistory::class)->latest();
+    }
+
     public function category()
     {
         return $this->belongsTo(ItemCategory::class, 'item_category_id');

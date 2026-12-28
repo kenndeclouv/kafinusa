@@ -43,7 +43,7 @@ class DailyRecap extends Component
             $this->categoryId = ItemCategory::where('name', 'TNE')->value('id')
                 ?? ItemCategory::orderBy('name')->value('id');
         }
-        if (!in_array($this->activeTab, ['sales', 'warehouse', 'diff'], true)) {
+        if (!in_array($this->activeTab, ['sales', 'warehouse', 'retur', 'diff'], true)) {
             $this->activeTab = 'diff';
         }
     }
@@ -71,6 +71,7 @@ class DailyRecap extends Component
 
         $sales = [];
         $warehouse = [];
+        $retur = [];
         $diff = [];
 
         $startDate = $startOfMonth->format('Y-m-d');
@@ -91,19 +92,23 @@ class DailyRecap extends Component
             $sales[(int) $row->day][(int) $row->item_id] = (float) $row->total_qty;
         }
 
-        // 2. Penjualan Gudang Netto (Muat - Retur, agregasi SQL langsung dari DailySaleItem)
+        // 2. Penjualan Gudang Netto & Retur Gudang (agregasi SQL langsung dari DailySaleItem)
         $warehouseRows = DB::table('daily_sale_items')
             ->join('daily_sales', 'daily_sales.id', '=', 'daily_sale_items.daily_sale_id')
             ->where('daily_sales.item_category_id', $categoryId)
             ->whereIn('daily_sale_items.item_id', $itemIds)
             ->whereBetween('daily_sales.date', [$startDate, $endDate])
             ->when($marketId !== 'all' && is_numeric($marketId), fn ($q) => $q->where('daily_sales.market_id', (int) $marketId))
-            ->selectRaw('DAY(daily_sales.date) as day, daily_sale_items.item_id, SUM(daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) as total_qty')
+            ->selectRaw('DAY(daily_sales.date) as day, daily_sale_items.item_id, SUM(daily_sale_items.quantity - COALESCE(daily_sale_items.return_quantity, 0)) as total_qty, SUM(COALESCE(daily_sale_items.return_quantity, 0)) as retur_qty')
             ->groupByRaw('DAY(daily_sales.date), daily_sale_items.item_id')
             ->get();
 
         foreach ($warehouseRows as $row) {
             $warehouse[(int) $row->day][(int) $row->item_id] = (float) $row->total_qty;
+            $rQty = (float) $row->retur_qty;
+            if ($rQty > 0) {
+                $retur[(int) $row->day][(int) $row->item_id] = $rQty;
+            }
         }
 
         // 3. Selisih (Gudang - Sales)
@@ -123,6 +128,7 @@ class DailyRecap extends Component
             'days' => range(1, $daysInMonth),
             'sales' => $sales,
             'warehouse' => $warehouse,
+            'retur' => $retur,
             'diff' => $diff,
             'month_label' => $startOfMonth->translatedFormat('F Y'),
         ];

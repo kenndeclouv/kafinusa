@@ -33,6 +33,9 @@
                     <button type="button" class="x-tabs-btn" data-tab="warehouse" @click="select('warehouse', $el)">
                         Penjualan Gudang
                     </button>
+                    <button type="button" class="x-tabs-btn" data-tab="retur" @click="select('retur', $el)">
+                        Retur Gudang
+                    </button>
                     <button type="button" class="x-tabs-btn" data-tab="diff" @click="select('diff', $el)">
                         Selisih
                     </button>
@@ -64,7 +67,7 @@
                 $days = $payload['days'];
             @endphp
 
-            @foreach (['sales', 'warehouse', 'diff'] as $tabKey)
+            @foreach (['sales', 'warehouse', 'retur', 'diff'] as $tabKey)
                 @php
                     $matrix = $payload[$tabKey] ?? [];
                     $colTotals = [];

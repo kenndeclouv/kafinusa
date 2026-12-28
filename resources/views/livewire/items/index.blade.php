@@ -1,20 +1,122 @@
 <div>
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
         <div>
             <flux:heading size="xl">Barang</flux:heading>
-            <flux:subheading>Manage your inventory items here.</flux:subheading>
+            <flux:subheading>Kelola master barang beserta riwayat perubahan harganya.</flux:subheading>
         </div>
-        <div class="flex flex-col lg:flex-row items-center gap-3 w-full lg:w-auto mt-4 lg:mt-0">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
             <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari kode, nama, kategori..."
-                icon="magnifying-glass" class="w-full lg:w-64" />
+                icon="magnifying-glass" class="w-full sm:w-56" />
+            <div class="w-full sm:w-44">
+                <x-searchable-select wire:model.live="categoryId"
+                    :options="['all' => 'Semua Kategori'] + $this->categories"
+                    :searchable="true" variant="ios" placeholder="Kategori..." />
+            </div>
+            @if ($tab === 'price_history')
+                <div class="w-full sm:w-40">
+                    <x-searchable-select wire:model.live="priceTypeFilter"
+                        :options="$this->availablePriceTypes"
+                        variant="ios" :searchable="false" placeholder="Tipe Harga..." />
+                </div>
+            @endif
             @can('items:create')
-                <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="ms-auto w-full lg:w-auto">
+                <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="w-full sm:w-auto shrink-0">
                     Tambah Barang
                 </flux:button>
             @endcan
         </div>
     </div>
 
+    {{-- Tabs: Daftar Barang | Riwayat Harga --}}
+    <div class="mb-4 w-full sm:w-auto">
+        <x-tabs :active="$tab" :full="true" class="sm:!w-auto" @tab-change="$wire.set('tab', $event.detail)">
+            <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="list" @click="select('list', $el)">
+                Daftar Barang
+            </button>
+            <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="price_history" @click="select('price_history', $el)">
+                Riwayat Harga
+            </button>
+        </x-tabs>
+    </div>
+
+    @if ($tab === 'price_history')
+        <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+            <div class="overflow-x-auto">
+                <flux:table
+                    class="[&_th:first-child]:!ps-6 [&_td:first-child]:!ps-6 [&_th:last-child]:!pe-6 [&_td:last-child]:!pe-6">
+                    <flux:table.columns>
+                        <flux:table.column>Tanggal &amp; Jam</flux:table.column>
+                        <flux:table.column>Barang</flux:table.column>
+                        <flux:table.column>Tipe Harga</flux:table.column>
+                        <flux:table.column>Dari Harga</flux:table.column>
+                        <flux:table.column>Menjadi Harga</flux:table.column>
+                        <flux:table.column>Selisih</flux:table.column>
+                        <flux:table.column>Diubah Oleh</flux:table.column>
+                    </flux:table.columns>
+                    <flux:table.rows>
+                        @forelse ($this->priceHistories as $hist)
+                            @php
+                                $diff = $hist->old_price !== null ? ($hist->new_price - $hist->old_price) : null;
+                            @endphp
+                            <flux:table.row :key="$hist->id">
+                                <flux:table.cell class="whitespace-nowrap">
+                                    <div class="font-medium text-zinc-900 dark:text-white">{{ $hist->created_at->translatedFormat('d M Y, H:i') }}</div>
+                                    <div class="text-[11px] text-zinc-400">{{ $hist->created_at->diffForHumans() }}</div>
+                                </flux:table.cell>
+                                <flux:table.cell class="whitespace-nowrap">
+                                    <div class="font-semibold text-zinc-900 dark:text-white">
+                                        {{ $hist->item?->name ?? 'Barang Terhapus' }}
+                                        <span class="text-xs font-normal text-zinc-400">({{ $hist->item?->code ?? '-' }})</span>
+                                    </div>
+                                    <div class="mt-0.5">
+                                        <flux:badge color="zinc" size="sm">{{ $hist->item?->category?->name ?? '-' }}</flux:badge>
+                                    </div>
+                                </flux:table.cell>
+                                <flux:table.cell>
+                                    <flux:badge color="sky" size="sm">{{ ucwords(str_replace('_', ' ', $hist->price_type)) }}</flux:badge>
+                                </flux:table.cell>
+                                <flux:table.cell class="font-mono tabular-nums whitespace-nowrap text-zinc-500 dark:text-zinc-400">
+                                    {{ $hist->old_price !== null ? 'Rp ' . number_format($hist->old_price, 0, ',', '.') : '—' }}
+                                </flux:table.cell>
+                                <flux:table.cell class="font-mono font-bold tabular-nums whitespace-nowrap text-zinc-900 dark:text-white">
+                                    Rp {{ number_format($hist->new_price, 0, ',', '.') }}
+                                </flux:table.cell>
+                                <flux:table.cell class="whitespace-nowrap">
+                                    @if ($diff === null)
+                                        <flux:badge color="emerald" size="sm">Harga Awal</flux:badge>
+                                    @elseif ($diff > 0)
+                                        <span class="font-mono text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                                            +Rp {{ number_format($diff, 0, ',', '.') }}
+                                        </span>
+                                    @elseif ($diff < 0)
+                                        <span class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                                            -Rp {{ number_format(abs($diff), 0, ',', '.') }}
+                                        </span>
+                                    @else
+                                        <span class="text-xs text-zinc-400">0</span>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell class="whitespace-nowrap text-xs text-zinc-600 dark:text-zinc-300">
+                                    {{ $hist->changer?->name ?? 'Sistem' }}
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                                    Belum ada riwayat perubahan harga barang. Perubahan harga akan tercatat otomatis saat harga barang disimpan.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </flux:table.rows>
+                </flux:table>
+            </div>
+            @if ($this->priceHistories->hasPages())
+                <div class="px-6 py-4 border-t border-zinc-200 dark:border-white/5">
+                    {{ $this->priceHistories->links() }}
+                </div>
+            @endif
+        </div>
+    @else
     <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
         <div class="overflow-x-auto">
             <flux:table
@@ -98,6 +200,7 @@
             <flux:pagination :paginator="$this->items" class="p-4" />
         @endif
     </div>
+    @endif
 
     <flux:modal :closable="false" scroll="body" name="create-item-modal" class="md:max-w-2xl !rounded-3xl">
         <form wire:submit="save">

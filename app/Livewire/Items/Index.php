@@ -4,6 +4,7 @@ namespace App\Livewire\Items;
 
 use App\Models\Item;
 use App\Models\ItemCategory;
+use App\Models\ItemPriceHistory;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -17,6 +18,9 @@ class Index extends Component
     use WithFileUploads;
 
     public $search = '';
+    public $categoryId = 'all';
+    public $priceTypeFilter = 'all';
+    public $tab = 'list'; // 'list' | 'price_history'
     public $sortBy = 'code';
     public $sortDirection = 'asc';
 
@@ -52,6 +56,21 @@ class Index extends Component
     }
 
     public function updatedSearch()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedCategoryId()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedPriceTypeFilter()
+    {
+        $this->resetPage();
+    }
+
+    public function updatedTab()
     {
         $this->resetPage();
     }
@@ -171,14 +190,54 @@ class Index extends Component
         return Item::query()
             ->with('category')
             ->when($this->search, fn($q) => $q->search($this->search))
+            ->when($this->categoryId !== 'all' && $this->categoryId !== '', fn($q) => $q->where('item_category_id', (int) $this->categoryId))
             ->orderBy($this->sortBy, $this->sortDirection)
             ->paginate(10);
     }
 
     #[Computed]
+    public function priceHistories()
+    {
+        $term = trim((string) $this->search);
+
+        return ItemPriceHistory::query()
+            ->with(['item.category', 'changer'])
+            ->when($this->categoryId !== 'all' && $this->categoryId !== '', function ($q) {
+                $q->whereHas('item', fn($iq) => $iq->where('item_category_id', (int) $this->categoryId));
+            })
+            ->when($this->priceTypeFilter !== 'all' && $this->priceTypeFilter !== '', function ($q) {
+                $q->where('price_type', $this->priceTypeFilter);
+            })
+            ->when($term !== '', function ($q) use ($term) {
+                $like = "%{$term}%";
+                $q->whereHas('item', function ($iq) use ($like) {
+                    $iq->where('name', 'like', $like)
+                        ->orWhere('code', 'like', $like)
+                        ->orWhereHas('category', fn($cq) => $cq->where('name', 'like', $like));
+                });
+            })
+            ->latest('created_at')
+            ->latest('id')
+            ->paginate(15, pageName: 'historyPage');
+    }
+
+    #[Computed]
+    public function availablePriceTypes(): array
+    {
+        $types = ['all' => 'Semua Tipe'];
+        $dbTypes = ItemPriceHistory::select('price_type')->distinct()->pluck('price_type');
+        foreach ($dbTypes as $t) {
+            if ($t) {
+                $types[$t] = ucwords(str_replace('_', ' ', $t));
+            }
+        }
+        return $types;
+    }
+
+    #[Computed]
     public function categories()
     {
-        return ItemCategory::pluck('name', 'id')->toArray();
+        return ItemCategory::orderBy('name')->pluck('name', 'id')->toArray();
     }
 
     public function render()

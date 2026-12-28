@@ -4,9 +4,12 @@ namespace App\Livewire\CompetitorPrices;
 
 use App\Models\Competitor;
 use App\Models\CompetitorPrice;
+use App\Models\CompetitorPriceHistory;
 use App\Models\Item;
 use App\Models\ItemCategory;
+use App\Models\ItemPriceHistory;
 use App\Models\Market;
+use Carbon\Carbon;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,6 +24,8 @@ class Index extends Component
     public string $marketId = ''; // '' = Default / Global
     public string $ourPriceType = 'umum';
     public string $categoryId = '';
+    public string $viewMode = 'current'; // 'current' | 'history'
+    public string $historyMonth = '';
 
     // Form Modal Kompetitor
     public ?int $editingCompetitorId = null;
@@ -31,6 +36,8 @@ class Index extends Component
     public function mount(): void
     {
         Gate::authorize('competitor_prices:read');
+
+        $this->historyMonth = now()->format('Y-m');
 
         // Default kategori ke TNE jika tersedia
         $tne = ItemCategory::whereRaw('LOWER(TRIM(name)) = ?', ['tne'])->first();
@@ -206,13 +213,191 @@ class Index extends Component
                         'updated_by' => auth()->id(),
                     ]);
                 }
+
+                $item = Item::find($itemId);
+                $ourPrice = (int) data_get($item?->prices, $this->ourPriceType, 0);
+                $this->recordHistory($competitorId, $itemId, $selectedMarketId, $ourPrice, (int) $cleaned);
             });
 
-            unset($this->priceMatrix);
+            unset($this->priceMatrix, $this->historyMatrix, $this->availableHistoryMonths);
         } catch (\Throwable $e) {
             \Log::error('Save competitor price error: ' . $e->getMessage());
             Flux::toast(heading: 'Gagal', text: 'Gagal menyimpan harga kompetitor.', variant: 'danger');
         }
+    }
+
+    protected function recordHistory(int $competitorId, int $itemId, ?int $marketId, int $ourPrice, int $compPrice): void
+    {
+        $today = now()->format('Y-m-d');
+        $query = CompetitorPriceHistory::where('competitor_id', $competitorId)
+            ->where('item_id', $itemId)
+            ->where('our_price_type', $this->ourPriceType)
+            ->whereDate('recorded_date', $today);
+
+        if ($marketId === null) {
+            $query->whereNull('market_id');
+        } else {
+            $query->where('market_id', $marketId);
+        }
+
+        $hist = $query->first();
+        if ($hist) {
+            $hist->update([
+                'our_price' => $ourPrice,
+                'competitor_price' => $compPrice,
+                'recorded_by' => auth()->id(),
+            ]);
+        } else {
+            CompetitorPriceHistory::create([
+                'competitor_id' => $competitorId,
+                'item_id' => $itemId,
+                'market_id' => $marketId,
+                'recorded_date' => $today,
+                'our_price_type' => $this->ourPriceType,
+                'our_price' => $ourPrice,
+                'competitor_price' => $compPrice,
+                'recorded_by' => auth()->id(),
+            ]);
+        }
+    }
+
+    public function saveSnapshot(): void
+    {
+        Gate::authorize('competitor_prices:update');
+
+        $selectedMarketId = $this->marketId !== '' ? (int) $this->marketId : null;
+        $matrix = $this->priceMatrix;
+        $count = 0;
+
+        DB::transaction(function () use ($matrix, $selectedMarketId, &$count) {
+            foreach ($this->items as $item) {
+                $ourPrice = (int) data_get($item->prices, $this->ourPriceType, 0);
+                foreach ($this->competitors as $comp) {
+                    $cell = $matrix[$item->id][$comp->id] ?? null;
+                    $compPrice = $cell['price'] ?? null;
+                    if ($compPrice === null && $ourPrice <= 0) {
+                        continue;
+                    }
+                    $this->recordHistory(
+                        $comp->id,
+                        $item->id,
+                        $selectedMarketId,
+                        $ourPrice,
+                        (int) ($compPrice ?? 0)
+                    );
+                    $count++;
+                }
+            }
+        });
+
+        unset($this->historyMatrix, $this->availableHistoryMonths);
+        Flux::toast(
+            heading: 'Snapshot Tersimpan',
+            text: "Berhasil menyimpan {$count} riwayat harga untuk hari ini.",
+            variant: 'success'
+        );
+    }
+
+    #[Computed]
+    public function availableHistoryMonths(): array
+    {
+        $options = [];
+        $base = now()->startOfMonth();
+        for ($i = 0; $i >= -12; $i--) {
+            $d = $base->copy()->addMonths($i);
+            $options[$d->format('Y-m')] = $d->translatedFormat('F Y');
+        }
+
+        $dbMonths = CompetitorPriceHistory::selectRaw("DATE_FORMAT(recorded_date, '%Y-%m') as ym")
+            ->distinct()
+            ->pluck('ym');
+
+        foreach ($dbMonths as $ym) {
+            if ($ym && !isset($options[$ym])) {
+                $options[$ym] = Carbon::parse($ym . '-01')->translatedFormat('F Y');
+            }
+        }
+
+        krsort($options);
+        return $options;
+    }
+
+    #[Computed]
+    public function historyMatrix(): array
+    {
+        $ym = $this->historyMonth ?: now()->format('Y-m');
+        $start = Carbon::parse($ym . '-01')->startOfMonth()->format('Y-m-d');
+        $end = Carbon::parse($ym . '-01')->endOfMonth()->format('Y-m-d');
+        $selectedMarketId = $this->marketId !== '' ? (int) $this->marketId : null;
+
+        $rows = CompetitorPriceHistory::whereBetween('recorded_date', [$start, $end])
+            ->where('our_price_type', $this->ourPriceType)
+            ->orderByDesc('recorded_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $ourPrices = [];
+        $defaultCells = [];
+        $overrideCells = [];
+
+        // Fallback harga kita dari ItemPriceHistory s/d akhir bulan yang dipilih
+        $itemIds = $this->items->pluck('id')->all();
+        if (!empty($itemIds)) {
+            $itemHistRows = ItemPriceHistory::whereIn('item_id', $itemIds)
+                ->where('price_type', $this->ourPriceType)
+                ->where('created_at', '<=', $end . ' 23:59:59')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get(['item_id', 'new_price']);
+            foreach ($itemHistRows as $ih) {
+                if (!isset($ourPrices[$ih->item_id]) && $ih->new_price > 0) {
+                    $ourPrices[$ih->item_id] = (int) $ih->new_price;
+                }
+            }
+        }
+
+        foreach ($rows as $row) {
+            if (!isset($ourPrices[$row->item_id]) && $row->our_price > 0) {
+                $ourPrices[$row->item_id] = (int) $row->our_price;
+            }
+            if ($row->market_id === null) {
+                if (!isset($defaultCells[$row->item_id][$row->competitor_id])) {
+                    $defaultCells[$row->item_id][$row->competitor_id] = [
+                        'price' => (int) $row->competitor_price,
+                        'our_price' => (int) $row->our_price,
+                        'date' => $row->recorded_date->translatedFormat('d M Y'),
+                    ];
+                }
+            } elseif ($selectedMarketId !== null && (int) $row->market_id === $selectedMarketId) {
+                if (!isset($overrideCells[$row->item_id][$row->competitor_id])) {
+                    $overrideCells[$row->item_id][$row->competitor_id] = [
+                        'price' => (int) $row->competitor_price,
+                        'our_price' => (int) $row->our_price,
+                        'date' => $row->recorded_date->translatedFormat('d M Y'),
+                    ];
+                }
+            }
+        }
+
+        $cells = [];
+        foreach ($this->items as $item) {
+            foreach ($this->competitors as $comp) {
+                if ($selectedMarketId !== null && isset($overrideCells[$item->id][$comp->id])) {
+                    $c = $overrideCells[$item->id][$comp->id];
+                    $cells[$item->id][$comp->id] = $c + ['is_override' => true, 'is_fallback' => false];
+                } elseif (isset($defaultCells[$item->id][$comp->id])) {
+                    $c = $defaultCells[$item->id][$comp->id];
+                    $cells[$item->id][$comp->id] = $c + ['is_override' => false, 'is_fallback' => $selectedMarketId !== null];
+                } else {
+                    $cells[$item->id][$comp->id] = null;
+                }
+            }
+        }
+
+        return [
+            'ourPrices' => $ourPrices,
+            'cells' => $cells,
+        ];
     }
 
     public function openCompetitorsModal(): void

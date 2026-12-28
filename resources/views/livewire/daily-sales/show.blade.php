@@ -72,16 +72,21 @@
              "
              class="space-y-4">
             {{-- Sheet Tabs di luar card table: Muat | Retur Pasar | GT (Netto) --}}
+            @php
+                $totMuat = collect($grid)->sum(fn($r) => collect($r['items'] ?? [])->sum(fn($q) => (float)($q ?: 0)));
+                $totRetur = collect($grid)->sum(fn($r) => collect($r['returns'] ?? [])->sum(fn($q) => (float)($q ?: 0)));
+                $totGt = $totMuat - $totRetur;
+            @endphp
             <div class="w-full sm:w-auto">
                 <x-tabs active="muat" :full="true" class="sm:!w-auto" @tab-change="sheet = $event.detail" x-init="$nextTick(() => { active = sheet; sync(); })">
-                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="muat" @click="select('muat', $el)">
-                        Muat (Keluar)
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="muat" @click="select('muat', $el)">
+                        Muat ({{ formatQuantity($totMuat) }})
                     </button>
-                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="retur" @click="select('retur', $el)">
-                        Retur Pasar
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="retur" @click="select('retur', $el)">
+                        Retur ({{ formatQuantity($totRetur) }})
                     </button>
-                    <button type="button" class="x-tabs-btn !py-1.5 !px-4 !text-xs font-semibold" data-tab="gt" @click="select('gt', $el)">
-                        GT (Netto)
+                    <button type="button" class="x-tabs-btn !py-1.5 !px-3.5 !text-xs font-semibold" data-tab="gt" @click="select('gt', $el)">
+                        GT ({{ formatQuantity($totGt) }})
                     </button>
                 </x-tabs>
             </div>
