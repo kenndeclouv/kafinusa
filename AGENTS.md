@@ -119,3 +119,8 @@ Dokumen ini berisi standar dan aturan yang **wajib** diikuti oleh setiap AI Agen
   2. **Tahap 2 (Retur Toko / Pasar):** Saat muatan kembali dan checker/admin menginput barang retur (pada hari H sore atau H+1/H+2), sistem **otomatis menambah kembali** stok gudang (`WarehouseStock`) dan mencatat mutasi `in` (`Retur`) pada tanggal barang kembali masuk.
   3. **Koreksi Retur:** Jika ada kesalahan input retur yang kemudian diperkecil oleh admin, selisih pengurangannya otomatis memotong kembali stok gudang dengan mutasi penyeimbang (`out`, `Koreksi Retur`).
   4. Aturan ini memastikan kartu stok gudang (*Stock Ledger*) dan laporan sirkulasi harian (*Stock Circulation*) selalu akurat sesuai kondisi fisik riil di lapangan.
+
+## 12. Larangan Keras Transisi Warna & `transition-all` (Anti-FOUC)
+- **DILARANG KERAS** menggunakan class Tailwind **`transition-colors`**, **`transition-all`**, atau **`transition`** generik pada card, baris tabel, tombol, input, maupun container halaman (terutama di Dashboard dan halaman yang sering diakses via `wire:navigate`).
+- **Alasan:** Transisi warna/border/all menyebabkan *Flash of Unstyled Content (FOUC)* dan kedip border/background putih-ke-gelap saat perpindahan halaman SPA (`wire:navigate`) atau pergantian tema dark/light.
+- **Yang diperbolehkan:** Hanya transisi spesifik non-warna seperti `transition-transform` (mis. rotasi ikon chevron atau `active:scale-95`) dan `transition-opacity` bila benar-benar diperlukan.

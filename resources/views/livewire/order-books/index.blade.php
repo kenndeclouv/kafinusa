@@ -52,7 +52,7 @@
 
         {{-- Filter Bar (iOS Connected List — jelas & mudah dipakai di HP maupun desktop) --}}
         <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col lg:flex-row relative overflow-hidden">
-            <label class="flex-1 flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+            <label class="flex-1 flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                 <flux:icon.magnifying-glass class="w-4 h-4 text-zinc-400 mr-2.5 shrink-0" />
                 <input wire:model.live.debounce.300ms="search" type="text"
                     placeholder="Cari pasar, sales, status..."
@@ -88,19 +88,19 @@
         @endphp
         <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" wire:click="setQuickDate('clear')"
-                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ blank($filterDate) ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                class="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer {{ blank($filterDate) ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
                 Semua
             </button>
             <button type="button" wire:click="setQuickDate('yesterday')"
-                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $yesterdayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                class="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer {{ $filterDate === $yesterdayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
                 Kemarin
             </button>
             <button type="button" wire:click="setQuickDate('today')"
-                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $todayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                class="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer {{ $filterDate === $todayStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
                 Hari Ini
             </button>
             <button type="button" wire:click="setQuickDate('tomorrow')"
-                class="px-3 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer {{ $filterDate === $tomorrowStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
+                class="px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer {{ $filterDate === $tomorrowStr ? 'bg-emerald-500 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-white/5 dark:text-zinc-300 dark:hover:bg-white/10' }}">
                 Besok
             </button>
             @if (filled($filterDate))
@@ -136,7 +136,7 @@
                 <flux:table.rows>
                     @forelse ($this->orderBooks as $book)
                         <flux:table.row :key="$book->id"
-                            class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors"
+                            class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                             x-bind:class="selected.map(String).includes('{{ $book->id }}') ? 'bg-zinc-50 dark:bg-zinc-800/50' : ''"
                             x-on:click="Livewire.navigate('{{ route('order-books.show', $book->id) }}')">
                             
@@ -251,7 +251,7 @@
 
                 <!-- Pasar -->
                 <label
-                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                     <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                         Pasar
                     </span>
@@ -265,7 +265,7 @@
 
                 <!-- Tanggal -->
                 <label
-                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                     <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                         Tanggal
                     </span>
@@ -278,7 +278,7 @@
 
                 <!-- Sales -->
                 <label
-                    class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                    class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                     <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                         Sales
                     </span>
@@ -295,7 +295,7 @@
                 @if ($editingBookId)
                     <!-- Status -->
                     <label
-                        class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                        class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                         <span
                             class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                             Status
@@ -338,7 +338,7 @@
                     class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs flex flex-col relative overflow-hidden">
 
                     <label
-                        class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                        class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                         <span
                             class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                             Dari Tanggal
@@ -352,7 +352,7 @@
                     <x-error-ios name="generateStartDate" />
 
                     <label
-                        class="flex flex-row items-center px-4 py-1.5 relative group transition-colors focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
+                        class="flex flex-row items-center px-4 py-1.5 relative group focus-within:bg-zinc-50 dark:focus-within:bg-white/[0.07] cursor-text">
                         <span
                             class="text-[15px] font-medium text-zinc-900 dark:text-white w-1/3 shrink-0 py-2 select-none">
                             Sampai Tanggal

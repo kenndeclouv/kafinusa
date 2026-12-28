@@ -359,7 +359,7 @@
                                                         <div class="w-full flex flex-col items-center justify-end h-full">
                                                             <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mb-1 leading-none whitespace-nowrap"
                                                                 x-text="row.diff_pct !== null ? fmtPct(row.diff_pct) : '-'"></span>
-                                                            <div class="w-full max-w-[52px] rounded-t-md bg-emerald-500 transition-all duration-150"
+                                                            <div class="w-full max-w-[52px] rounded-t-md bg-emerald-500"
                                                                 :class="hoverIdx >= 0 && hoverIdx !== i ? 'opacity-30' : 'opacity-95'"
                                                                 :style="`height: ${barHeightPct(row.diff_pct)}%`"></div>
                                                         </div>
@@ -370,7 +370,7 @@
                                                 <div class="flex-1 flex flex-col justify-start items-center pt-0.5">
                                                     <template x-if="(Number(row.diff_pct) || 0) < 0">
                                                         <div class="w-full flex flex-col items-center justify-start h-full">
-                                                            <div class="w-full max-w-[52px] rounded-b-md bg-rose-500 transition-all duration-150"
+                                                            <div class="w-full max-w-[52px] rounded-b-md bg-rose-500"
                                                                 :class="hoverIdx >= 0 && hoverIdx !== i ? 'opacity-30' : 'opacity-95'"
                                                                 :style="`height: ${barHeightPct(row.diff_pct)}%`"></div>
                                                             <span class="text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-1 leading-none whitespace-nowrap"
@@ -437,7 +437,7 @@
                                     @endphp
                                     <flux:table.row wire:key="dash-mt-{{ $row['market_id'] }}"
                                         wire:click="openMarketBreakdown({{ (int) $row['market_id'] }}, {{ json_encode($row['market_name']) }})"
-                                        class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-white/[0.04] transition-colors">
+                                        class="cursor-pointer hover:bg-zinc-50 dark:hover:bg-white/[0.04]">
                                         <flux:table.cell>
                                             <div class="flex items-center gap-2">
                                                 <span class="font-semibold text-zinc-900 dark:text-white">{{ $row['market_name'] }}</span>
@@ -467,7 +467,7 @@
                                         <flux:table.cell>
                                             @if($row['target_kg'] > 0)
                                                 <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                                                    <div class="h-full rounded-full transition-all duration-300 {{ $isOver ? 'bg-emerald-500' : 'bg-rose-500' }}"
+                                                    <div class="h-full rounded-full {{ $isOver ? 'bg-emerald-500' : 'bg-rose-500' }}"
                                                         style="width: {{ number_format($row['achieve_pct'], 1, '.', '') }}%"></div>
                                                 </div>
                                             @endif
@@ -660,48 +660,70 @@
             <div class="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
                 <flux:icon.magnifying-glass class="w-5 h-5 text-zinc-400 dark:text-zinc-500" />
             </div>
-            <input type="text" class="block w-full pl-12 pr-14 py-4 bg-white dark:bg-zinc-900 border-0 rounded-[32px] shadow-lg shadow-black/10 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent transition-all font-medium text-[15px]" placeholder="Search">
+            <input type="text" class="block w-full pl-12 pr-14 py-4 bg-white dark:bg-zinc-900 border-0 rounded-[32px] shadow-lg shadow-black/10 text-zinc-900 dark:text-white placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent font-medium text-[15px]" placeholder="Search">
             <div class="absolute inset-y-0 right-3 flex items-center">
                 <div class="p-2 bg-transparent text-zinc-500 dark:text-zinc-400">
                     <flux:icon.adjustments-horizontal class="w-5 h-5" />
                 </div>
             </div>
         </div> --}}
-        <!-- Quick Attendance Card (Pure RBAC: attendances:self) -->
-        @can('attendances:self')
-            @if (auth()->user()?->employee)
-                @php $myAtt = $this->myAttendanceToday; @endphp
-                <a href="{{ route('attendances.me') }}" wire:navigate
-                    class="mb-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 px-4 py-3 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white shrink-0">
-                            <flux:icon.finger-print class="w-5 h-5" />
+        <!-- Unified Quick Action Card (Crisp white/dark surface over emerald hero) -->
+        @php
+            $showQuickAtt = auth()->user()?->can('attendances:self') && auth()->user()?->employee;
+            $showQuickTasks = $this->myTasks->count() > 0 && auth()->user()?->canAny(['order_books:read', 'order_books:read-self']);
+        @endphp
+        @if ($showQuickAtt || $showQuickTasks)
+            <div class="mb-5 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-lg overflow-hidden divide-y divide-zinc-200/70 dark:divide-zinc-800">
+                @if ($showQuickAtt)
+                    @php $myAtt = $this->myAttendanceToday; @endphp
+                    <a href="{{ route('attendances.me') }}" wire:navigate
+                        class="px-4 py-3.5 flex items-center justify-between gap-3 active:bg-zinc-50 dark:active:bg-white/[0.04]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <flux:icon.finger-print class="w-5 h-5" />
+                            </div>
+                            <div class="min-w-0">
+                                @if (!$myAtt?->check_in_at)
+                                    <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">Belum Absen Hari Ini</div>
+                                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Tap untuk absen masuk (GPS &amp; selfie)</div>
+                                @elseif (!$myAtt?->check_out_at)
+                                    <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">Masuk {{ $myAtt->check_in_at->format('H:i') }}</div>
+                                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Tap saat selesai kerja untuk absen pulang</div>
+                                @else
+                                    <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">Absen Hari Ini Selesai</div>
+                                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">{{ $myAtt->check_in_at->format('H:i') }} &ndash; {{ $myAtt->check_out_at->format('H:i') }}</div>
+                                @endif
+                            </div>
                         </div>
-                        <div class="min-w-0">
+                        <span class="shrink-0 px-3.5 py-1.5 rounded-full text-[11px] font-bold {{ !$myAtt?->check_out_at ? 'bg-emerald-600 text-white' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' }}">
                             @if (!$myAtt?->check_in_at)
-                                <div class="text-sm font-bold text-white leading-tight">Belum Absen Hari Ini</div>
-                                <div class="text-[11px] text-white/80 truncate">Tap untuk absen masuk (GPS &amp; selfie)</div>
+                                Masuk
                             @elseif (!$myAtt?->check_out_at)
-                                <div class="text-sm font-bold text-white leading-tight">Masuk {{ $myAtt->check_in_at->format('H:i') }}</div>
-                                <div class="text-[11px] text-white/80 truncate">Tap saat selesai kerja untuk absen pulang</div>
+                                Pulang
                             @else
-                                <div class="text-sm font-bold text-white leading-tight">Absen Hari Ini Selesai</div>
-                                <div class="text-[11px] text-white/80 truncate">{{ $myAtt->check_in_at->format('H:i') }} &ndash; {{ $myAtt->check_out_at->format('H:i') }}</div>
+                                Selesai
                             @endif
+                        </span>
+                    </a>
+                @endif
+
+                @if ($showQuickTasks)
+                    <a href="{{ route('order-books.index') }}" wire:navigate
+                        class="px-4 py-3.5 flex items-center justify-between gap-3 active:bg-zinc-50 dark:active:bg-white/[0.04]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
+                                <flux:icon.document-text class="w-5 h-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-zinc-900 dark:text-white leading-tight">{{ $this->myTasks->count() }} Buku Order Aktif</div>
+                                <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Tap untuk lihat semua buku order</div>
+                            </div>
                         </div>
-                    </div>
-                    <span class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold {{ !$myAtt?->check_out_at ? 'bg-white text-emerald-700' : 'bg-white/20 text-white' }}">
-                        @if (!$myAtt?->check_in_at)
-                            Masuk
-                        @elseif (!$myAtt?->check_out_at)
-                            Pulang
-                        @else
-                            Selesai
-                        @endif
-                    </span>
-                </a>
-            @endif
-        @endcan
+                        <flux:icon.chevron-right class="w-4 h-4 text-zinc-400 shrink-0" />
+                    </a>
+                @endif
+            </div>
+        @endif
 
         <!-- Checker / Warehouse Quick Panel (direct jump to own warehouse) -->
         @php $whPanel = $this->myWarehousePanel; @endphp
@@ -778,28 +800,6 @@
             </div>
         @endif
 
-        <!-- Liquid Pill Banner (Task Count) -->
-        @if ($this->myTasks->count() > 0)
-            @canany(['order_books:read', 'order_books:read-self'])
-            <a href="{{ route('order-books.index') }}" wire:navigate
-                class="block mb-5 rounded-[32px] bg-white/15 backdrop-blur-md border border-white/20 p-2 flex items-center justify-between shadow-lg shadow-black/10 active:scale-[0.98] transition-transform relative overflow-hidden group">
-                <div
-                    class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl transform translate-x-10 -translate-y-10 group-hover:bg-white/20 transition-all">
-                </div>
-                <div class="flex items-center gap-3 pl-2 relative z-10">
-                    <div
-                        class="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-sm">
-                        <flux:icon.document-text class="w-5 h-5 text-white" />
-                    </div>
-                    <span class="text-[14px] font-semibold text-white">Anda punya {{ $this->myTasks->count() }} buku order aktif</span>
-                </div>
-                <div class="w-9 h-9 mr-1 rounded-full flex items-center justify-center text-white relative z-10">
-                    <flux:icon.arrow-right class="w-4 h-4" />
-                </div>
-            </a>
-            @endcanany
-        @endif
-
 
         <!-- Tasks List Section -->
         @if ($this->myTasks->count() > 0)
@@ -871,7 +871,7 @@
                             </div>
                             @if ($totalCust > 0)
                                 <div class="h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
-                                    <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $custPct }}%"></div>
+                                    <div class="h-full rounded-full bg-emerald-500" style="width: {{ $custPct }}%"></div>
                                 </div>
                             @endif
                         </div>
@@ -931,7 +931,7 @@
                 </div>
                 <div class="grid grid-cols-2 divide-x divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800">
                     @can('order_books:read')
-                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all">
+                        <a href="{{ route('order-books.index') }}" wire:navigate class="px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98]">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.shopping-bag class="w-4 h-4" />
                             </div>
@@ -943,7 +943,7 @@
                         </a>
                     @endcan
                     @can('productions:read')
-                        <button type="button" x-on:click="$flux.modal('production-balance-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('production-balance-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.cube class="w-4 h-4" />
                             </div>
@@ -961,7 +961,7 @@
                         </button>
                     @endcan
                     @can('daily_sales:read')
-                        <button type="button" x-on:click="$flux.modal('sales-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('sales-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.truck class="w-4 h-4" />
                             </div>
@@ -973,7 +973,7 @@
                         </button>
                     @endcan
                     @can('stock_mutations:read')
-                        <button type="button" x-on:click="$flux.modal('purchase-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('purchase-breakdown-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0">
                                 <flux:icon.shopping-cart class="w-4 h-4" />
                             </div>
@@ -986,7 +986,7 @@
                     @endcan
                     @canany(['stock_mutations:read', 'stock_mutations:read-global'])
                         @php $mobSDiff = (float) ($this->stats['stock_diff_pcs'] ?? 0); @endphp
-                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('stock-diff-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobSDiff == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.arrows-right-left class="w-4 h-4" />
                             </div>
@@ -1001,7 +1001,7 @@
                     @endcanany
                     @canany(['order_books:read', 'order_books:read-self'])
                         @php $mobUc = $this->unorderedCustomersBreakdown; @endphp
-                        <button type="button" x-on:click="$flux.modal('unordered-customers-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] transition-all cursor-pointer">
+                        <button type="button" x-on:click="$flux.modal('unordered-customers-modal').show()" class="w-full text-left px-4 py-3 flex items-center gap-3 active:bg-zinc-50 dark:active:bg-white/5 active:scale-[0.98] cursor-pointer">
                             <div class="w-8 h-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 {{ $mobUc['total'] == 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' }} flex items-center justify-center shrink-0">
                                 <flux:icon.user-minus class="w-4 h-4" />
                             </div>
