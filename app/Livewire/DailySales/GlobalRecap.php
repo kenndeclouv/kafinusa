@@ -56,8 +56,14 @@ class GlobalRecap extends Component
     #[Computed]
     public function matrix(): array
     {
+        $empty = [
+            'muat' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+            'retur' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+            'gt' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+        ];
+
         if (!$this->selected_category_id || !$this->date) {
-            return ['rows' => [], 'colTotals' => [], 'grandTotal' => 0];
+            return $empty;
         }
 
         $rowsRaw = DB::table('daily_sale_items')
@@ -65,39 +71,44 @@ class GlobalRecap extends Component
             ->join('markets', 'markets.id', '=', 'daily_sales.market_id')
             ->where('daily_sales.item_category_id', $this->selected_category_id)
             ->whereDate('daily_sales.date', $this->date)
-            ->selectRaw('daily_sales.market_id, markets.name as market_name, daily_sale_items.item_id, SUM(daily_sale_items.quantity) as total_qty')
+            ->selectRaw('daily_sales.market_id, markets.name as market_name, daily_sale_items.item_id, SUM(daily_sale_items.quantity) as muat_qty, SUM(COALESCE(daily_sale_items.return_quantity, 0)) as retur_qty')
             ->groupBy('daily_sales.market_id', 'markets.name', 'daily_sale_items.item_id')
             ->orderBy('markets.name')
             ->get();
 
-        $rows = [];
-        $colTotals = [];
-        $grandTotal = 0;
+        $buckets = [
+            'muat' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+            'retur' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+            'gt' => ['rows' => [], 'colTotals' => [], 'grandTotal' => 0],
+        ];
 
         foreach ($rowsRaw as $r) {
             $mId = (int) $r->market_id;
             $itemId = (int) $r->item_id;
-            $qty = (float) $r->total_qty;
+            $muat = (float) $r->muat_qty;
+            $retur = (float) $r->retur_qty;
+            $gt = $muat - $retur;
 
-            if (!isset($rows[$mId])) {
-                $rows[$mId] = [
-                    'market_name' => $r->market_name,
-                    'items' => [],
-                    'row_total' => 0,
-                ];
+            foreach (['muat' => $muat, 'retur' => $retur, 'gt' => $gt] as $key => $val) {
+                if (!isset($buckets[$key]['rows'][$mId])) {
+                    $buckets[$key]['rows'][$mId] = [
+                        'market_name' => $r->market_name,
+                        'items' => [],
+                        'row_total' => 0,
+                    ];
+                }
+                $buckets[$key]['rows'][$mId]['items'][$itemId] = $val;
+                $buckets[$key]['rows'][$mId]['row_total'] += $val;
+                $buckets[$key]['colTotals'][$itemId] = ($buckets[$key]['colTotals'][$itemId] ?? 0) + $val;
+                $buckets[$key]['grandTotal'] += $val;
             }
-
-            $rows[$mId]['items'][$itemId] = $qty;
-            $rows[$mId]['row_total'] += $qty;
-            $colTotals[$itemId] = ($colTotals[$itemId] ?? 0) + $qty;
-            $grandTotal += $qty;
         }
 
-        return [
-            'rows' => array_values($rows),
-            'colTotals' => $colTotals,
-            'grandTotal' => $grandTotal,
-        ];
+        foreach (['muat', 'retur', 'gt'] as $key) {
+            $buckets[$key]['rows'] = array_values($buckets[$key]['rows']);
+        }
+
+        return $buckets;
     }
 
     public function render()
