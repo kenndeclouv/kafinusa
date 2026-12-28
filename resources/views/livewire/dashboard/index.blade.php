@@ -667,24 +667,134 @@
                 </div>
             </div>
         </div> --}}
+        <!-- Quick Attendance Card (Pure RBAC: attendances:self) -->
+        @can('attendances:self')
+            @if (auth()->user()?->employee)
+                @php $myAtt = $this->myAttendanceToday; @endphp
+                <a href="{{ route('attendances.me') }}" wire:navigate
+                    class="mb-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 px-4 py-3 flex items-center justify-between gap-3 active:scale-[0.98] transition-transform">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white shrink-0">
+                            <flux:icon.finger-print class="w-5 h-5" />
+                        </div>
+                        <div class="min-w-0">
+                            @if (!$myAtt?->check_in_at)
+                                <div class="text-sm font-bold text-white leading-tight">Belum Absen Hari Ini</div>
+                                <div class="text-[11px] text-white/80 truncate">Tap untuk absen masuk (GPS &amp; selfie)</div>
+                            @elseif (!$myAtt?->check_out_at)
+                                <div class="text-sm font-bold text-white leading-tight">Masuk {{ $myAtt->check_in_at->format('H:i') }}</div>
+                                <div class="text-[11px] text-white/80 truncate">Tap saat selesai kerja untuk absen pulang</div>
+                            @else
+                                <div class="text-sm font-bold text-white leading-tight">Absen Hari Ini Selesai</div>
+                                <div class="text-[11px] text-white/80 truncate">{{ $myAtt->check_in_at->format('H:i') }} &ndash; {{ $myAtt->check_out_at->format('H:i') }}</div>
+                            @endif
+                        </div>
+                    </div>
+                    <span class="shrink-0 px-3 py-1.5 rounded-full text-[11px] font-bold {{ !$myAtt?->check_out_at ? 'bg-white text-emerald-700' : 'bg-white/20 text-white' }}">
+                        @if (!$myAtt?->check_in_at)
+                            Masuk
+                        @elseif (!$myAtt?->check_out_at)
+                            Pulang
+                        @else
+                            Selesai
+                        @endif
+                    </span>
+                </a>
+            @endif
+        @endcan
+
+        <!-- Checker / Warehouse Quick Panel (direct jump to own warehouse) -->
+        @php $whPanel = $this->myWarehousePanel; @endphp
+        @if ($whPanel)
+            @php
+                $wh = $whPanel['warehouse'];
+                $isGlobalWh = $whPanel['is_global'];
+            @endphp
+            <div class="mb-5 rounded-[24px] bg-white dark:bg-zinc-900 p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                            {{ $isGlobalWh ? 'Akses Semua Gudang' : 'Gudang Anda' }}
+                        </div>
+                        <div class="text-[17px] font-bold text-zinc-900 dark:text-white truncate">
+                            {{ $wh?->name ?? 'Semua Gudang' }}
+                        </div>
+                    </div>
+                    @if ($whPanel['pending_batches'] > 0)
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400 shrink-0">
+                            {{ $whPanel['pending_batches'] }} Muatan Pending
+                        </span>
+                    @endif
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    @can('productions:read')
+                        <a href="{{ $wh && !$isGlobalWh ? route('productions.show', $wh->id) : route('productions.index') }}" wire:navigate
+                            class="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20 active:scale-[0.97] transition-transform">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs">
+                                <flux:icon.wrench-screwdriver class="w-5 h-5" />
+                            </div>
+                            <div class="text-center">
+                                <div class="text-[13px] font-bold text-zinc-900 dark:text-white">Produksi</div>
+                                @if ($wh && !$isGlobalWh)
+                                    <div class="text-[10px] font-medium {{ $whPanel['prod_locked_count'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400' }}">
+                                        {{ $whPanel['prod_locked_count'] > 0 ? $whPanel['prod_locked_count'] . ' kategori selesai' : 'Input harian' }}
+                                    </div>
+                                @endif
+                            </div>
+                        </a>
+                    @endcan
+
+                    @can('daily_sales:read')
+                        <a href="{{ $wh && !$isGlobalWh ? route('daily-sales.show', $wh->id) : route('daily-sales.index') }}" wire:navigate
+                            class="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/20 active:scale-[0.97] transition-transform">
+                            <div class="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-xs">
+                                <flux:icon.truck class="w-5 h-5" />
+                            </div>
+                            <div class="text-[13px] font-bold text-zinc-900 dark:text-white">Penjualan</div>
+                        </a>
+                    @endcan
+
+                    @canany(['stock_mutations:read', 'stock_mutations:read-self'])
+                        <a href="{{ $wh && !$isGlobalWh ? route('stock-mutations.show', $wh->id) : route('stock-mutations.index') }}" wire:navigate
+                            class="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 active:scale-[0.97] transition-transform">
+                            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs">
+                                <flux:icon.clipboard-document-list class="w-5 h-5" />
+                            </div>
+                            <div class="text-[13px] font-bold text-zinc-900 dark:text-white">Mutasi Stok</div>
+                        </a>
+                    @endcanany
+
+                    @can('stock_mutations:read')
+                        <a href="{{ $wh && !$isGlobalWh ? route('stock-opnames.show', $wh->id) : route('stock-opnames.index') }}" wire:navigate
+                            class="flex flex-col items-center justify-center gap-2 p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-500/10 border border-purple-200/70 dark:border-purple-500/20 active:scale-[0.97] transition-transform">
+                            <div class="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-xs">
+                                <flux:icon.clipboard-document-check class="w-5 h-5" />
+                            </div>
+                            <div class="text-[13px] font-bold text-zinc-900 dark:text-white">Stok Gudang</div>
+                        </a>
+                    @endcan
+                </div>
+            </div>
+        @endif
+
         <!-- Liquid Pill Banner (Task Count) -->
         @if ($this->myTasks->count() > 0)
             @canany(['order_books:read', 'order_books:read-self'])
             <a href="{{ route('order-books.index') }}" wire:navigate
-                class="block mt-8 mb-8 rounded-[32px] bg-accent border border-white/20 p-2 flex items-center justify-between shadow-lg shadow-accent/20 active:scale-[0.98] transition-transform relative overflow-hidden group">
+                class="block mb-5 rounded-[32px] bg-white/15 backdrop-blur-md border border-white/20 p-2 flex items-center justify-between shadow-lg shadow-black/10 active:scale-[0.98] transition-transform relative overflow-hidden group">
                 <div
-                    class="absolute top-0 right-0 w-32 h-32 bg-white/20 rounded-full blur-2xl transform translate-x-10 -translate-y-10 group-hover:bg-white/30 transition-all">
+                    class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl transform translate-x-10 -translate-y-10 group-hover:bg-white/20 transition-all">
                 </div>
                 <div class="flex items-center gap-3 pl-2 relative z-10">
                     <div
-                        class="w-11 h-11 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-sm">
+                        class="w-10 h-10 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-sm">
                         <flux:icon.document-text class="w-5 h-5 text-white" />
                     </div>
-                    <span class="text-[15px] font-semibold text-white">Anda punya {{ $this->myTasks->count() }} tugas
-                        hari ini</span>
+                    <span class="text-[14px] font-semibold text-white">Anda punya {{ $this->myTasks->count() }} buku order aktif</span>
                 </div>
-                <div class="w-10 h-10 mr-1 rounded-full flex items-center justify-center text-white relative z-10">
-                    <flux:icon.arrow-right class="w-5 h-5" />
+                <div class="w-9 h-9 mr-1 rounded-full flex items-center justify-center text-white relative z-10">
+                    <flux:icon.arrow-right class="w-4 h-4" />
                 </div>
             </a>
             @endcanany
@@ -693,33 +803,38 @@
 
         <!-- Tasks List Section -->
         @if ($this->myTasks->count() > 0)
-            <div class="mb-4 flex items-center justify-between">
-                <h3 class="text-[17px] font-semibold text-zinc-900 dark:text-white tracking-tight">Detail Tugas Anda
+            <div class="mb-3 flex items-center justify-between">
+                <h3 class="text-[16px] font-semibold text-zinc-900 dark:text-white tracking-tight">Tugas Buku Order
                 </h3>
             </div>
 
-            <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-3 mb-5">
                 @forelse ($this->myTasks as $book)
+                    @php
+                        $totalCust = (int) ($book->market?->customers_count ?? 0);
+                        $orderCust = (int) $book->orders_count;
+                        $custPct = $totalCust > 0 ? min(100, (int) round(($orderCust / $totalCust) * 100)) : 0;
+                    @endphp
                     <div
                         class="bg-white dark:bg-zinc-900 rounded-[24px] p-4 border border-zinc-200 dark:border-zinc-800 shadow-sm relative overflow-hidden flex flex-col gap-3">
 
                         <!-- Header -->
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
                                 <div
-                                    class="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded-2xl flex items-center justify-center text-zinc-600 dark:text-zinc-300">
+                                    class="w-10 h-10 bg-zinc-100 dark:bg-zinc-800 rounded-2xl flex items-center justify-center text-zinc-600 dark:text-zinc-300 shrink-0">
                                     <flux:icon.building-storefront class="w-5 h-5" />
                                 </div>
-                                <div>
-                                    <h4 class="font-bold text-[16px] text-zinc-900 dark:text-white leading-none mb-1">
+                                <div class="min-w-0">
+                                    <h4 class="font-bold text-[16px] text-zinc-900 dark:text-white leading-tight truncate">
                                         {{ $book->market?->name }}</h4>
-                                    <p class="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                                        {{ $book->market->code }}</p>
+                                    <p class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                                        {{ $book->book_date?->translatedFormat('d M Y') }}</p>
                                 </div>
                             </div>
 
                             <!-- Status Badge -->
-                            <div>
+                            <div class="shrink-0">
                                 @if ($book->status === 'draft')
                                     <span
                                         class="px-3 py-1 rounded-full text-[10px] font-bold bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 uppercase tracking-wider">Draft</span>
@@ -733,32 +848,39 @@
                             </div>
                         </div>
 
-                        <!-- Details Row -->
-                        <div class="bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl p-3 flex items-center justify-between">
-                            <div>
-                                <p class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-0.5">
-                                    Pesanan
-                                </p>
-                                <p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $book->orders_count }}
-                                    Item
-                                </p>
+                        <!-- Details + Progress -->
+                        <div class="bg-zinc-50 dark:bg-zinc-800/50 rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <p class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-0.5">
+                                        Sudah Order
+                                    </p>
+                                    <p class="text-sm font-bold text-zinc-900 dark:text-white tabular-nums">
+                                        {{ $orderCust }}@if($totalCust > 0) / {{ $totalCust }}@endif Pelanggan
+                                    </p>
+                                </div>
+                                <div class="w-px h-8 bg-zinc-200 dark:bg-zinc-700"></div>
+                                <div class="text-right">
+                                    <p class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-0.5">
+                                        Jadwal
+                                    </p>
+                                    <p
+                                        class="text-sm font-bold {{ $book->book_date?->isToday() ? 'text-accent' : 'text-zinc-900 dark:text-white' }}">
+                                        {{ $book->book_date?->isToday() ? 'Hari Ini' : 'Besok' }}</p>
+                                </div>
                             </div>
-                            <div class="w-px h-8 bg-zinc-200 dark:bg-zinc-700"></div>
-                            <div class="text-right">
-                                <p class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wider mb-0.5">
-                                    Jadwal
-                                </p>
-                                <p
-                                    class="text-sm font-bold {{ $book->book_date?->isToday() ? 'text-accent' : 'text-zinc-900 dark:text-white' }}">
-                                    {{ $book->book_date?->isToday() ? 'Hari Ini' : 'Besok' }}</p>
-                            </div>
+                            @if ($totalCust > 0)
+                                <div class="h-1.5 w-full rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
+                                    <div class="h-full rounded-full bg-emerald-500 transition-all" style="width: {{ $custPct }}%"></div>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Action Button -->
                         @canany(['order_books:read', 'order_books:read-self'])
                             <a href="{{ route('order-books.show', $book->id) }}" wire:navigate
-                                class="w-full py-3.5 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm">
-                                Buka Tugas
+                                class="w-full py-3 bg-accent hover:brightness-110 text-white rounded-full font-semibold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] shadow-sm">
+                                {{ $book->status === 'draft' ? 'Catat Pesanan' : 'Lihat Order' }}
                             </a>
                         @endcanany
                     </div>
@@ -896,6 +1018,7 @@
             </div>
 
             {{-- Menu Utama: Card bersih dengan warna seragam (tidak warna-warni, tidak nabrak bg hijau) --}}
+            @canany(['stock_mutations:read', 'productions:read', 'daily_sales:read', 'order_books:read', 'reports:daily-recap', 'sales_schedules:read'])
             <div class="mb-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm p-4">
                 <div class="grid grid-cols-4 gap-y-4 gap-x-2">
                     @can('stock_mutations:read')
@@ -964,6 +1087,7 @@
                     @endcan
                 </div>
             </div>
+            @endcanany
 
             {{-- Mobile Card: Pencapaian Target Pasar --}}
             @canany(['order_books:read', 'markets:read'])
@@ -1559,7 +1683,7 @@
     @endcanany
 
     {{-- Modal Preview Item per Pasar (dari Target Pasar) --}}
-    @can('order_books:read')
+    @canany(['order_books:read', 'order_books:read-self'])
         @php
             $mtb = $this->marketTonnageBreakdown;
             $mtbRangeLabel = $this->marketTargets['range_label'] ?? '';
@@ -1650,5 +1774,5 @@
                 </div>
             </div>
         </flux:modal>
-    @endcan
+    @endcanany
 </div>

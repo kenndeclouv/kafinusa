@@ -133,7 +133,7 @@ class Index extends Component
 
     public function openMarketBreakdown(int $marketId, string $marketName): void
     {
-        if (!auth()->user()->can('order_books:read')) {
+        if (!auth()->user()->canAny(['order_books:read', 'order_books:read-self'])) {
             return;
         }
         $this->selectedMarketBreakdownId = $marketId;
@@ -145,7 +145,7 @@ class Index extends Component
     #[Computed]
     public function marketTonnageBreakdown(): array
     {
-        if (!$this->selectedMarketBreakdownId || !auth()->user()->can('order_books:read')) {
+        if (!$this->selectedMarketBreakdownId || !auth()->user()->canAny(['order_books:read', 'order_books:read-self'])) {
             return ['categories' => [], 'total_kg' => 0, 'total_qty' => 0];
         }
 
@@ -1038,6 +1038,57 @@ class Index extends Component
     }
 
     #[Computed]
+    public function myAttendanceToday()
+    {
+        $user = auth()->user();
+        if (!$user || !$user->can('attendances:self') || !$user->employee) {
+            return null;
+        }
+
+        return \App\Models\Attendance::where('employee_id', $user->employee->id)
+            ->whereDate('date', now()->toDateString())
+            ->first();
+    }
+
+    #[Computed]
+    public function myWarehousePanel(): ?array
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return null;
+        }
+
+        // Hanya tampil untuk akun operasional gudang (punya warehouse_id & bukan admin/dashboard penuh)
+        $hasWarehouseAccess = $user->hasAnyPermission(['productions:read', 'daily_sales:read', 'stock_mutations:read']);
+        if (!$hasWarehouseAccess || $user->can('order_books:read') && $user->can('markets:read')) {
+            return null;
+        }
+
+        $today = now()->toDateString();
+        $warehouse = $user->warehouse_id ? \App\Models\Warehouse::find($user->warehouse_id) : null;
+        $isGlobal = $user->can('stock_mutations:read-global');
+
+        $pendingBatches = \App\Models\ShipmentBatch::whereDate('shipment_date', $today)
+            ->where('status', 'pending')
+            ->count();
+
+        $prodLockedCount = 0;
+        if ($warehouse) {
+            $prodLockedCount = \App\Models\ProductionLock::where('warehouse_id', $warehouse->id)
+                ->whereDate('date', $today)
+                ->whereNotNull('locked_at')
+                ->count();
+        }
+
+        return [
+            'warehouse' => $warehouse,
+            'is_global' => $isGlobal,
+            'pending_batches' => $pendingBatches,
+            'prod_locked_count' => $prodLockedCount,
+        ];
+    }
+
+    #[Computed]
     public function myTasks()
     {
         $employeeId = auth()->user()->employee->id ?? 0;
@@ -1049,7 +1100,7 @@ class Index extends Component
         $today = now()->format('Y-m-d');
         $tomorrow = now()->addDay()->format('Y-m-d');
         
-        return OrderBook::with(['market'])
+        return OrderBook::with(['market' => fn ($q) => $q->withCount('customers')])
             ->withCount('orders')
             ->where('employee_id', $employeeId)
             ->whereIn('book_date', [$today, $tomorrow])

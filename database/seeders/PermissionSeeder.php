@@ -62,6 +62,7 @@ class PermissionSeeder extends Seeder
             'backups:restore',
             'backups:delete',
             'order_books:bypass-lock',
+            'order_books:generate',
             'productions:bypass-lock',
             'stock_mutations:adjustment',
             'stock_mutations:read-global',

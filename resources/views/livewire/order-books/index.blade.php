@@ -36,11 +36,13 @@
                         </x-delete-modal>
                     </div>
                 @endcan
-                @can('order_books:create')
+                @can('order_books:generate')
                     <flux:button wire:click="openGenerateModal" variant="outline" icon="squares-plus"
                         class="shrink-0" title="Generate dari Jadwal">
                         <span class="hidden sm:inline">Generate</span>
                     </flux:button>
+                @endcan
+                @can('order_books:create')
                     <flux:button wire:click="openCreateModal" variant="primary" icon="plus" class="shrink-0 whitespace-nowrap">
                         Buka Buku
                     </flux:button>
@@ -321,6 +323,7 @@
         </form>
     </flux:modal>
 
+    @can('order_books:generate')
     <!-- Generate Books Modal -->
     <flux:modal :closable="false" scroll="body" name="generate-books-modal" class="md:max-w-xl !rounded-3xl">
         <form wire:submit="generateFromSchedule">
@@ -372,4 +375,5 @@
             </div>
         </form>
     </flux:modal>
+    @endcan
 </div>

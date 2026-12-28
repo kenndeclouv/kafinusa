@@ -192,6 +192,8 @@ class Index extends Component
 
     public function openGenerateModal()
     {
+        \Illuminate\Support\Facades\Gate::authorize('order_books:generate');
+
         $this->generateStartDate = now()->format('Y-m-d');
         $this->generateEndDate = now()->addDays(6)->format('Y-m-d'); // 1 minggu
         $this->modal('generate-books-modal')->show();
@@ -199,6 +201,8 @@ class Index extends Component
 
     public function generateFromSchedule()
     {
+        \Illuminate\Support\Facades\Gate::authorize('order_books:generate');
+
         $this->validate([
             'generateStartDate' => 'required|date',
             'generateEndDate' => 'required|date|after_or_equal:generateStartDate',

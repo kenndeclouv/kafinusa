@@ -95,7 +95,8 @@ class RoleSeeder extends Seeder
             'attendances:update',
             'attendances:delete',
             'attendances:recap',
-            // Bypass lock (Buku Order & Produksi Harian)
+            // Bypass lock & generate (Buku Order & Produksi Harian)
+            'order_books:generate',
             'order_books:bypass-lock',
             'productions:bypass-lock',
         ]);
