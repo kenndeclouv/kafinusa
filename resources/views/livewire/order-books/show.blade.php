@@ -558,10 +558,17 @@
                 </div>
 
                 <div class="bg-white dark:bg-white/5 rounded-3xl border border-zinc-200 dark:border-white/10 shadow-xs overflow-hidden">
-                    <label class="flex items-center px-4 py-1.5 cursor-text">
+                    <label class="flex items-center px-4 py-1.5 cursor-text" x-data="{ showPw: false }">
                         <span class="text-[15px] font-medium text-zinc-900 dark:text-white w-2/5 shrink-0 py-2">Password</span>
-                        <input type="password" wire:model="adminPassword" placeholder="Masukkan password..." autocomplete="current-password"
-                            class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2 text-right" />
+                        <div class="flex-1 flex items-center gap-1.5">
+                            <input :type="showPw ? 'text' : 'password'" wire:model="adminPassword" placeholder="Masukkan password..." autocomplete="current-password"
+                                class="w-full bg-transparent border-none outline-none focus:ring-0 text-[15px] text-zinc-900 dark:text-white placeholder-zinc-400 px-0 py-2 text-right" />
+                            <button type="button" @click.prevent="showPw = !showPw" tabindex="-1"
+                                class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1 shrink-0 cursor-pointer">
+                                <flux:icon.eye x-show="!showPw" class="w-4 h-4" />
+                                <flux:icon.eye-slash x-show="showPw" x-cloak class="w-4 h-4" />
+                            </button>
+                        </div>
                     </label>
                     <x-error-ios name="adminPassword" />
                 </div>
