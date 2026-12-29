@@ -214,6 +214,8 @@
 @persist('mobile-bottom-nav')
     <div
         x-data="mobileLiquidNav(@js($navActive), @js($jsItems))"
+        x-on:focusin.window="if ($event.target && ['INPUT','TEXTAREA'].includes($event.target.tagName) && !['checkbox','radio','button','submit','reset','file'].includes(($event.target.type || '').toLowerCase())) { $el.classList.add('hidden'); }"
+        x-on:focusout.window="setTimeout(() => { const a = document.activeElement; if (!a || !['INPUT','TEXTAREA'].includes(a.tagName) || ['checkbox','radio','button','submit','reset','file'].includes((a.type || '').toLowerCase())) { $el.classList.remove('hidden'); } }, 80);"
         class="fixed bottom-0 left-0 right-0 z-[100] lg:hidden px-3 pb-4 pointer-events-none print:hidden"
         style="padding-bottom: calc(1rem + env(safe-area-inset-bottom));"
     >

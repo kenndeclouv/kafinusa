@@ -88,7 +88,81 @@
             $days = $this->days;
             $lastActuals = $this->lastActuals;
         @endphp
-        <div class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden">
+        <div
+            class="rounded-2xl bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/5 overflow-hidden"
+            x-data="{
+                activeDay: null,
+                activeItemId: null,
+                activeItemName: '',
+                activeItemCode: '',
+                keyboardHeight: 0,
+                maxMatrixHeight: null,
+                _vpHandler: null,
+                init() {
+                    const updateVp = () => {
+                        if (!window.visualViewport) return;
+                        const diff = window.innerHeight - window.visualViewport.height;
+                        this.keyboardHeight = diff > 120 ? diff : 0;
+                        if (this.activeDay !== null && window.innerWidth < 1024 && this.keyboardHeight > 0) {
+                            const available = Math.max(160, Math.floor(window.visualViewport.height - 130));
+                            this.maxMatrixHeight = available + 'px';
+                        } else {
+                            this.maxMatrixHeight = null;
+                        }
+                    };
+                    this._vpHandler = updateVp;
+                    if (window.visualViewport) {
+                        window.visualViewport.addEventListener('resize', updateVp);
+                        window.visualViewport.addEventListener('scroll', updateVp);
+                    }
+                },
+                destroy() {
+                    if (window.visualViewport && this._vpHandler) {
+                        window.visualViewport.removeEventListener('resize', this._vpHandler);
+                        window.visualViewport.removeEventListener('scroll', this._vpHandler);
+                    }
+                },
+                onCellFocus(day, itemId, itemName, itemCode, el) {
+                    this.activeDay = day;
+                    this.activeItemId = itemId;
+                    this.activeItemName = itemName;
+                    this.activeItemCode = itemCode;
+                    this.$nextTick(() => {
+                        if (this._vpHandler) this._vpHandler();
+                        const scroller = this.$refs.matrixScroller;
+                        if (scroller && el) {
+                            const td = el.closest('td');
+                            if (td) {
+                                const headerH = scroller.querySelector('thead')?.offsetHeight || 48;
+                                const stickyColW = scroller.querySelector('thead th:first-child')?.offsetWidth || 48;
+                                const topTarget = td.offsetTop - headerH - 8;
+                                const bottomTarget = td.offsetTop + td.offsetHeight - scroller.clientHeight + 48;
+                                if (td.offsetTop - headerH < scroller.scrollTop) {
+                                    scroller.scrollTop = Math.max(0, topTarget);
+                                } else if (td.offsetTop + td.offsetHeight > scroller.scrollTop + scroller.clientHeight - 40) {
+                                    scroller.scrollTop = Math.max(0, bottomTarget);
+                                }
+                                const leftTarget = td.offsetLeft - stickyColW - 8;
+                                if (td.offsetLeft - stickyColW < scroller.scrollLeft) {
+                                    scroller.scrollLeft = Math.max(0, leftTarget);
+                                }
+                            }
+                        }
+                    });
+                },
+                onCellBlur() {
+                    setTimeout(() => {
+                        if (!this.$el.contains(document.activeElement)) {
+                            this.activeDay = null;
+                            this.activeItemId = null;
+                            this.activeItemName = '';
+                            this.activeItemCode = '';
+                            this.maxMatrixHeight = null;
+                        }
+                    }, 150);
+                }
+            }"
+        >
             <div class="bg-zinc-50 dark:bg-zinc-800/80 px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-white/10 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2 min-w-0">
                     <flux:icon.table-cells class="w-4 h-4 text-zinc-400 shrink-0" />
@@ -115,13 +189,37 @@
                 </div>
             </div>
 
-            <div class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative">
+            <!-- Bar Info Sel Aktif (muncul saat mengetik di HP agar Tgl & Nama Item selalu terlihat) -->
+            <div
+                x-show="activeDay !== null"
+                x-cloak
+                class="fixed top-2 inset-x-3 z-[120] lg:hidden px-3.5 py-2 rounded-2xl bg-zinc-900/95 dark:bg-zinc-800/95 text-white border border-white/15 shadow-lg flex items-center justify-between gap-2 pointer-events-none"
+                style="top: calc(env(safe-area-inset-top) + 0.5rem);"
+            >
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white text-[11px] font-bold shrink-0" x-text="'Tgl ' + activeDay"></span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold truncate" x-text="activeItemName"></div>
+                        <div class="text-[10px] text-zinc-300 truncate" x-text="activeItemCode"></div>
+                    </div>
+                </div>
+                <span class="text-[10px] font-medium text-emerald-300 shrink-0">Sedang diisi</span>
+            </div>
+
+            <div
+                x-ref="matrixScroller"
+                :style="maxMatrixHeight ? { maxHeight: maxMatrixHeight } : {}"
+                class="sticky-matrix overflow-auto max-h-[60dvh] lg:max-h-[68vh] overscroll-contain relative"
+            >
                 <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
                     <thead class="text-[11px] uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 sticky top-0 z-20 shadow-xs">
                         <tr>
                             <th class="px-3 py-3 font-bold border-b border-r border-zinc-200 dark:border-white/10 sticky left-0 z-30 bg-zinc-100 dark:bg-zinc-800 w-12">TGL</th>
                             @foreach ($items as $item)
-                                <th class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[84px]">
+                                <th
+                                    :class="activeItemId === {{ $item->id }} ? '!bg-emerald-100 dark:!bg-emerald-500/25 !text-emerald-800 dark:!text-emerald-300' : ''"
+                                    class="px-3 py-2.5 font-bold border-b border-r border-zinc-200 dark:border-white/10 min-w-[84px]"
+                                >
                                     <div>{{ $item->name }}</div>
                                     <div class="text-[9px] font-normal text-zinc-400 lowercase">({{ $item->code }})</div>
                                 </th>
@@ -130,8 +228,15 @@
                     </thead>
                     <tbody class="divide-y divide-zinc-200 dark:divide-white/5 font-mono text-[11px]">
                         @foreach ($days as $day)
-                            <tr wire:key="op-day-{{ $day }}" class="hover:bg-zinc-100/50 dark:hover:bg-white/5 transition-colors">
-                                <td class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900">
+                            <tr
+                                wire:key="op-day-{{ $day }}"
+                                :class="activeDay === {{ $day }} ? 'bg-emerald-50/70 dark:bg-emerald-500/[0.08]' : ''"
+                                class="hover:bg-zinc-100/50 dark:hover:bg-white/5"
+                            >
+                                <td
+                                    :class="activeDay === {{ $day }} ? '!bg-emerald-100 dark:!bg-emerald-500/25 !text-emerald-800 dark:!text-emerald-300' : ''"
+                                    class="px-3 py-1.5 font-bold border-r border-zinc-200 dark:border-white/10 sticky left-0 z-10 bg-zinc-50 dark:bg-zinc-900"
+                                >
                                     {{ $day }}
                                 </td>
                                 @foreach ($items as $item)
@@ -141,9 +246,11 @@
                                             <input type="number" step="any" min="0" inputmode="decimal"
                                                 wire:key="op-cell-{{ $cellKey }}-{{ $month }}"
                                                 wire:model.live.blur="matrix.{{ $cellKey }}"
+                                                x-on:focus="onCellFocus({{ $day }}, {{ $item->id }}, @js($item->name), @js($item->code), $el)"
+                                                x-on:blur="onCellBlur()"
                                                 x-on:keydown.enter.prevent="$el.blur()"
                                                 placeholder=""
-                                                class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-zinc-400 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
+                                                class="w-full text-center py-1 text-xs font-semibold rounded-lg border border-transparent hover:border-zinc-300 dark:hover:border-zinc-700 focus:border-emerald-500 focus:bg-white dark:focus:bg-zinc-800 bg-transparent text-zinc-900 dark:text-zinc-100" />
                                         @else
                                             <span class="font-medium text-zinc-900 dark:text-zinc-100">
                                                 {{ ($matrix[$cellKey] ?? '') !== '' ? formatQuantity($matrix[$cellKey]) : '-' }}

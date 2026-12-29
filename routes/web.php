@@ -71,6 +71,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Stock Opnames (Stok Fisik Harian)
     Route::prefix('stock-opnames')->name('stock-opnames.')->group(function () {
         Route::get('/', \App\Livewire\StockOpnames\Index::class)->middleware('can:stock_mutations:read')->name('index');
+        Route::get('/global', \App\Livewire\StockOpnames\GlobalRecap::class)->middleware('can:stock_mutations:read')->name('global');
         Route::get('/{warehouse}', \App\Livewire\StockOpnames\Show::class)->middleware('can:stock_mutations:read')->name('show');
     });
 
