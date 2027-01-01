@@ -95,39 +95,67 @@
                 activeItemId: null,
                 activeItemName: '',
                 activeItemCode: '',
+                activeCellValue: '',
+                vpTop: 0,
+                vpLeft: 0,
+                vpWidth: null,
                 keyboardHeight: 0,
                 maxMatrixHeight: null,
                 _vpHandler: null,
+                _winScrollHandler: null,
+                _timers: [],
                 init() {
                     const updateVp = () => {
-                        if (!window.visualViewport) return;
-                        const diff = window.innerHeight - window.visualViewport.height;
-                        this.keyboardHeight = diff > 120 ? diff : 0;
-                        if (this.activeDay !== null && window.innerWidth < 1024 && this.keyboardHeight > 0) {
-                            const available = Math.max(160, Math.floor(window.visualViewport.height - 130));
-                            this.maxMatrixHeight = available + 'px';
+                        const vv = window.visualViewport;
+                        if (vv) {
+                            this.vpTop = Math.max(0, Math.round(vv.offsetTop || 0));
+                            this.vpLeft = Math.max(0, Math.round(vv.offsetLeft || 0));
+                            this.vpWidth = Math.round(vv.width || window.innerWidth);
+                            const diff = window.innerHeight - vv.height;
+                            this.keyboardHeight = diff > 100 ? diff : 0;
+                            if (this.activeDay !== null && window.innerWidth < 1024 && this.keyboardHeight > 0) {
+                                const available = Math.max(150, Math.floor(vv.height - 110));
+                                this.maxMatrixHeight = available + 'px';
+                            } else {
+                                this.maxMatrixHeight = null;
+                            }
                         } else {
+                            this.vpTop = 0;
+                            this.vpLeft = 0;
+                            this.vpWidth = window.innerWidth;
                             this.maxMatrixHeight = null;
                         }
                     };
                     this._vpHandler = updateVp;
+                    this._winScrollHandler = updateVp;
                     if (window.visualViewport) {
                         window.visualViewport.addEventListener('resize', updateVp);
                         window.visualViewport.addEventListener('scroll', updateVp);
                     }
+                    window.addEventListener('scroll', this._winScrollHandler, { passive: true });
+                    updateVp();
                 },
                 destroy() {
+                    this._timers.forEach(t => clearTimeout(t));
+                    this._timers = [];
                     if (window.visualViewport && this._vpHandler) {
                         window.visualViewport.removeEventListener('resize', this._vpHandler);
                         window.visualViewport.removeEventListener('scroll', this._vpHandler);
                     }
+                    if (this._winScrollHandler) {
+                        window.removeEventListener('scroll', this._winScrollHandler);
+                    }
                 },
                 onCellFocus(day, itemId, itemName, itemCode, el) {
+                    this._timers.forEach(t => clearTimeout(t));
+                    this._timers = [];
                     this.activeDay = day;
                     this.activeItemId = itemId;
                     this.activeItemName = itemName;
                     this.activeItemCode = itemCode;
-                    this.$nextTick(() => {
+                    this.activeCellValue = el ? (el.value || '') : '';
+
+                    const syncAll = () => {
                         if (this._vpHandler) this._vpHandler();
                         const scroller = this.$refs.matrixScroller;
                         if (scroller && el) {
@@ -148,15 +176,27 @@
                                 }
                             }
                         }
+                    };
+
+                    this.$nextTick(syncAll);
+                    // Catch iOS Safari keyboard slide-up animation & scroll offset shifts
+                    [80, 220, 420, 650].forEach(ms => {
+                        this._timers.push(setTimeout(syncAll, ms));
                     });
                 },
+                onCellInput(el) {
+                    this.activeCellValue = el ? (el.value || '') : '';
+                },
                 onCellBlur() {
+                    this._timers.forEach(t => clearTimeout(t));
+                    this._timers = [];
                     setTimeout(() => {
                         if (!this.$el.contains(document.activeElement)) {
                             this.activeDay = null;
                             this.activeItemId = null;
                             this.activeItemName = '';
                             this.activeItemCode = '';
+                            this.activeCellValue = '';
                             this.maxMatrixHeight = null;
                         }
                     }, 150);
@@ -189,22 +229,33 @@
                 </div>
             </div>
 
-            <!-- Bar Info Sel Aktif (muncul saat mengetik di HP agar Tgl & Nama Item selalu terlihat) -->
-            <div
-                x-show="activeDay !== null"
-                x-cloak
-                class="fixed top-2 inset-x-3 z-[120] lg:hidden px-3.5 py-2 rounded-2xl bg-zinc-900/95 dark:bg-zinc-800/95 text-white border border-white/15 shadow-lg flex items-center justify-between gap-2 pointer-events-none"
-                style="top: calc(env(safe-area-inset-top) + 0.5rem);"
-            >
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white text-[11px] font-bold shrink-0" x-text="'Tgl ' + activeDay"></span>
-                    <div class="min-w-0">
-                        <div class="text-xs font-bold truncate" x-text="activeItemName"></div>
-                        <div class="text-[10px] text-zinc-300 truncate" x-text="activeItemCode"></div>
+            <!-- Bar Info Sel Aktif (teleported ke body & mengikuti visualViewport.offsetTop agar 100% selalu terlihat di iPhone/Safari saat keyboard terbuka) -->
+            <template x-teleport="body">
+                <div
+                    x-show="activeDay !== null"
+                    x-cloak
+                    :style="{
+                        position: 'fixed',
+                        top: (vpTop + 8) + 'px',
+                        left: (vpLeft + 12) + 'px',
+                        width: vpWidth ? (vpWidth - 24) + 'px' : 'calc(100% - 24px)',
+                        zIndex: 9999
+                    }"
+                    class="lg:hidden px-3.5 py-2.5 rounded-2xl bg-zinc-900/95 dark:bg-zinc-800/95 text-white border border-emerald-500/40 shadow-2xl flex items-center justify-between gap-3 pointer-events-none"
+                >
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2.5 py-1 rounded-xl bg-emerald-500 text-white text-xs font-bold shrink-0 font-mono" x-text="'Tgl ' + activeDay"></span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold leading-tight truncate" x-text="activeItemName"></div>
+                            <div class="text-[11px] text-zinc-300 leading-tight truncate" x-text="activeItemCode"></div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="text-sm font-bold font-mono text-emerald-300" x-text="activeCellValue !== '' ? activeCellValue : '-'"></div>
+                        <div class="text-[9px] uppercase tracking-wider text-zinc-400">Sedang diisi</div>
                     </div>
                 </div>
-                <span class="text-[10px] font-medium text-emerald-300 shrink-0">Sedang diisi</span>
-            </div>
+            </template>
 
             <div
                 x-ref="matrixScroller"
@@ -247,6 +298,7 @@
                                                 wire:key="op-cell-{{ $cellKey }}-{{ $month }}"
                                                 wire:model.live.blur="matrix.{{ $cellKey }}"
                                                 x-on:focus="onCellFocus({{ $day }}, {{ $item->id }}, @js($item->name), @js($item->code), $el)"
+                                                x-on:input="onCellInput($el)"
                                                 x-on:blur="onCellBlur()"
                                                 x-on:keydown.enter.prevent="$el.blur()"
                                                 placeholder=""
